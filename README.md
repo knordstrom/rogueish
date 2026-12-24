@@ -65,7 +65,7 @@ profile. The agent files are read when the bundle activates, so an agent change 
 Run the loader's checks directly with:
 
 ```bash
-node --test loop-preset/test/
+node --test loop-preset/test/*.test.mjs
 ```
 
 ## Status

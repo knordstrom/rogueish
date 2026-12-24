@@ -122,7 +122,7 @@ imported half-parsed, so keep agent files in that subset.
 
 To import a different team, copy `agents/`, `team.json`, and `index.js` into another bundle (or change
 `team.json`); the presets are generated from the files, not declared by hand. Run the loader's checks
-with `node --test loop-preset/test/`.
+with `node --test loop-preset/test/*.test.mjs`.
 
 ## Layer ownership
 

@@ -27,4 +27,4 @@ jobs:
           node-version: "22"
 
       - name: Test the team loader
-        run: node --test loop-preset/test/
+        run: node --test loop-preset/test/*.test.mjs
