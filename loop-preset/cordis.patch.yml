@@ -1,0 +1,14 @@
+# Loop engineering team.
+#
+# The agents live in Claude-style markdown files under agents/: YAML
+# frontmatter (name, title, description, tools, order, model) followed by the
+# persona body. The team loader registers one DSH agent preset per file and
+# wires the lead's subagent tool to the role presets, so the lead can start a
+# teammate with `agent_preset` instead of pasting its instructions.
+#
+# Change an agent by editing its .md file, then reload the bundle. Nothing here
+# changes a shipped preset.
+- insert:
+    - id: loop-team-import
+      name: '@local/dsh-loop-preset'
+      config: {}
