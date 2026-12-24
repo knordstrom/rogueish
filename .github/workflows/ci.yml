@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  # Feature branches are verified through their pull request, so a push only
+  # starts CI on main.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  loop-preset:
+    name: Loop preset tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test the team loader
+        run: node --test loop-preset/test/
