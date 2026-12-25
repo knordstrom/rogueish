@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v2, 2026-12-24
+**Status:** v3, 2026-12-24
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -26,7 +26,7 @@ teaches the character something.
 | Story across two worlds | Real-world town (streets, houses, yards, largely outdoors) and fantasy cave world, joined by a backyard portal; four-act story with two endings | I1, I2, I9–I13 |
 | Quests rewarding experience and items | Data-driven quest system; every quest pays XP and at least one item | I9, main chain through I13, side content through I14 |
 | Rich class system and six crafting skills | Ten callings with action-earned ranks and two specializations each; six crafting skill trees: cooking, potions, electronics, magic items, melee weapons, projectile weapons | I8, I10–I12 |
-| Nine abilities on a 1–20 scale | Strength, Dexterity, Healthiness, Musicality, Intelligence, Wisdom, Luck, Charisma, Looks | I7 |
+| Eleven abilities on a 1–20 scale | Strength, Dexterity, Agility, Speed, Healthiness, Musicality, Intelligence, Wisdom, Luck, Charisma, Looks | I7 |
 | Advancement from actions | Abilities and class ranks grow only from what the character does; skills level automatically from practice, with a player-chosen node from a progressive tree | I7, I8, I10 |
 | Cooking trains Cooking and offers a tree choice | Cooking actions train the skill and its abilities; the level-up is automatic and the tree pick is the player's | I10 |
 | Lifting heavy things makes you stronger | Lifting, carrying over capacity, and other Strength challenges train Strength | I7 |
@@ -169,14 +169,16 @@ world and a new chance at the story; death ends that slot's story.
 
 ### 4.1 Abilities
 
-Nine abilities, each from 1 to 20. A calling sets starting values (roughly 8–14); there is no manual
+Eleven abilities, each from 1 to 20. A calling sets starting values (roughly 8–14); there is no manual
 point pool afterwards. Growth is automatic when an ability's practice threshold is reached. Temporary
 modifiers from items and effects exist; the base value stays in 1–20.
 
 | Ability | What it drives | How it grows | First wired |
 |---|---|---|---|
 | **Strength** | Carrying capacity, melee damage, lifting, forcing, mining | Carrying over capacity, lifting heavy objects, heavy melee, mining | I7 |
-| **Dexterity** | Attack accuracy, evasion, fine craft quality, stealth | Landing attacks, dodging, fine crafting, tinkering, sneaking | I7 |
+| **Dexterity** | Attack accuracy, fine craft quality, precision work | Landing attacks, fine crafting, tinkering, delicate item use | I7 |
+| **Agility** | Evasion, balance, climbing, stealth | Dodging, Sneak, Climb/Vault | I7 |
+| **Speed** | Movement steps per move action, chase and flee | Sprinting, chases, fleeing | I7 |
 | **Healthiness** | Hit points, recovery, resistance to poison and illness | Enduring and recovering from harm, meals, long expeditions without rest | I7 |
 | **Musicality** | Songs and performance potency and options | Meaningful performances: audiences, calming creatures, song-locks | I9 |
 | **Intelligence** | Recipe knowledge, electronics and enchantment work, mechanisms | Studying, identifying, tinkering, enchantment, solving mechanisms | I7 |
@@ -188,11 +190,20 @@ modifiers from items and effects exist; the base value stays in 1–20.
 "First wired" is the iteration when an ability first gets a training action; later systems add more
 ways to train it (for example, mining joins Strength in I10).
 
+**Agility, Dexterity, and Speed.** Dexterity is hand precision: attack accuracy, fine crafting, and
+delicate item handling. Agility is whole-body control: evasion, balance, climbing, vaulting, and
+stealth. Speed is pace: how many tiles a move action covers, and how chases and escapes
+resolve. Sprint moves beyond that allowance for one action and costs the next turn's move action;
+Climb/Vault
+crosses a fence, ledge, or rubble with an Agility check. Speed does not grant extra attacks or item
+uses; those remain one action per turn. The Speed-derived movement allowance, Sprint, and Climb/Vault
+land in I7.
+
 **Early training actions.** I7 adds a Study action (desks, books, notes), a Reflect action (quiet
-sites), a Lift/Force action (heavy objects and doors), and the carrying rules, so every ability whose
-action exists by then is trainable. Performance, dialogue, and grooming arrive with the instruments,
-NPCs, and objects added in I9; crafting actions train their governed abilities as the lines arrive in
-I10–I12.
+sites), a Lift/Force action (heavy objects and doors), a Sneak action, a Sprint action, a Climb/Vault
+action (fences, ledges, and rubble), and the carrying rules, so every ability whose action exists by
+then is trainable. Performance, dialogue, and grooming arrive with the instruments, NPCs, and objects
+added in I9; crafting actions train their governed abilities as the lines arrive in I10–I12.
 
 **Training rules.** Only meaningful actions train: the action must pose a real challenge relative to
 the current ability or skill. Practice scales with challenge and never resets on rest; resting cannot
@@ -222,11 +233,11 @@ Fifteen skills. Each is trained by its actions and levels automatically from pra
 - **Field (six):** Athletics, Stealth, Lore, Persuasion, Performance, Survival.
 
 **What trains each skill.** Melee, Ranged, and Defense train in real fights (attacks, throws, evasions,
-and absorbed hits). Athletics trains from lifting, forcing, and carrying. Stealth trains from Sneak
-actions taken while creatures could notice. Lore trains from Study. Persuasion trains from dialogue and
-trade; Performance from playing and singing; Survival from foraging and wilderness travel. Each
-crafting skill trains from its craft. Sneak lands in I7, dialogue and instruments in I9, foraging and
-the crafting actions in I10–I12.
+and absorbed hits). Athletics trains from lifting, forcing, carrying, sprinting, climbing, and
+vaulting. Stealth trains from Sneak actions taken while creatures could notice. Lore trains from
+Study. Persuasion trains from dialogue and trade; Performance from playing and singing; Survival from
+foraging and wilderness travel. Each crafting skill trains from its craft. Sneak and Sprint land in
+I7, dialogue and instruments in I9, foraging and the crafting actions in I10–I12.
 
 Each skill has a progressive tree. Levels run 1–10; every level improves the skill's numeric bonus,
 and levels 2, 4, 6, 8, and 10 open tiers 1–5 and grant one pick in the newly opened tier. A tree has
@@ -256,8 +267,8 @@ the calling is chosen at character creation.
 | **Basement Fletcher** | Projectile Crafting, Dexterity, Luck | Bowyer, Slinger |
 | **Street Musician** | Performance, Musicality, Charisma, Looks | Busker, Battle-Bard |
 | **Scholar** | Lore, Intelligence, Wisdom | Naturalist, Theorist |
-| **Athlete** | Athletics, Strength, Dexterity | Brawler, Runner |
-| **Scrounger** | Stealth, Luck, Charisma | Cutpurse, Trader |
+| **Athlete** | Athletics, Strength, Agility, Speed | Brawler, Runner |
+| **Scrounger** | Stealth, Agility, Luck, Charisma | Cutpurse, Trader |
 
 Classes have three ranks: Initiate, Adept, and Master. Rank advancement is automatic when the action
 trace and the favored skill/ability thresholds are met: for example, a Tinkerer reaches Adept after
@@ -613,7 +624,7 @@ schedule:
 | Items, light, and the local save cache | I4 |
 | Server saves, player identity, server slots, sync, and the active-play lease | I5 |
 | Monsters, combat, XP, rest and the day clock | I6 |
-| Nine abilities, Study, Reflect, Lift/Force, encumbrance | I7 |
+| Eleven abilities, Study, Reflect, Lift/Force, Sprint, Climb/Vault, encumbrance | I7 |
 | Skill/class/tree framework, character creation, content for the actions that exist | I8 |
 | NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I9 |
 | Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I10 |
@@ -730,22 +741,27 @@ survivable with the gear available.
 advancement, refused-rest no-advance and no-repeat, spawn constraints, fuzz-bot runs; Playwright fight.
 
 **I7 — Abilities that grow.**
-*Ships:* all nine abilities (1–20) with calling-based starting values, practice pools, automatic
+*Ships:* all eleven abilities (1–20) with calling-based starting values, practice pools, automatic
 increases, challenge scaling, no practice from trivial actions, no practice reset on rest, save
-persistence, ability checks, derived stats (HP, carrying, accuracy/evasion, damage, social, lore,
-magic, crit/loot), carrying and lifting rules (capacity from Strength, over-capacity penalties and
-training, Lift and Force actions, heavy objects and forceable doors placed by the generators), Study
-and Reflect actions (bound to the Study and Reflect objects guaranteed in both worlds), a Sneak
-action, the training hooks for the actions that exist by now (Strength via lifting and
-carrying; Dexterity via fighting and dodging; Healthiness via endurance and eating; Intelligence via
-Study; Wisdom via Reflect and exploring; Luck via calculated risk), the character-sheet UI with
-progress and "how to train" hints, and checks retrofitted into combat and interaction.
-*Done when:* lifting heavy things visibly raises Strength; every ability value is 1–20 and the six
-wired abilities progress automatically; Study and Reflect make Intelligence and Wisdom trainable; the
+persistence, ability checks, derived stats (HP, carrying, accuracy, evasion, movement allowance,
+damage, social, lore, magic, crit/loot), carrying and lifting rules (capacity from Strength,
+over-capacity penalties and training, Lift and Force actions, heavy objects and forceable doors placed
+by the generators), Study and Reflect actions (bound to the Study and Reflect objects guaranteed in
+both worlds), Sneak, Sprint, and Climb/Vault actions (fences, ledges, and rubble placed by the
+generators), the Speed-derived movement allowance and chase/flee checks, the training hooks for the
+actions that exist by now (Strength via lifting and carrying; Dexterity via fighting and fine work;
+Agility via dodging, Sneak, and Climb/Vault; Speed via Sprint and chase/flee; Healthiness via
+endurance and eating; Intelligence via Study; Wisdom via Reflect and exploring; Luck via calculated
+risk), the character-sheet UI with progress and "how to train" hints, and checks retrofitted into
+combat and interaction.
+*Done when:* lifting heavy things visibly raises Strength; every ability value is 1–20 and the eight
+wired abilities progress automatically; Study and Reflect make Intelligence and Wisdom trainable;
+Agility and Speed are trainable through dodging, Sneak, Climb/Vault, Sprint, and chase/flee; the
 three social/musical training sources are the only ones still to wire (I9); trivial actions and
 repeated resting cannot farm training; abilities survive save/load.
 *Evidence:* thresholds, challenge scaling, no-rest-reset and no-trivial-progress tests, roll-under
-checks, derived stats, guaranteed Study/Reflect placement, save; sheet and combat/check tests.
+checks, derived stats, Speed movement allowance, guaranteed Study/Reflect/climbable-object placement,
+save; sheet and combat/check tests.
 
 **I8 — Skills, classes, and trees.**
 *Ships:* the 15 skills, automatic skill level-ups, the progressive-tree framework (five tiers, two
@@ -777,7 +793,7 @@ train Charisma, Looks, and Musicality, and the specialization and signature cont
 social and field callings (Street Musician, Scholar, Athlete, Scrounger).
 *Done when:* Act 1 is playable from new game to the first crossing through the newly active gate;
 NPCs talk, give quests, and track them; every quest reward pays XP and an item exactly once;
-generated side quests are achievable; all nine abilities now have a training source; the four social
+generated side quests are achievable; all eleven abilities now have a training source; the four social
 and field callings have working specialization content; journal and dialogue work at 1024×768.
 *Evidence:* quest state machine, reward idempotency, dialogue conditions/effects, side-quest
 validity, portal gate, social/musical training, calling content validation, mid-quest save/load,
@@ -900,7 +916,7 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 
 - **Story:** four acts, two endings with epilogue variations, 12–16 main quests, at least 12
   side-quest templates.
-- **Character:** 9 abilities at 1–20, 15 skills, 10 callings, 20 specializations, 3 class ranks.
+- **Character:** 11 abilities at 1–20, 15 skills, 10 callings, 20 specializations, 3 class ranks.
   Every skill has a five-tier progressive tree with at least two nodes per tier; each specialization
   has at least one signature node.
 - **Crafting:** all six lines with at least eight recipes each, spread across recipe tiers 1–5
@@ -931,7 +947,7 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 
 | Risk | Mitigation |
 |---|---|
-| Scope: two worlds, nine abilities, classes, six crafts, quests, a four-act story, and a save service is a lot of game. | Vertical slices every iteration; data-driven content; content scheduled with its system (Section 7); the v1 floor is a floor, not a wish list; stretch items are called out. |
+| Scope: two worlds, eleven abilities, classes, six crafts, quests, a four-act story, and a save service is a lot of game. | Vertical slices every iteration; data-driven content; content scheduled with its system (Section 7); the v1 floor is a floor, not a wish list; stretch items are called out. |
 | Generation fairness and quality: unreachable sites, dead ends, boring layouts, unachievable quests. | Invariant-checked generators with bounded retries and deterministic fallbacks; constrained quest-site placement; property tests over many seeds. |
 | Balance and grind: action-based growth can be ground out or stall a run. | Challenge-scaled practice, no progress from trivial actions, no rest-based reset, diminishing returns; bot statistics and playtests; tuning in I15. |
 | Save and determinism bugs across iterations. | Seeded RNG with derived streams, no clock or `Math.random` in the engine, state-hash tests, save versioning from I4, migrations for save and server database changes, lease/revision rules, and sync tests. |
@@ -975,3 +991,4 @@ identification, more callings and skills, companions, and meta-progression.
 |---|---|---|
 | v1 | 2026-12-24 | Initial plan. |
 | v2 | 2026-12-24 | Add server saves, player identity, multiple concurrent game slots, the active-play lease, and the save service iteration I5. |
+| v3 | 2026-12-24 | Add Agility and Speed abilities, their training actions (Sprint, Climb/Vault), derived movement, and class affinities. |
