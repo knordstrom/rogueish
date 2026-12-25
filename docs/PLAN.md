@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v4, 2026-12-24
+**Status:** v5, 2026-12-24
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -26,9 +26,11 @@ teaches the character something.
 | Procedurally generated open world, every game unique | One run seed builds a world graph: a large, contiguous outdoor town map (much larger than the viewport) and an interconnected cave network, freely traversable and persistent, with generated interiors, loot, monsters, NPCs, and quest sites | I1, I2, I3 |
 | Story across two worlds | Real-world town (streets, houses, yards, largely outdoors) and fantasy cave world, joined by a backyard portal; four-act story with two endings | I1, I2, I9–I13 |
 | Quests rewarding experience and items | Data-driven quest system; every quest pays XP and at least one item | I9, main chain through I13, side content through I14 |
-| Rich class system and six crafting skills | Ten callings with action-earned ranks and two specializations each; six crafting skill trees: cooking, potions, electronics, magic items, melee weapons, projectile weapons | I8, I10–I12 |
-| Eleven abilities on a 1–20 scale | Strength, Dexterity, Agility, Speed, Healthiness, Musicality, Intelligence, Wisdom, Luck, Charisma, Looks | I7 |
-| Advancement from actions | Abilities and class ranks grow only from what the character does; skills level automatically from practice, with a player-chosen node from a progressive tree | I7, I8, I10 |
+| Rich class system and six crafting skills | Ten callings, each with five ranks (Novice, Initiate, Adept, Master, Grandmaster) and five stages per rank; class experience from favored-ability, favored-skill, and signature actions drives stage-ups, with each stage-up (including across rank boundaries) costing 50% more class XP than the previous; two specializations at Adept; six crafting skill trees: cooking, potions, electronics, magic items, melee weapons, projectile weapons | I8, I10–I12 |
+| Eleven abilities, uncapped upgrades | Strength, Dexterity, Agility, Speed, Healthiness, Musicality, Intelligence, Wisdom, Luck, Charisma, Looks. Creation values are on a 1–20 scale; after creation, upgrades have no maximum | I7 |
+| Initial screens: name and ability points | A new-game wizard collects a character name, calling, and a creation point distribution over all eleven abilities (creation values stay in 1–20) before the first turn; every New Game or Create path uses it | I8 |
+| Single advancement configuration | All progression parameters — creation pools, baselines and caps; ability training, check modifiers and check-DC/challenge curves; derived-stat coefficients and soft-cap curves; skill thresholds; class stage bases, stage/rank bonuses, skill-node effect values and the 50% stage multiplier; character-level thresholds and insight — live in one `config/advancement.json` read by code and tests; any number that changes progression speed or a progression-gated check belongs there; balance changes are config-only | I6, I7, I8 |
+| Advancement from actions | Abilities grow from what the character does, with no upper cap; class experience and class stages/ranks come only from favored-ability, favored-skill, and signature actions; skills level automatically from practice, with a player-chosen node from a progressive tree | I7, I8, I10 |
 | Cooking trains Cooking and offers a tree choice | Cooking actions train the skill and its abilities; the level-up is automatic and the tree pick is the player's | I10 |
 | Lifting heavy things makes you stronger | Lifting, carrying over capacity, and other Strength challenges train Strength | I7 |
 
@@ -36,9 +38,9 @@ teaches the character something.
 
 1. **Two worlds, one character, one story.** Both worlds are places to explore, not menus. Each has
    resources and knowledge the other lacks, so the player keeps crossing the gate.
-2. **Actions are the character sheet.** Abilities and class ranks come from what you do. Skill
-   level-ups happen automatically from practice; the player chooses which branch of the progressive
-   tree to take.
+2. **Actions are the character sheet.** Abilities, class experience, and class stages/ranks come from
+   what you do. Skill level-ups happen automatically from practice; the player chooses which branch of
+   the progressive tree to take.
 3. **A new world every run.** The story skeleton is authored; the town, caves, interiors, people,
    loot, monsters, materials, quest sites, and side quests are generated from the run seed.
 4. **Legible rules and a readable screen.** The player can inspect probabilities, training progress,
@@ -178,9 +180,13 @@ world and a new chance at the story; death ends that slot's story.
 
 ### 4.1 Abilities
 
-Eleven abilities, each from 1 to 20. A calling sets starting values (roughly 8–14); there is no manual
-point pool afterwards. Growth is automatic when an ability's practice threshold is reached. Temporary
-modifiers from items and effects exist; the base value stays in 1–20.
+Eleven abilities. At a new game, the initial creation screens collect a character name, a calling,
+and an allocation of a creation point pool. Each calling provides a baseline for every ability; the
+player distributes the pool on top, and creation values stay on the 1–20 scale. After creation no
+manual points are added: abilities grow automatically when practice thresholds are reached, and
+**there is no maximum value** — upgrades can take an ability above 20 indefinitely. Temporary
+modifiers from items and effects apply on top of the trained value. The creation pool, baselines,
+creation cap, training thresholds, and check modifier curve live in `config/advancement.json`.
 
 | Ability | What it drives | How it grows | First wired |
 |---|---|---|---|
@@ -203,9 +209,7 @@ ways to train it (for example, mining joins Strength in I10).
 delicate item handling. Agility is whole-body control: evasion, balance, climbing, vaulting, and
 stealth. Speed is pace: how many tiles a move action covers, and how chases and escapes
 resolve. Sprint moves beyond that allowance for one action and costs the next turn's move action;
-Climb/Vault
-crosses a fence, ledge, or rubble with an Agility check. Speed does not grant extra attacks or item
-uses; those remain one action per turn. The Speed-derived movement allowance, Sprint, and Climb/Vault
+Climb/Vault crosses a fence, ledge, or rubble with an Agility check. Speed does not grant extra attacks or item uses; those remain one action per turn. The Speed-derived movement allowance, Sprint, and Climb/Vault
 land in I7.
 
 **Early training actions.** I7 adds a Study action (desks, books, notes), a Reflect action (quiet
@@ -219,7 +223,8 @@ the current ability or skill. Practice scales with challenge and never resets on
 farm training. Repeating an action that is already easy for the character gives less and eventually
 nothing, and trivial actions give nothing. To grow, the character needs harder or heavier challenges.
 Training progress is visible on the character sheet, along with the kinds of actions that train it.
-"Lift heavy things and you get stronger" is a literal system rule.
+The value has no maximum; each next increase costs more practice, and the curve is in the advancement
+config. "Lift heavy things and you get stronger" is a literal system rule.
 
 **Carrying and lifting.** Carry capacity is derived from Strength; staying within it has no penalty.
 Over capacity, movement and evasion suffer, and qualifying turns train Strength. A Lift action tries
@@ -228,9 +233,13 @@ use, and mining share the same rule. Heavy objects and forceable doors are place
 mining nodes arrive with the material system in I10. An object or action that is trivial relative to
 the current Strength gives no practice.
 
-**Checks.** Ability checks are roll-under d20 against the ability, with skill, item, and situational
-modifiers; the margin sets the degree of success. Difficulty is applied as a modifier. The formulas
-are settled in I7 and documented in-game.
+**Checks.** Ability checks roll a d20, add a modifier derived from the ability value, and compare the
+result with a difficulty class (DC); skill, item, and situational modifiers adjust the roll, and the
+margin sets the degree of success. The modifier curve extends above 20 and is defined in
+`config/advancement.json`, so uncapped abilities remain meaningful against scaling DCs; it replaces the
+old roll-under-d20 formula, which would cap out at 20. Derived stats (HP, carrying, speed, accuracy,
+evasion) use the config's coefficients and soft-cap curves as abilities grow past 20. The formulas are
+settled in I7 and documented in-game.
 
 ### 4.2 Skills and skill trees
 
@@ -261,10 +270,10 @@ nodes, and dead ends.
 
 ### 4.3 Classes
 
-Ten callings. A calling sets a starting kit, favored skills and abilities, and access to signature
-nodes. It accelerates learning and unlocks options; it never locks another calling's skills. Any
-character can train any skill and reach mastery by doing the work. There is no multiclassing in v1;
-the calling is chosen at character creation.
+Ten callings. A calling sets a starting kit, ability baselines, favored skills and abilities, and
+access to signature nodes. It accelerates learning and unlocks options; it never locks another
+calling's skills. Any character can train any skill and reach mastery by doing the work. There is no
+multiclassing in v1; the calling is chosen at character creation.
 
 | Calling | Favors | Specializations at Adept (working names) |
 |---|---|---|
@@ -279,22 +288,28 @@ the calling is chosen at character creation.
 | **Athlete** | Athletics, Strength, Agility, Speed | Brawler, Runner |
 | **Scrounger** | Stealth, Agility, Luck, Charisma | Cutpurse, Trader |
 
-Classes have three ranks: Initiate, Adept, and Master. Rank advancement is automatic when the action
-trace and the favored skill/ability thresholds are met: for example, a Tinkerer reaches Adept after
-enough electronics work, a high enough Electronics skill, and a high enough Intelligence. At Adept
-the player chooses one of two specializations; Master's requirements are higher. Rank-ups grant
-perks and signature nodes/recipes. XP never advances a class rank. The four social and field
-callings' specializations and signature content arrive with their actions in I9; each craft iteration
-installs the signature content and rank requirements for its two callings. All calling content
-reaches the v1 floor by I12.
+Classes have five ranks: Novice, Initiate, Adept, Master, and Grandmaster. Each rank has five
+stages; a character starts at Novice stage 1, for 25 stages total. Class experience is earned from
+actions using the calling's favored skills or favored abilities, plus its signature actions; the
+weights live in the advancement config. It is never earned from general character XP or insight. A
+stage advances automatically when its class-experience cost is met. Every stage-up costs 50% more class experience
+than the previous stage-up, including the transition that enters a new rank; the base cost and the
+multiplier (`stageXpMultiplier`, default 1.5) live in `config/advancement.json`. Class-XP award bands
+may scale by calling, rank, and content tier in the same file so the 25-stage curve can be balanced.
+Stage-ups grant the calling's configured stage benefit; rank boundaries unlock signature node/recipe
+content. When the character enters Adept (Adept stage 1), the player chooses one of two
+specializations; the choice and generic specialization benefits are available for every calling from
+I8, while calling-specific signature content arrives with its actions (I9 for the social/field
+callings, I10–I12 for the craft callings). General XP never advances a class stage or rank. All
+calling content reaches the v1 floor by I12.
 
 ### 4.4 Experience, insight, and character level
 
 XP comes from kills, discoveries, and quests. It raises the character level (1–20), which adds hit
 points and grants one insight token per level. Insight buys an extra pick in any skill tree whose
 tier is already open, except that it cannot reopen an exclusive choice; it never opens a tier and
-never raises an ability or a class rank. This is what quest XP buys, and why quest rewards matter
-beyond items.
+never raises an ability or a class stage/rank. General XP never raises the class experience that
+advances stages. This is what quest XP buys, and why quest rewards matter beyond items.
 
 ### 4.5 Crafting
 
@@ -381,11 +396,19 @@ critical item or recipe, so a poor run cannot be locked out of the story.
   interiors too (which may be smaller than the viewport). Input stays responsive while the camera
   catches up, and the turn-based simulation is unaffected by the scroll animation. Only the camera
   window is drawn.
-- **Games and sync:** a Games overlay lists the player's saved slots (label, seed, calling, act, level,
-  last played, sync and lease state) with create, play, park, save now, delete/abandon, and
-  copy-recovery-code actions. Only the leased slot can be played; selecting another saves and releases
-  the current slot first. The header shows saved, syncing, paused, and conflict states. A
-  recovery-code screen shows or restores the player key. These screens work at 1024×768.
+- **Games and sync:** a Games overlay lists the player's saved slots (label, seed, calling, class
+  rank/stage, act, level, last played, sync and lease state) with create/New Game, play, park, save
+  now, delete/abandon, and copy-recovery-code actions. Create/New Game opens the creation wizard and
+  never creates a blank slot. Only the leased slot can be played; selecting another
+  saves and releases the current slot first. The header shows saved, syncing, paused, and conflict
+  states. A recovery-code screen shows or restores the player key. These screens work at 1024×768.
+- **New-game creation screens:** New Game opens a wizard: (1) character name, (2) calling, (3) ability
+  points, (4) review and start. The name is trimmed, length-limited, and display-safe; it is also the
+  default slot label, while the player key remains the identity. The ability screen shows all eleven
+  abilities with the calling baseline and creation pool from `config/advancement.json`; the player
+  adds points one-for-one, sees the remaining pool, cannot go below a baseline or above the creation
+  cap (20), and must spend the pool before starting. Confirming saves/releases the current slot, creates the server slot,
+  and starts the first turn. Existing slots resume directly without the wizard.
 - **Rendering:** glyphs on a canvas, a display grid produced by a pure function (so it is testable),
   with a thin canvas adapter. Color plus glyph plus text; meaning is never carried by color alone.
   Font sizes are adjustable; the map scales to its pane with device-pixel-ratio awareness.
@@ -395,12 +418,13 @@ critical item or recipe, so a poor run cannot be locked out of the story.
   Mouse clicking also selects targets and panels. Every dialog has visible focus, keyboard controls,
   and an accessible name.
 - **Information:** the character sheet shows abilities, practice progress, "how to train" hints,
-  skills and their trees, class rank and requirements, HP, level, XP, insight, and equipment. The
-  craft panel shows recipe requirements and the exact station and skill check. The log reports every
-  important result.
-- **Onboarding:** the first act teaches movement, light, combat, items, training, talking, and quests
-  through play. Crafting is taught when it arrives in Act 2 (I10); each later system adds its own short
-  tutorial. A help screen explains the rules throughout.
+  skills and their trees, class rank/stage, class experience and the next-stage cost, HP, level, XP,
+  insight, and equipment. The craft panel shows recipe requirements and the exact station and skill
+  check. The log reports every important result.
+- **Onboarding:** the creation screens explain the calling baseline, creation pool, and uncapped
+  ability growth; the first act then teaches movement, light, combat, items, training, talking, and
+  quests through play. Crafting is taught when it arrives in Act 2 (I10); each later system adds its
+  own short tutorial. A help screen explains the rules throughout.
 
 ## 6. Architecture
 
@@ -414,6 +438,7 @@ critical item or recipe, so a poor run cannot be locked out of the story.
 | Server | TypeScript on Node 22 (Fastify) |
 | Database | SQLite (WAL) behind a repository interface; versioned snapshots; migrations |
 | Player identity | Client-generated player key + recovery code, registered with the server; hashed at rest; HttpOnly session cookie |
+| Advancement config | One file, `config/advancement.json`, read by the client and tests; no other progression numbers |
 | Shared | `shared/` package: save schema, API protocol types, validators, version constants |
 | Tests | Vitest (client and server) with v8 branch coverage; Playwright for client + local server e2e |
 | Lint/format | ESLint + Prettier |
@@ -436,6 +461,7 @@ server/
   db/         SQLite schema, migrations, repositories
   test/       API and persistence tests
 shared/       save schema, API protocol types, validators, version constants
+config/       advancement.json: the single source for all progression numbers
 tests/        client tests, fixtures/golden seeds, integration and e2e
 docs/         this plan and other project docs
 ```
@@ -448,9 +474,9 @@ payloads with the shared schema.
 
 For the loop's layer ownership, the mapping is:
 
-- **Database layer** — content tables and persistence: content schema, server database
-  schema/migrations, save version/injection, content validation tests, item/recipe/quest data
-  integrity.
+- **Database layer** — content tables, the advancement configuration, and persistence: content
+  schema, server database schema/migrations, save version/injection, content and config validation
+  tests, item/recipe/quest data integrity.
 - **Backend layer** — the engine (generation, rules, systems) and the server API (identity, slots,
   leases, sync), with unit, property, and API tests.
 - **Frontend layer** — the UI: React panels, canvas renderer, input, sync/lease status, e2e tests,
@@ -469,14 +495,14 @@ across.
 - A save is a versioned snapshot validated against the shared schema on the client and the server;
   untrusted or corrupt snapshots are rejected without crashing. Every change to the snapshot shape
   ships with a migration and round-trip tests.
-- The save records the generator and content versions. On load, unexplored or partially explored
-  areas regenerate from the seed with the current generator and the saved deltas are replayed; new
-  required objects are added by a deterministic injection pass for modified areas. If a lossless
+- The save records the generator, content, and advancement-config versions. On load, unexplored or
+  partially explored areas regenerate from the seed with the current generator and the saved deltas
+  are replayed; new required objects are added by a deterministic injection pass for modified areas. If a lossless
   migration is impossible, the save is rejected with a clear message instead of being loaded
   corrupted. Every iteration that changes generation ships a migration/injection test from the
   previous version.
 - A player may own several game slots; each slot has its own seed, snapshot, revision, and
-  generator/content versions. Only one slot holds the play lease at a time. The full server rules are
+  generator/content/advancement versions. Only one slot holds the play lease at a time. The full server rules are
   in 6.4.
 - The local cache keeps the confirmed snapshot and a separate unconfirmed tail. Autosave updates the
   tail locally and sends a server write carrying the lease/fencing token and the expected revision;
@@ -497,10 +523,11 @@ time. The client can exchange the key for a session cookie rather than resending
 Entering the recovery code in another browser reaches the same slots. Email/password accounts and
 social login are stretch goals, not v1.
 
-**Game slots and quotas.** A game slot is one saved run: a stable id, label, seed, snapshot, revision,
-and version metadata. A player may own several slots up to a configurable cap (default 8) and a total
-stored-byte quota; each snapshot is size-limited. The slot list shows each slot's calling, act, level,
-seed, last-played time, and sync/lease state. An idle slot does not simulate. Only one slot per player
+**Game slots and quotas.** A game slot is one saved run: a stable id, label (the character name by
+default), seed, snapshot, revision, and version metadata. A player may own several slots up to a
+configurable cap (default 8) and a total stored-byte quota; each snapshot is size-limited. The slot
+list shows each slot's character name, calling, class rank/stage, act, level, seed, last-played time,
+and sync/lease state. An idle slot does not simulate. Only one slot per player
 holds the play lease at a time. A create or save that exceeds a quota is rejected with 413 or 429 and
 a clear message; deleting a slot frees its space.
 
@@ -533,7 +560,7 @@ save before continuing. On refresh, the client restores only the confirmed snaps
 replays the unconfirmed tail automatically. There is no offline advancement and no silent merge.
 
 **Storage model.** At minimum: `players` (id, key hash, created), `game slots` (id, player id, label,
-seed, snapshot, schema/generator/content versions, revision, timestamps), and `leases` (one per player,
+seed, snapshot, schema/generator/content/advancement versions, revision, timestamps), and `leases` (one per player,
 with slot id, session id, client-instance id, fencing token, expiry). Quotas and per-request limits
 are enforced server-side. Snapshots are JSON validated by the shared schema and size-limited; database
 migrations are versioned and tested. The client never writes the database directly.
@@ -560,12 +587,33 @@ stale revision or fencing token, or comes from a session without the lease.
 
 Rules live in code; content lives in typed data modules with stable ids. Effects register pure
 handlers by id. Load-time and test-time validation catches missing references, duplicate ids, cycles
-in skill trees or quest chains, unreachable recipes, missing item sources, unachievable class ranks,
-quest objectives that cannot be satisfied, and finale recipes or stations that are locked behind
-choices the player might not have made (a reachability check covers both branches of every exclusive
-tier that can gate a finale part). The save schema and API protocol live in `shared/`; the server
-validates every snapshot, version, and request against them. There is no dynamic code evaluation in
-content.
+in skill trees or quest chains, unreachable recipes, missing item sources, unachievable class
+stages/ranks, quest objectives that cannot be satisfied, and finale recipes or stations that are
+locked behind choices the player might not have made (a reachability check covers both branches of
+every exclusive tier that can gate a finale part). The save schema and API protocol live in
+`shared/`; the server validates every snapshot, version, and request against them. There is no
+dynamic code evaluation in content.
+
+**Advancement configuration.** All progression parameters live in one file,
+`config/advancement.json`: ability baselines, per-calling creation pools, the 1–20 creation cap and
+uncapped upgrade setting; ability training curves, derived-stat coefficients and soft-cap curves
+(HP, carrying, Speed movement, accuracy, evasion), ability-check modifiers, check-DC tables, and
+challenge-scaling curves; skill level and tree-tier thresholds; class rank/stage counts, each
+calling's class stage base cost, the stage multiplier (`stageXpMultiplier`, default 1.5; every
+stage-up, including across rank boundaries, costs 50% more than the previous), class-XP weights, and
+class-XP award bands that may scale by calling, rank, and content tier; stage/rank bonus values and
+skill-node effect values; character-level thresholds and insight; and XP award and training-practice
+bands for actions, kills, discoveries, quests, and class contributions. The rule is simple: if a
+number changes how fast a character progresses or how a progression-gated check is calculated, it
+belongs in this file. Content modules may reference these values but must not redefine them; no
+advancement number is hard-coded elsewhere. A validation test checks the schema and the invariants:
+five ranks × five stages; the 1.5 multiplier on every stage-up including rank boundaries; creation
+cap 1–20 and no upgrade cap; for every calling, each baseline is within 1–20 and the creation pool is
+no larger than the total headroom (`Σ(20 − baseline)`), so the wizard is always feasible; and the
+check/soft-cap curves remain monotone. Every iteration that adds or changes a progression number
+extends this file and its validation tests in the same change. The config has its own version
+recorded in saves; a config change that alters saved progress bumps the version and ships migration
+or rejection tests. Balance changes to advancement are config-only PRs.
 
 ### 6.6 Testing and CI
 
@@ -578,6 +626,13 @@ reason.
 
 - Unit tests for rules: movement, checks, combat, training, trees, classes, crafting, quests, saves,
   rest, and hunger.
+- Advancement tests: `config/advancement.json` schema and invariants (5 ranks × 5 stages; the 1.5
+  multiplier on every stage-up including rank boundaries; creation cap 1–20; no upgrade cap; per-calling
+  baselines within 1–20 and creation pool within total headroom), class stage thresholds and rank
+  boundaries, class XP from favored abilities/skills and signature actions only, class XP award
+  scaling, creation point allocation and every new-game route through the wizard, checks above 20 and
+  scaling DCs, derived-stat soft caps, character-level thresholds, and no hard-coded progression values
+  in code or content.
 - Server tests: player key registration and hashing, session creation, per-player authorization,
   slot isolation, lease acquire/expiry/takeover, fencing tokens, same-browser tabs and two-browser
   sessions, stale-revision 409/412s, idempotency and lost-response retries, conditional delete,
@@ -595,10 +650,10 @@ reason.
 - Camera tests: target/ease/clamp math, map dimensions above both viewports, and visible-only
   rendering.
 - Playwright: shell and flows at 1024×768 and 1440×900 against the local server, including keyboard-only
-  movement, targeting, dialogs, journal, crafting, save/reload, player registration and recovery, two
-  slots with switching, a lease conflict, pause/reconnect, refresh recovery, sync status, camera
-  scrolling across the town before any area transition, clamping at map edges, and every overlay
-  state at 1024×768.
+  movement, targeting, dialogs, journal, crafting, save/reload, the creation wizard (name, calling,
+  creation point pool validation), player registration and recovery, two slots with switching, a lease
+  conflict, pause/reconnect, refresh recovery, sync status, camera scrolling across the town before
+  any area transition, clamping at map edges, and every overlay state at 1024×768.
 - Content validation runs as its own test target and is part of the PR gate.
 
 ### 6.7 Performance budget
@@ -643,9 +698,9 @@ schedule:
 | The world sliver, the large scrolling town, the cave network | I1, I2, I3 |
 | Items, light, and the local save cache | I4 |
 | Server saves, player identity, server slots, sync, and the active-play lease | I5 |
-| Monsters, combat, XP, rest and the day clock | I6 |
-| Eleven abilities, Study, Reflect, Lift/Force, Sprint, Climb/Vault, encumbrance | I7 |
-| Skill/class/tree framework, character creation, content for the actions that exist | I8 |
+| Monsters, combat, XP, rest and the day clock, initial advancement config (character-level, XP, insight) | I6 |
+| Eleven abilities, ability/character advancement config, Study, Reflect, Lift/Force, Sprint, Climb/Vault, encumbrance | I7 |
+| Initial screens (name, calling, ability points), five-rank/five-stage class progression with class XP, advancement config extension, skill/tree framework, content for the actions that exist | I8 |
 | NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I9 |
 | Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I10 |
 | Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I11 |
@@ -656,7 +711,8 @@ schedule:
 | Accessibility, polish, release | I16 |
 
 A content family missing from its scheduled iteration fails that iteration; moving it is a plan
-revision.
+revision. Any iteration that adds or changes a progression parameter extends
+`config/advancement.json` and its validation tests in the same change.
 
 ### Phase A — A world to move in (I0–I3)
 
@@ -754,56 +810,78 @@ switching, pause/reconnect, refresh, conflict, quota error).
 **I6 — Danger and experience.**
 *Ships:* monsters with depth-appropriate species, spawn tables, AI (wander, chase, attack, flee),
 bump melee and basic thrown attacks, HP, death, kill XP, the character-level curve with +HP and one
-insight token per level, the in-game day clock, resting at beds and campfires (placed by the
-generators; safe places only; restores HP, advances the day; no rest next to hostiles), combat log,
-and the run-end summary that clears the active slot's save and releases its lease.
+insight token per level from the new `config/advancement.json`, the in-game day clock, resting at beds
+and campfires (placed by the generators; safe places only; restores HP, advances the day; no rest next
+to hostiles), combat log, and the run-end summary that clears the active slot's save and releases its
+lease.
 *Done when:* monsters spawn, pursue, attack, and can be killed; the active game ends when the player
-dies, its slot is cleared, and other slots are untouched; XP levels the character and banks insight;
-a valid rest restores HP and advances the day, while a refused rest does not advance the day; combat
-is deterministic; encounters at each depth are
-survivable with the gear available.
-*Evidence:* combat math, AI transitions, death/permadeath and slot-clearing scope, XP curve, rest/day
-advancement, refused-rest no-advance and no-repeat, spawn constraints, fuzz-bot runs; Playwright fight.
+dies, its slot is cleared, and other slots are untouched; XP levels the character and banks insight
+from config thresholds; a valid rest restores HP and advances the day, while a refused rest does not
+advance the day; combat is deterministic; encounters at each depth are survivable with the gear
+available.
+*Evidence:* combat math, AI transitions, death/permadeath and slot-clearing scope, XP curve from config,
+rest/day advancement, refused-rest no-advance and no-repeat, spawn constraints, fuzz-bot runs;
+Playwright fight.
 
 **I7 — Abilities that grow.**
-*Ships:* all eleven abilities (1–20) with calling-based starting values, practice pools, automatic
-increases, challenge scaling, no practice from trivial actions, no practice reset on rest, save
-persistence, ability checks, derived stats (HP, carrying, accuracy, evasion, movement allowance,
-damage, social, lore, magic, crit/loot), carrying and lifting rules (capacity from Strength,
-over-capacity penalties and training, Lift and Force actions, heavy objects and forceable doors placed
-by the generators), Study and Reflect actions (bound to the Study and Reflect objects guaranteed in
-both worlds), Sneak, Sprint, and Climb/Vault actions (fences, ledges, and rubble placed by the
-generators), the Speed-derived movement allowance and chase/flee checks, the training hooks for the
-actions that exist by now (Strength via lifting and carrying; Dexterity via fighting and fine work;
-Agility via dodging, Sneak, and Climb/Vault; Speed via Sprint and chase/flee; Healthiness via
-endurance and eating; Intelligence via Study; Wisdom via Reflect and exploring; Luck via calculated
-risk), the character-sheet UI with progress and "how to train" hints, and checks retrofitted into
-combat and interaction.
-*Done when:* lifting heavy things visibly raises Strength; every ability value is 1–20 and the eight
-wired abilities progress automatically; Study and Reflect make Intelligence and Wisdom trainable;
-Agility and Speed are trainable through dodging, Sneak, Climb/Vault, Sprint, and chase/flee; the
-three social/musical training sources are the only ones still to wire (I9); trivial actions and
-repeated resting cannot farm training; abilities survive save/load.
-*Evidence:* thresholds, challenge scaling, no-rest-reset and no-trivial-progress tests, roll-under
-checks, derived stats, Speed movement allowance, guaranteed Study/Reflect/climbable-object placement,
-save; sheet and combat/check tests.
+*Ships:* all eleven abilities with practice pools, automatic increases, challenge scaling, no
+practice from trivial actions, no practice reset on rest, no upper cap on upgrades, save persistence,
+the config extended with ability training curves, check modifiers, check-DC/challenge curves, and
+derived-stat soft-cap curves, ability checks (d20 + ability modifier versus DC), derived stats (HP, carrying, accuracy,
+evasion, movement allowance, damage, social, lore, magic, crit/loot), carrying and lifting rules
+(capacity from Strength, over-capacity penalties and training, Lift and Force actions, heavy objects
+and forceable doors placed by the generators), Study and Reflect actions (bound to the Study and
+Reflect objects guaranteed in both worlds), Sneak, Sprint, and Climb/Vault actions (fences, ledges,
+and rubble placed by the generators), the Speed-derived movement allowance and chase/flee checks, the
+training hooks for the actions that exist by now (Strength via lifting and carrying; Dexterity via
+fighting and fine work; Agility via dodging, Sneak, and Climb/Vault; Speed via Sprint and chase/flee;
+Healthiness via endurance and eating; Intelligence via Study; Wisdom via Reflect and exploring; Luck
+via calculated risk), the character-sheet UI with progress and "how to train" hints, and checks
+retrofitted into combat and interaction.
+*Done when:* lifting heavy things visibly raises Strength; the eight wired abilities progress
+automatically with no upper cap; Study and Reflect make Intelligence and Wisdom trainable; Agility
+and Speed are trainable through dodging, Sneak, Climb/Vault, Sprint, and chase/flee; the three
+social/musical training sources are the only ones still to wire (I9); trivial actions and repeated
+resting cannot farm training; abilities survive save/load; the ability/character advancement numbers
+come only from the config file.
+*Evidence:* thresholds, challenge scaling, no-rest-reset and no-trivial-progress tests, ability-check
+math, derived stats, Speed movement allowance, config invariants (no upgrade cap), guaranteed
+Study/Reflect/climbable-object placement, save; sheet and combat/check tests.
 
-**I8 — Skills, classes, and trees.**
+**I8 — Initial screens, skills, classes, and trees.**
 *Ships:* the 15 skills, automatic skill level-ups, the progressive-tree framework (five tiers, two
 choices per tier, tier opening at levels 2/4/6/8/10, prerequisites, exclusive tiers, effect hooks,
 one pick in each newly opened tier), character level insight picks, ten callings with starting kits,
-favored skills/abilities, three ranks, two specializations at Adept, action-based rank criteria and
-automatic rank-ups, character creation (name and calling), and the skill/class UI. Trees and rank
-requirements are defined for all 15 skills and 10 callings; content is filled in where the actions
-exist by now. The four social and field callings' specialization/signature content is scheduled for
-I9; the craft callings' content is scheduled with their craft in I10–I12.
+ability baselines, favored skills/abilities, five ranks (Novice, Initiate, Adept, Master, Grandmaster)
+with five stages per rank and 25 stages total, class experience earned from actions using favored
+skills, favored abilities, or signature actions, the 50% stage-up cost progression across every
+stage-up including rank boundaries (base and multiplier in config), automatic stage-ups, two
+specializations at Adept with the choice and generic specialization benefits available for every
+calling, the initial new-game screens (character name, calling, creation point allocation over all
+eleven abilities), the wizard validation (baseline floor, creation cap 20, all points spent,
+display-safe name, feasible pool), server-slot creation on confirmation (every New Game/Create route
+goes through the wizard), and the skill/class UI. The advancement config is extended with skill,
+class, creation, and class-XP award parameters, including feasible per-calling baselines and pools;
+trees and generic class stage/rank content are defined for all 15 skills and 10 callings, with
+content filled in where actions exist by now. Calling-specific signature content arrives with its
+actions in I9 (social/field callings) and I10–I12 (craft callings).
 *Done when:* actions raise skills automatically, and every skill whose actions exist by now produces
-tree picks that change play; class ranks advance only from action traces and thresholds; Adept offers
-the specialization choice for a calling with live actions; insight buys an extra pick only in an open,
-non-exclusive tier; all six crafting skills appear on the sheet; new game lets the player choose a
-calling; save/load preserves trees and ranks.
-*Evidence:* tier opening, prerequisites, exclusivity, skill XP, class advancement, insight,
-character creation, save, content validation for content present, property tests.
+tree picks that change play; class stages advance only from favored-ability, favored-skill, and
+signature-action class XP; every stage-up, including rank boundaries, costs 50% more than the
+previous stage-up and General XP never advances a class stage; the Adept choice and generic
+specialization benefits are defined for every calling, with test harnesses reaching Adept for every
+calling and live paths verified in I9; the new-game wizard collects a name, calling,
+and ability allocation within the pool and creation cap, requires all points spent, and creates the
+server slot after confirmation; every New Game/Create entry uses the wizard; insight buys an extra
+pick only in an open, non-exclusive tier; all six crafting skills appear on the sheet; save/load
+preserves trees, class XP, and ranks/stages; config invariants pass, including per-calling baseline
+and pool feasibility.
+*Evidence:* tier opening, prerequisites, exclusivity, skill XP, class stage thresholds and 50%
+progression including rank boundaries, class XP from favored abilities/skills and signature actions,
+specialization choice and generic benefits for every calling in tests, insight, creation wizard/name
+validation, config invariants (including baseline/pool feasibility and every new-game route),
+server-slot creation after confirmation, save, content validation for content present, property
+tests.
 
 ### Phase C — People, quests, and craft (I9–I12)
 
@@ -818,11 +896,13 @@ train Charisma, Looks, and Musicality, and the specialization and signature cont
 social and field callings (Street Musician, Scholar, Athlete, Scrounger).
 *Done when:* Act 1 is playable from new game to the first crossing through the newly active gate;
 NPCs talk, give quests, and track them; every quest reward pays XP and an item exactly once;
-generated side quests are achievable; all eleven abilities now have a training source; the four social
-and field callings have working specialization content; journal and dialogue work at 1024×768.
+generated side quests are achievable; all eleven abilities now have a training source; all callings
+have live class-XP sources and the Adept specialization choice is verified for every calling; the
+four social and field callings have working specialization content; journal and dialogue work at
+1024×768.
 *Evidence:* quest state machine, reward idempotency, dialogue conditions/effects, side-quest
-validity, portal gate, social/musical training, calling content validation, mid-quest save/load,
-content validation; Playwright accept and complete a quest.
+validity, portal gate, social/musical training, calling content validation, per-calling Adept
+transitions, mid-quest save/load, content validation; Playwright accept and complete a quest.
 
 **I10 — Cooking and weaponsmithing (Act 2 begins).**
 *Ships:* the crafting framework (recipes, tag inputs, stations/tools, skill + ability check,
@@ -896,7 +976,8 @@ orphans; the content-completion matrix is green.
 **I15 — Bots, playtests, and balance.**
 *Ships:* the scripted critical path as a regression for every calling; goal-directed/heuristic bots for
 each calling and act; structured playtests; balance tuning across abilities, skills, classes, recipes,
-quests, monsters, loot, hunger, and economy; the balance report.
+quests, monsters, loot, hunger, and economy through `config/advancement.json` for progression and the
+content tables for everything else; the balance report.
 *Done when:* the run-shape targets in Section 8.1 are met, or the targets and the plan are revised in
 the same pull request with the evidence; no calling is blocked on the critical path; no critical dead
 ends remain.
@@ -922,18 +1003,20 @@ browser matrix, recovery/restore drill.
 Targets for a competent first run, tuned with bots and playtests. A death ends the run early; these are
 the shape of a completed one.
 
-| Act | Target time in this act | Character level | Class rank | Recipe tiers expected |
+| Act | Target time in this act | Character level | Class rank and stage | Recipe tiers expected |
 |---|---|---|---|---|
-| **1. The Ring in the Yard** | 20–40 min | 2–4 | Initiate | none required |
-| **2. The Lanternless Deep** | 45–75 min | 5–8 | Initiate to Adept (one calling) | Cooking and Weaponsmithing recipe tier 1–2; Alchemy and Projectile Crafting recipe tier 1 by the end |
-| **3. Echoes** | 60–90 min | 9–14 | Adept (specialization chosen; Tinkerer and Curio Keeper may specialize early in Act 4) | Cooking, Weaponsmithing, Alchemy, and Projectile Crafting recipe tier 2–3; Electronics and Enchanting recipe tier 1–2 by the end |
-| **4. The Unmaking** | 45–75 min | 15–20 | Master possible | all six recipe tier 2 required; recipe tier 3–4 improves outcomes |
+| **1. The Ring in the Yard** | 20–40 min | 2–4 | Novice (stages 1–5) | none required |
+| **2. The Lanternless Deep** | 45–75 min | 5–8 | Initiate–Adept (specialization on reaching Adept) | Cooking and Weaponsmithing recipe tier 1–2; Alchemy and Projectile Crafting recipe tier 1 by the end |
+| **3. Echoes** | 60–90 min | 9–14 | Adept–Master (specialization chosen) | Cooking, Weaponsmithing, Alchemy, and Projectile Crafting recipe tier 2–3; Electronics and Enchanting recipe tier 1–2 by the end |
+| **4. The Unmaking** | 45–75 min | 15–20 | Master–Grandmaster possible | all six recipe tier 2 required; recipe tier 3–4 improves outcomes |
 
 A complete run is targeted at roughly 3–5 hours; a failed run at 15–60 minutes; a tutorial run to the first
 crossing at 20–40 minutes. The finale requires each line's recipe tier 2; Electronics and Enchanting
 open at the end of Act 3 (I12), so their Act 3 expectation is recipe tier 1–2 and they reach recipe
 tier 2 during Act 4. The scripted critical path must be able to reach the finale for every calling.
-These are tuning goals; the content floor below is the gate.
+Class targets are checked for every calling; class XP from favored-ability and favored-skill actions keeps
+craft callings on pace before their craft lines. These are tuning goals; the content floor below is
+the gate.
 
 ### 8.2 Content floor
 
@@ -941,9 +1024,10 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 
 - **Story:** four acts, two endings with epilogue variations, 12–16 main quests, at least 12
   side-quest templates.
-- **Character:** 11 abilities at 1–20, 15 skills, 10 callings, 20 specializations, 3 class ranks.
-  Every skill has a five-tier progressive tree with at least two nodes per tier; each specialization
-  has at least one signature node.
+- **Character:** 11 abilities (creation values on the 1–20 scale; upgrades uncapped), 15 skills, 10
+  callings, 20 specializations, 5 ranks × 5 stages per calling. Every skill has a five-tier
+  progressive tree with at least two nodes per tier; each specialization has at least one signature
+  node.
 - **Crafting:** all six lines with at least eight recipes each, spread across recipe tiers 1–5
   (low band 1–2, mid 3, high 4–5); quality, failure, and a line-appropriate mishap;
   at least one station per line in the world; every ingredient obtainable and renewable; a
@@ -952,21 +1036,28 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
   the minimum visible map in both dimensions), with roughly 12–20 houses plus the player's home; a
   cave network of roughly 8–10 levels across four depth bands plus branches and special sites; at
   least one cave settlement; at least 25 monster types; at least 100 item definitions.
-- **Character play:** every ability trainable through real actions; every class rank and
+- **Character play:** every ability trainable through real actions; every class stage, rank, and
   specialization achievable; every crafting line usable; all six required on the critical path at
   recipe tier 2.
+- **Progression:** `config/advancement.json` is the only source of progression numbers; the new-game
+  wizard includes name, calling, and ability-point allocation; class ranks are Novice, Initiate,
+  Adept, Master, Grandmaster with five stages each and every stage-up including rank boundaries
+  costing 50% more class XP than the previous; ability upgrades are uncapped.
 - **Interface:** playable at 1024×768 and 1440×900, keyboard-only, no horizontal scroll, accessible
-  dialogs and focus, no color-only information; the large outdoor town scrolls with a following
-  camera; the Games/sync screens work at 1024×768.
+  dialogs and focus, no color-only information; the initial creation screens collect name, calling,
+  and ability points; the large outdoor town scrolls with a following camera; the Games/sync screens
+  work at 1024×768.
 - **Persistence:** server-backed saves with a client-generated player key and recovery code, multiple
   game slots, one active-play lease keyed by client instance, fencing tokens and expected-revision
   conflict handling, a confirmed snapshot with an explicit unconfirmed-tail recovery, pause after a
   failed or timed-out save or a lost lease, slot and byte quotas, and versioned server database
   migrations with backups; only one game per player is playable at a time.
-- **Engineering:** deterministic simulation; versioned saves with migrations; branch coverage above
-  85% for client and server; CI green; server tests pass; content validation with no orphan content;
-  finale reachability validated across many seeds and both branches of every exclusive skill-tree tier
-  that can gate a finale part; the scripted critical path completed for every calling.
+- **Engineering:** deterministic simulation; versioned saves with migrations and advancement-config
+  versions; branch coverage above 85% for client and server; CI green; server tests pass; content
+  validation with no orphan content; config validation for its schema and progression invariants;
+  no hard-coded progression numbers outside the config; finale reachability validated across many
+  seeds and both branches of every exclusive skill-tree tier that can gate a finale part; the scripted
+  critical path completed for every calling.
 
 ## 9. Risks, non-goals, and how we work
 
@@ -976,7 +1067,9 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 |---|---|
 | Scope: two worlds, eleven abilities, classes, six crafts, quests, a four-act story, and a save service is a lot of game. | Vertical slices every iteration; data-driven content; content scheduled with its system (Section 7); the v1 floor is a floor, not a wish list; stretch items are called out. |
 | Generation fairness and quality: unreachable sites, dead ends, boring layouts, unachievable quests. | Invariant-checked generators with bounded retries and deterministic fallbacks; constrained quest-site placement; property tests over many seeds. |
-| Balance and grind: action-based growth can be ground out or stall a run. | Challenge-scaled practice, no progress from trivial actions, no rest-based reset, diminishing returns; bot statistics and playtests; tuning in I15. |
+| Balance and grind: action-based growth can be ground out or stall a run. | Challenge-scaled practice, no progress from trivial actions, no rest-based reset, diminishing returns; uncapped abilities face scaling check DCs and soft-capped derived stats; the class stage base, 1.5 multiplier, and class-XP awards are configurable; bot statistics and playtests; tuning in I15. |
+| Class-stage or ability-point progression makes a rank unreachable, trivial, or unbalanced. | Class XP comes from favored abilities, favored skills, and signature actions; config stage base, 1.5× per stage including rank boundaries, class-XP award scaling, creation pool/cap, and uncapped upgrades; progression bots and playtests; save versioning for config changes. |
+| Advancement values drift out of the single config or lose their required invariants. | `config/advancement.json` is the sole source; validation tests check schema, 5 ranks × 5 stages, 1.5× stage steps, creation cap 1–20, and no upgrade cap; balance changes are config-only PRs with the config version recorded in saves. |
 | Save and determinism bugs across iterations. | Seeded RNG with derived streams, no clock or `Math.random` in the engine, state-hash tests, save versioning from I4, migrations for save and server database changes, lease/revision rules, and sync tests. |
 | Server outage, lost identity, or concurrent-session overwrites. | The client pauses when the lease is lost or a save fails/times out; confirmed snapshot plus explicit tail recovery; exportable recovery code; short leases with explicit takeover and fencing tokens; expected-revision writes and 409 conflicts; no silent merge; slot/byte quotas; server restart, backup/restore, and conflict tests. |
 | A 1024-pixel screen becomes cramped. | Layout designed at 1024 from I0, Playwright viewports at 1024 and 1440 every iteration, tabbed sidebars and overlays. |
@@ -1003,11 +1096,12 @@ identification, more callings and skills, companions, and meta-progression.
   server, and UI, with tests at each boundary.
 - Definition of done for an atom: the acceptance criteria in its plan are met; tests cover the happy
   path and at least one edge case; branch coverage stays above 85% for client and server; content
-  validation passes; e2e covers new browser flows at 1024×768, including Games and sync flows; client
-  and server builds pass; save, API, or server-database changes have contract and migration tests;
-  generator/content additions that alter existing areas have a version bump plus migration/injection
-  tests; no cross-slot or cross-player write is possible; docs and this plan are updated when behavior
-  or order changes.
+  validation passes; e2e covers new browser flows at 1024×768, including creation, Games, and sync
+  flows; client and server builds pass; save, API, or server-database changes have contract and
+  migration tests; generator/content additions that alter existing areas have a version bump plus
+  migration/injection tests; progression changes go through `config/advancement.json` with its
+  validation tests and version; no cross-slot or cross-player write is possible; docs and this plan
+  are updated when behavior or order changes.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
@@ -1021,3 +1115,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v2 | 2026-12-24 | Add server saves, player identity, multiple concurrent game slots, the active-play lease, and the save service iteration I5. |
 | v3 | 2026-12-24 | Add Agility and Speed abilities, their training actions (Sprint, Climb/Vault), derived movement, and class affinities. |
 | v4 | 2026-12-24 | Require the outdoor real-world town to be one large contiguous map much larger than the viewport, with a continuously following camera. |
+| v5 | 2026-12-24 | Add character name and ability-point creation screens, five-rank/five-stage class XP progression (50% per stage across rank boundaries), uncapped ability upgrades, check/soft-cap curves, and the single advancement configuration. |
