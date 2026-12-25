@@ -1,0 +1,28 @@
+{
+  "name": "@rogueish/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @rogueish/shared build && tsx watch src/index.ts",
+    "build": "pnpm --filter @rogueish/shared build && tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "pnpm --filter @rogueish/shared build && tsc -p tsconfig.json --noEmit",
+    "test": "pnpm --filter @rogueish/shared build && vitest run",
+    "test:coverage": "pnpm --filter @rogueish/shared build && vitest run --coverage"
+  },
+  "dependencies": {
+    "@rogueish/shared": "workspace:*",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

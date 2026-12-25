@@ -9,7 +9,26 @@ loop-engineering team.
 |---|---|
 | [`docs/PLAN.md`](docs/PLAN.md) | The development plan: the game design, server-backed saves and game slots, the engineering architecture, the quality gates, and the layer-by-layer iteration roadmap. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the team loader's tests on every pull request. |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the loop-preset tests and the workspace checks (lint, format, typecheck, coverage, build, browser smoke) on every pull request. |
+
+## Development
+
+Requires Node 22.12+ and pnpm 10. This is a pnpm workspace: the client is at the repository root,
+with `server/` and `shared/` as workspace packages.
+
+| Command | What it does |
+|---|---|
+| `pnpm install` | Install the workspace dependencies |
+| `pnpm dev` | Serve the client shell at <http://localhost:5173> |
+| `pnpm server:dev` | Run the server scaffold at <http://127.0.0.1:3000/health> |
+| `pnpm lint` / `pnpm format:check` | ESLint and Prettier checks |
+| `pnpm typecheck` | TypeScript checks for the client and both workspace packages |
+| `pnpm test` | Unit tests for the client, shared package, and server scaffold |
+| `pnpm test:coverage` | Unit tests with the branch-coverage gate (above 85%) |
+| `pnpm build:all` | Build the shared package, client, and server |
+| `pnpm test:e2e` | Build, then run the browser smoke tests at 1024×768 and 1440×900 |
+
+The browser tests need Chromium once: `pnpm exec playwright install chromium`.
 
 ## Engineering team
 
@@ -72,6 +91,7 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. The plan builds the game in
-iterations, starting with simple playable slices and layering complexity on top; the next step is
-**I0 — Foundation** in [`docs/PLAN.md`](docs/PLAN.md).
+The engineering team, process, and development plan are in place. **I0 — Foundation** is the current
+slice: the pnpm workspace, the responsive game shell at 1024×768 and 1440×900, the server and shared
+scaffolds, and the workspace CI. The next step is **I1 — First playable: the gate** in
+[`docs/PLAN.md`](docs/PLAN.md).

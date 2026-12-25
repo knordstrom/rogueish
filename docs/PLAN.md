@@ -1105,7 +1105,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- The next step after this document is **I0 — Foundation**.
+- **I0 — Foundation** is delivered; the next step is **I1 — First playable: the gate**.
 
 ## 10. Revision history
 

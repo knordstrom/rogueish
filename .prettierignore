@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.pnpm-store/
+playwright-report/
+test-results/
+loop-preset/
+docs/
+README.md
+pnpm-lock.yaml
+.playwright/
