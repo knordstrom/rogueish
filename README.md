@@ -1,12 +1,13 @@
 # rogueish
 
-A rich roguelike game, developed by a gated loop-engineering team.
+A rich roguelike game with server-backed saves and multiple game slots, developed by a gated
+loop-engineering team.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
-| [`docs/PLAN.md`](docs/PLAN.md) | The development plan: the game design, the engineering architecture, the quality gates, and the layer-by-layer iteration roadmap. |
+| [`docs/PLAN.md`](docs/PLAN.md) | The development plan: the game design, server-backed saves and game slots, the engineering architecture, the quality gates, and the layer-by-layer iteration roadmap. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the team loader's tests on every pull request. |
 

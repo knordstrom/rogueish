@@ -1,8 +1,8 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v1, 2026-12-24
-**Scope:** first release of `rogueish`, a browser roguelike
+**Status:** v2, 2026-12-24
+**Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
 the order the game needs it. Each iteration leaves `main` playable. The plan is a living document:
@@ -19,16 +19,17 @@ teaches the character something.
 
 | Requirement | How the game answers it | Arrives |
 |---|---|---|
-| Runs in the browser | Static client-side app; no backend, accounts, or runtime network | I0 |
+| Runs in the browser | Browser client (TypeScript, Vite, React, canvas); a small TypeScript server handles identity and save slots; all game simulation runs client-side | I0, I5 |
+| Server saves and multiple concurrent games | A player key with a recovery code; several server-stored game slots per player; only one active-play lease at a time; switching, recovery, sync, and conflict handling | I5 |
 | Wide screen, at least 1024 px | Layout is designed and tested at 1024×768 and 1440×900; map plus a visible sidebar at the minimum width | I0, checked every iteration |
 | Procedurally generated open world, every game unique | One run seed builds a world graph: a generated town and an interconnected cave network, freely traversable and persistent, with generated interiors, loot, monsters, NPCs, and quest sites | I1, I2, I3 |
-| Story across two worlds | Real-world town (streets, houses, yards, largely outdoors) and fantasy cave world, joined by a backyard portal; four-act story with two endings | I1, I2, I8–I12 |
-| Quests rewarding experience and items | Data-driven quest system; every quest pays XP and at least one item | I8, main chain through I12, side content through I13 |
-| Rich class system and six crafting skills | Ten callings with action-earned ranks and two specializations each; six crafting skill trees: cooking, potions, electronics, magic items, melee weapons, projectile weapons | I7, I9–I11 |
-| Nine abilities on a 1–20 scale | Strength, Dexterity, Healthiness, Musicality, Intelligence, Wisdom, Luck, Charisma, Looks | I6 |
-| Advancement from actions | Abilities and class ranks grow only from what the character does; skills level automatically from practice, with a player-chosen node from a progressive tree | I6, I7, I9 |
-| Cooking trains Cooking and offers a tree choice | Cooking actions train the skill and its abilities; the level-up is automatic and the tree pick is the player's | I9 |
-| Lifting heavy things makes you stronger | Lifting, carrying over capacity, and other Strength challenges train Strength | I6 |
+| Story across two worlds | Real-world town (streets, houses, yards, largely outdoors) and fantasy cave world, joined by a backyard portal; four-act story with two endings | I1, I2, I9–I13 |
+| Quests rewarding experience and items | Data-driven quest system; every quest pays XP and at least one item | I9, main chain through I13, side content through I14 |
+| Rich class system and six crafting skills | Ten callings with action-earned ranks and two specializations each; six crafting skill trees: cooking, potions, electronics, magic items, melee weapons, projectile weapons | I8, I10–I12 |
+| Nine abilities on a 1–20 scale | Strength, Dexterity, Healthiness, Musicality, Intelligence, Wisdom, Luck, Charisma, Looks | I7 |
+| Advancement from actions | Abilities and class ranks grow only from what the character does; skills level automatically from practice, with a player-chosen node from a progressive tree | I7, I8, I10 |
+| Cooking trains Cooking and offers a tree choice | Cooking actions train the skill and its abilities; the level-up is automatic and the tree pick is the player's | I10 |
+| Lifting heavy things makes you stronger | Lifting, carrying over capacity, and other Strength challenges train Strength | I7 |
 
 ### 1.2 Pillars
 
@@ -43,20 +44,35 @@ teaches the character something.
    recipe requirements, and quest state. A 1024-pixel screen is a supported first-class layout.
 5. **Small slices, each playable.** Every iteration adds one complete layer to the core loop and ends
    with something a player can run.
+6. **Many saved games, one on stage.** Several games can be started and kept, but only one holds the
+   play lease at a time. Switching is an explicit save-and-load; idle slots do not run in the
+   background.
 
 ### 1.3 Working assumptions
 
 - Desktop browser, single player, English, keyboard and mouse. Target 1280×800 and up; 1024×768 is the
   supported minimum. Touch/mobile is not a v1 target.
-- A static client-side application. No server, accounts, multiplayer, telemetry, or network access at
-  runtime.
+- A browser client plus a small TypeScript server for player identity and save slots. The server
+  stores and serves saves; all game rules and simulation run in the client. No multiplayer, social
+  network, or telemetry.
+- Connected play is required to advance a game. The client caches the last confirmed snapshot and a
+  separate unconfirmed tail for refresh resilience; a refresh restores only the confirmed snapshot and
+  offers the tail as an explicit new slot or discards it. If the lease cannot be confirmed, or a save
+  fails or times out, the client pauses and disables actions until it reconnects. Offline continuation
+  is a stretch goal.
+- Player identity is a client-generated high-entropy player key with a recovery code, registered with
+  the server; the server stores only its hash. Email/password accounts and social login are stretch
+  goals, not v1.
+- Slot management and saves are server-authoritative. Creating, switching, and deleting game slots
+  requires the server.
 - Turn-based on a grid. Glyphs/ASCII first; a tileset is not required for v1.
-- Permadeath: one active run, saved automatically so a browser refresh does not lose it; death ends
-  the run and clears the save. No meta-progression in v1.
+- Permadeath and multiple games: a player may keep several game slots, but only one is played at a
+  time (a server-enforced play lease). Death ends the active game and clears that slot's save; other
+  slots remain. No meta-progression in v1.
 - The story skeleton and its major characters are authored. Their locations, the world around them,
   and the quest dressing are generated.
-- Names for the game, story, and characters are working names until I7/I8 and can change without
-  changing the systems.
+- Names for the game, story, and characters are working names and can change without changing the
+  systems.
 
 ### 1.4 The core loop
 
@@ -70,11 +86,16 @@ explore an area -> notice an opportunity or threat -> act (fight, talk, gather, 
 Every action is a turn, and every turn costs time in a dangerous place. Training, XP, and quest
 progress all come from the loop; nothing is granted for idling. The loop repeats inside one area (a
 cave floor, a town block) and across the world (a whole run). The story gives the loop direction; the
-generated world gives it new places and problems.
+generated world gives it new places and problems. A game can be parked and another slot played, but
+only one holds the play lease at a time.
 
 ## 2. The world
 
 ### 2.1 A world graph
+
+A **game slot** is one saved run: its seed, world graph, character, journal, and flags. A player may
+own several slots; an idle slot does not simulate, and only one slot can hold the play lease at a
+time. Slot management is described in 6.4.
 
 A run is a seed and a graph of areas. Areas are nodes (the town, a house interior, a cave level, a
 special site); edges are physical transitions (doors, streets, the portal, stairs, shafts). The graph
@@ -114,7 +135,7 @@ inside the world: story quests gate specific transitions, but the rest is open t
   parts, magical knowledge, and the story's deepest questions.
 - The portal is the main connection. The ring is dormant until the Act 1 quest sequence brings it
   online; after that, crossing is a normal movement transition and the player is expected to commute
-  for materials, stations, and quests. Early iterations leave the portal open for development; I8
+  for materials, stations, and quests. Early iterations leave the portal open for development; I9
   puts the story gate in place.
 
 ## 3. The story
@@ -129,10 +150,10 @@ and knowledge from below.
 
 | Act | Lands in | What happens |
 |---|---|---|
-| **1. The Ring in the Yard** | I8 | The storm, the ring, the grandmother's notes, the first crossing. The tutorial arc for exploring, items, combat, training, and quests. |
-| **2. The Lanternless Deep** | I9–I10 | The cave settlement of Emberfall, the dying Hearth Lantern, and the first cave quests. The player proves the two worlds can help each other and learns the Current is being drawn away. |
-| **3. Echoes** | I10–I11 | The same failure appears in both worlds: outages at home, floods below. The player rebuilds, wards, brews, arms, feeds, and scouts for both sides, and learns who the Hollow Warden was. |
-| **4. The Unmaking** | I12 | The descent to the Resonator. Each of the six crafts contributes a required part to the finale. The player confronts the Hollow Warden and chooses an ending. |
+| **1. The Ring in the Yard** | I9 | The storm, the ring, the grandmother's notes, the first crossing. The tutorial arc for exploring, items, combat, training, and quests. |
+| **2. The Lanternless Deep** | I10–I11 | The cave settlement of Emberfall, the dying Hearth Lantern, and the first cave quests. The player proves the two worlds can help each other and learns the Current is being drawn away. |
+| **3. Echoes** | I11–I12 | The same failure appears in both worlds: outages at home, floods below. The player rebuilds, wards, brews, arms, feeds, and scouts for both sides, and learns who the Hollow Warden was. |
+| **4. The Unmaking** | I13 | The descent to the Resonator. Each of the six crafts contributes a required part to the finale. The player confronts the Hollow Warden and chooses an ending. |
 
 **Endings.** v1 ships two: **Bind** (repair the Resonator and keep the worlds linked, sharing the
 Current) and **Seal** (sever the gate to save both sides at a cost). The choice is the player's;
@@ -141,8 +162,8 @@ stretch goal, not a v1 commitment. Both v1 endings require the all-craft finale,
 be finished by a single specialization.
 
 **Delivery.** The story is told through quests, dialogue, the journal, and the world: objects, notes,
-places, and changes in generation as acts progress. There are no cutscenes. A run start is a new
-world and a new chance at the story; death ends that run's story.
+places, and changes in generation as acts progress. There are no cutscenes. A new game slot is a new
+world and a new chance at the story; death ends that slot's story.
 
 ## 4. The character
 
@@ -154,24 +175,24 @@ modifiers from items and effects exist; the base value stays in 1–20.
 
 | Ability | What it drives | How it grows | First wired |
 |---|---|---|---|
-| **Strength** | Carrying capacity, melee damage, lifting, forcing, mining | Carrying over capacity, lifting heavy objects, heavy melee, mining | I6 |
-| **Dexterity** | Attack accuracy, evasion, fine craft quality, stealth | Landing attacks, dodging, fine crafting, tinkering, sneaking | I6 |
-| **Healthiness** | Hit points, recovery, resistance to poison and illness | Enduring and recovering from harm, meals, long expeditions without rest | I6 |
-| **Musicality** | Songs and performance potency and options | Meaningful performances: audiences, calming creatures, song-locks | I8 |
-| **Intelligence** | Recipe knowledge, electronics and enchantment work, mechanisms | Studying, identifying, tinkering, enchantment, solving mechanisms | I6 |
-| **Wisdom** | Perception, willpower, alchemy and enchantment safety, survival | Exploring, resisting effects, brewing, reflecting at quiet sites | I6 |
-| **Luck** | Loot quality, critical results, avoiding mishaps | Calculated risks that pay off: narrow escapes, critical successes, voluntarily taking a long shot | I6 |
-| **Charisma** | Dialogue outcomes, prices, quest options, leading | Bargaining, persuading, resolving disputes, leading | I8 |
-| **Looks** | First impressions, prices, performance and social outcomes | Grooming and attire, social occasions, performances | I8 |
+| **Strength** | Carrying capacity, melee damage, lifting, forcing, mining | Carrying over capacity, lifting heavy objects, heavy melee, mining | I7 |
+| **Dexterity** | Attack accuracy, evasion, fine craft quality, stealth | Landing attacks, dodging, fine crafting, tinkering, sneaking | I7 |
+| **Healthiness** | Hit points, recovery, resistance to poison and illness | Enduring and recovering from harm, meals, long expeditions without rest | I7 |
+| **Musicality** | Songs and performance potency and options | Meaningful performances: audiences, calming creatures, song-locks | I9 |
+| **Intelligence** | Recipe knowledge, electronics and enchantment work, mechanisms | Studying, identifying, tinkering, enchantment, solving mechanisms | I7 |
+| **Wisdom** | Perception, willpower, alchemy and enchantment safety, survival | Exploring, resisting effects, brewing, reflecting at quiet sites | I7 |
+| **Luck** | Loot quality, critical results, avoiding mishaps | Calculated risks that pay off: narrow escapes, critical successes, voluntarily taking a long shot | I7 |
+| **Charisma** | Dialogue outcomes, prices, quest options, leading | Bargaining, persuading, resolving disputes, leading | I9 |
+| **Looks** | First impressions, prices, performance and social outcomes | Grooming and attire, social occasions, performances | I9 |
 
 "First wired" is the iteration when an ability first gets a training action; later systems add more
-ways to train it (for example, mining joins Strength in I9).
+ways to train it (for example, mining joins Strength in I10).
 
-**Early training actions.** I6 adds a Study action (desks, books, notes), a Reflect action (quiet
+**Early training actions.** I7 adds a Study action (desks, books, notes), a Reflect action (quiet
 sites), a Lift/Force action (heavy objects and doors), and the carrying rules, so every ability whose
 action exists by then is trainable. Performance, dialogue, and grooming arrive with the instruments,
-NPCs, and objects added in I8; crafting actions train their governed abilities as the lines arrive in
-I9–I11.
+NPCs, and objects added in I9; crafting actions train their governed abilities as the lines arrive in
+I10–I12.
 
 **Training rules.** Only meaningful actions train: the action must pose a real challenge relative to
 the current ability or skill. Practice scales with challenge and never resets on rest; resting cannot
@@ -184,12 +205,12 @@ Training progress is visible on the character sheet, along with the kinds of act
 Over capacity, movement and evasion suffer, and qualifying turns train Strength. A Lift action tries
 heavy objects (furniture, boulders, laden crates) with a Strength check; forcing doors, heavy tool
 use, and mining share the same rule. Heavy objects and forceable doors are placed by the generators;
-mining nodes arrive with the material system in I9. An object or action that is trivial relative to
+mining nodes arrive with the material system in I10. An object or action that is trivial relative to
 the current Strength gives no practice.
 
 **Checks.** Ability checks are roll-under d20 against the ability, with skill, item, and situational
 modifiers; the margin sets the degree of success. Difficulty is applied as a modifier. The formulas
-are settled in I6 and documented in-game.
+are settled in I7 and documented in-game.
 
 ### 4.2 Skills and skill trees
 
@@ -204,8 +225,8 @@ Fifteen skills. Each is trained by its actions and levels automatically from pra
 and absorbed hits). Athletics trains from lifting, forcing, and carrying. Stealth trains from Sneak
 actions taken while creatures could notice. Lore trains from Study. Persuasion trains from dialogue and
 trade; Performance from playing and singing; Survival from foraging and wilderness travel. Each
-crafting skill trains from its craft. Sneak lands in I6, dialogue and instruments in I8, foraging and
-the crafting actions in I9–I11.
+crafting skill trains from its craft. Sneak lands in I7, dialogue and instruments in I9, foraging and
+the crafting actions in I10–I12.
 
 Each skill has a progressive tree. Levels run 1–10; every level improves the skill's numeric bonus,
 and levels 2, 4, 6, 8, and 10 open tiers 1–5 and grant one pick in the newly opened tier. A tree has
@@ -214,8 +235,8 @@ first node chosen in the tier closes the other permanently. Picks are permanent 
 unlock recipes, new actions or techniques, passive bonuses, and efficiency or quality improvements.
 
 Crafting trees use the same structure; their recipes and signature nodes are filled in by the
-iteration that introduces the craft (I9–I11). Combat and field trees fill in as their actions land
-(I6–I8) and are completed in I13. Every tree is data-driven and validated for cycles, unreachable
+iteration that introduces the craft (I10–I12). Combat and field trees fill in as their actions land
+(I7–I9) and are completed in I14. Every tree is data-driven and validated for cycles, unreachable
 nodes, and dead ends.
 
 ### 4.3 Classes
@@ -243,9 +264,9 @@ trace and the favored skill/ability thresholds are met: for example, a Tinkerer 
 enough electronics work, a high enough Electronics skill, and a high enough Intelligence. At Adept
 the player chooses one of two specializations; Master's requirements are higher. Rank-ups grant
 perks and signature nodes/recipes. XP never advances a class rank. The four social and field
-callings' specializations and signature content arrive with their actions in I8; each craft iteration
+callings' specializations and signature content arrive with their actions in I9; each craft iteration
 installs the signature content and rank requirements for its two callings. All calling content
-reaches the v1 floor by I11.
+reaches the v1 floor by I12.
 
 ### 4.4 Experience, insight, and character level
 
@@ -277,12 +298,12 @@ and its station; low band 1–2, mid 3, high 4–5), and a **quality tier** (pla
 
 | Skill | Stations | Town inputs | Cave inputs | Makes | Arrives |
 |---|---|---|---|---|---|
-| **Cooking** | Kitchen, campfire, cook kit | Food, herbs, cookware, preserved goods | Mushrooms, cave meat, strange produce | Meals, snacks, rations; satiety and buffs | I9 |
-| **Weaponsmithing** | Garage forge, cave forge, anvil | Scrap steel, tools, wood | Ore, bone, monster parts | Clubs, blades, staves; quality and repair | I9 |
-| **Alchemy** | Basement bench, cave lab, alembic kit | Herbs, clean water, bottles, jars | Mushrooms, glands, crystals, water | Healing, buff, resistance, utility potions | I10 |
-| **Projectile Crafting** | Fletching bench, workbench | Pipe, rubber, wood, feathers | Bow wood, bone, sinew, stingers | Bows, crossbows, slings, ammunition | I10 |
-| **Electronics** | Workbench with power | Scrap, wire, batteries, appliances | Conductive crystal, powered salvage | Lights, sensors, shock weapons, power cells | I11 |
-| **Enchanting** | Enchanting bench, ley site | Conduits, keepsakes, tools | Reagents, crystals, rune shards | Charms, wands, wards, bags | I11 |
+| **Cooking** | Kitchen, campfire, cook kit | Food, herbs, cookware, preserved goods | Mushrooms, cave meat, strange produce | Meals, snacks, rations; satiety and buffs | I10 |
+| **Weaponsmithing** | Garage forge, cave forge, anvil | Scrap steel, tools, wood | Ore, bone, monster parts | Clubs, blades, staves; quality and repair | I10 |
+| **Alchemy** | Basement bench, cave lab, alembic kit | Herbs, clean water, bottles, jars | Mushrooms, glands, crystals, water | Healing, buff, resistance, utility potions | I11 |
+| **Projectile Crafting** | Fletching bench, workbench | Pipe, rubber, wood, feathers | Bow wood, bone, sinew, stingers | Bows, crossbows, slings, ammunition | I11 |
+| **Electronics** | Workbench with power | Scrap, wire, batteries, appliances | Conductive crystal, powered salvage | Lights, sensors, shock weapons, power cells | I12 |
+| **Enchanting** | Enchanting bench, ley site | Conduits, keepsakes, tools | Reagents, crystals, rune shards | Charms, wands, wards, bags | I12 |
 
 The two-world dependency is deliberate: electronics work at home with town scrap and cave crystals;
 enchanting needs a ley site below and a mundane conduit from above; cooking and forging span both.
@@ -313,10 +334,10 @@ critical item or recipe, so a poor run cannot be locked out of the story.
   vendor restock and rest, not for story fail timers.
 - Satiety has five stages: sated, normal, hungry, famished, and starving. Hungry stops natural healing;
   famished imposes action penalties; starving deals damage over time. Meals restore satiety and grant
-  buffs; rations restore some; some raw cave food carries a risk. Hunger lands in I9.
+  buffs; rations restore some; some raw cave food carries a risk. Hunger lands in I10.
 - Resting needs a bed or campfire and no hostile creature in sight. A valid rest restores HP and
-  advances to the next day; from I9 it also burns satiety and cannot restore HP while starving. It
-  never resets training progress. Resting, the day clock, and safe beds and campfires land in I5.
+  advances to the next day; from I10 it also burns satiety and cannot restore HP while starving. It
+  never resets training progress. Resting, the day clock, and safe beds and campfires land in I6.
 - A rest cannot be taken again until at least one meaningful action has happened since the last rest
   (a fight, a craft, a quest step, or a new area explored). A refused rest does not advance the day,
   restores nothing, and triggers no restock. The actual anti-farm bound is one valid rest per
@@ -329,11 +350,16 @@ critical item or recipe, so a poor run cannot be locked out of the story.
 
 | Viewport | Layout | Map | Panels and overlays |
 |---|---|---|---|
-| **1024×768 (minimum)** | Header, map pane, and one 320 px tabbed sidebar | At least 56×24 cells at a 12 px cell size; the camera scrolls over larger areas | Sidebar tabs: Character, Pack, Journal, Log. Crafting, skill trees, dialogue, help, new run, and the overmap open as full-height overlays |
+| **1024×768 (minimum)** | Header, map pane, and one 320 px tabbed sidebar | At least 56×24 cells at a 12 px cell size; the camera scrolls over larger areas | Sidebar tabs: Character, Pack, Journal, Log. Crafting, skill trees, dialogue, help, new run, Games, identity/recovery, and the overmap open as full-height overlays |
 | **1440×900 and up** | Three panes: character/skills, map, pack/journal/log | At least 70×25 cells at 12 px or larger | Overlays remain available |
 
 - **Layout:** no horizontal scrolling at either viewport. Every overlay is usable at 1024×768 as well
   as at 1440×900.
+- **Games and sync:** a Games overlay lists the player's saved slots (label, seed, calling, act, level,
+  last played, sync and lease state) with create, play, park, save now, delete/abandon, and
+  copy-recovery-code actions. Only the leased slot can be played; selecting another saves and releases
+  the current slot first. The header shows saved, syncing, paused, and conflict states. A
+  recovery-code screen shows or restores the player key. These screens work at 1024×768.
 - **Rendering:** glyphs on a canvas, a display grid produced by a pure function (so it is testable),
   with a thin canvas adapter. Color plus glyph plus text; meaning is never carried by color alone.
   Font sizes are adjustable; the map scales to its pane with device-pixel-ratio awareness.
@@ -347,7 +373,7 @@ critical item or recipe, so a poor run cannot be locked out of the story.
   craft panel shows recipe requirements and the exact station and skill check. The log reports every
   important result.
 - **Onboarding:** the first act teaches movement, light, combat, items, training, talking, and quests
-  through play. Crafting is taught when it arrives in Act 2 (I9); each later system adds its own short
+  through play. Crafting is taught when it arrives in Act 2 (I10); each later system adds its own short
   tutorial. A help screen explains the rules throughout.
 
 ## 6. Architecture
@@ -357,13 +383,16 @@ critical item or recipe, so a poor run cannot be locked out of the story.
 | Concern | Choice |
 |---|---|
 | Language | TypeScript, strict |
-| Build | Vite; static client-side output |
+| Client build | Vite; static client assets |
 | UI | React for panels and dialogs; canvas 2D for the map |
-| Tests | Vitest with v8 coverage and branch coverage; Playwright for browser smoke/e2e |
+| Server | TypeScript on Node 22 (Fastify) |
+| Database | SQLite (WAL) behind a repository interface; versioned snapshots; migrations |
+| Player identity | Client-generated player key + recovery code, registered with the server; hashed at rest; HttpOnly session cookie |
+| Shared | `shared/` package: save schema, API protocol types, validators, version constants |
+| Tests | Vitest (client and server) with v8 branch coverage; Playwright for client + local server e2e |
 | Lint/format | ESLint + Prettier |
-| Package manager | pnpm, Node 22 in CI |
-| Storage | Versioned run snapshot in IndexedDB; validated on load |
-| Runtime | No backend or network; all assets bundled |
+| Package manager | pnpm workspace (client root, `server/`, `shared/`), Node 22 in CI |
+| Runtime | Client and API served from one HTTPS origin; no third-party runtime scripts or telemetry |
 
 Versions are pinned in the lockfile at I0. Dependencies stay few and are only added for a clear need.
 
@@ -374,25 +403,36 @@ src/
   engine/     pure simulation: state, commands, systems, generation, RNG
   content/    data: abilities, skills, classes, items, recipes, quests, monsters, dialogue
   ui/         React shell, panels, canvas renderer, input, store
-  platform/   IndexedDB, clipboard/seed, anything that touches the browser
-  main.tsx    entrypoint
-tests/        engine, content validation, fixtures/golden seeds, e2e
+  platform/   IndexedDB, sync client, clipboard/seed, anything that touches the browser
+  main.tsx    client entrypoint
+server/
+  api/        identity, game slots, leases, sync routes
+  db/         SQLite schema, migrations, repositories
+  test/       API and persistence tests
+shared/       save schema, API protocol types, validators, version constants
+tests/        client tests, fixtures/golden seeds, integration and e2e
 docs/         this plan and other project docs
 ```
 
 The engine is pure TypeScript: no DOM, no React, no `Math.random`, no wall-clock time. The UI reads
 state snapshots and dispatches commands; it never changes rules itself. The renderer's display-grid
-logic is pure and tested; only the canvas blit is a thin adapter.
+logic is pure and tested; only the canvas blit is a thin adapter. The server has no game rules and
+never imports the engine or content: it authenticates, stores, versions, and leases saves, validating
+payloads with the shared schema.
 
 For the loop's layer ownership, the mapping is:
 
-- **Database layer** — content tables and persistence: content schema, save version/migrations,
-  content validation tests, item/recipe/quest data integrity.
-- **Backend layer** — the engine: generation, rules, systems, and their unit/property tests.
-- **Frontend layer** — the UI: React panels, canvas renderer, input, e2e tests, accessibility.
+- **Database layer** — content tables and persistence: content schema, server database
+  schema/migrations, save version/injection, content validation tests, item/recipe/quest data
+  integrity.
+- **Backend layer** — the engine (generation, rules, systems) and the server API (identity, slots,
+  leases, sync), with unit, property, and API tests.
+- **Frontend layer** — the UI: React panels, canvas renderer, input, sync/lease status, e2e tests,
+  accessibility.
 
-Each layer is reviewed against the others' contracts; a layer that needs a contract change reports it
-rather than reaching across.
+The shared save schema and protocol are the contract crossing those boundaries. Each layer is reviewed
+against the others' contracts; a layer that needs a contract change reports it rather than reaching
+across.
 
 ### 6.3 Determinism, saves, and replays
 
@@ -400,35 +440,125 @@ rather than reaching across.
   saved. The same seed plus the same commands produces the same state.
 - A command log and state hash support deterministic tests and bug reports. Tests compare state hashes
   across independent runs of the engine.
-- A save is a versioned snapshot validated on load; untrusted or corrupt snapshots are rejected
-  without crashing. Every change to the snapshot shape ships with a migration and round-trip tests.
+- A save is a versioned snapshot validated against the shared schema on the client and the server;
+  untrusted or corrupt snapshots are rejected without crashing. Every change to the snapshot shape
+  ships with a migration and round-trip tests.
 - The save records the generator and content versions. On load, unexplored or partially explored
   areas regenerate from the seed with the current generator and the saved deltas are replayed; new
   required objects are added by a deterministic injection pass for modified areas. If a lossless
   migration is impossible, the save is rejected with a clear message instead of being loaded
   corrupted. Every iteration that changes generation ships a migration/injection test from the
   previous version.
-- One active run. Autosave at meaningful actions and transitions; death clears the save. No in-game
-  manual saves.
+- A player may own several game slots; each slot has its own seed, snapshot, revision, and
+  generator/content versions. Only one slot holds the play lease at a time. The full server rules are
+  in 6.4.
+- The local cache keeps the confirmed snapshot and a separate unconfirmed tail. Autosave updates the
+  tail locally and sends a server write carrying the lease/fencing token and the expected revision;
+  ordinary in-flight saves are coalesced and do not block input. Play advances only while the client
+  can confirm a live lease. If the lease cannot be confirmed, or a save fails or times out, the client
+  pauses and accepts no new actions; on reconnect it confirms the lease and save before continuing.
+  On refresh, the client restores only the confirmed snapshot and never replays the tail
+  automatically. There is no offline advancement. Creating, switching, and deleting slots require the
+  server. There are no manual save files; Save now only flushes the autosave.
+- Death ends the active game and clears that slot's save on the client and the server (conditional on
+  the lease and expected revision); other slots are untouched.
 
-### 6.4 Content data
+### 6.4 Server saves and concurrent games
+
+**Player identity.** The client generates a high-entropy player key and registers it with the server;
+the server stores only a hash. The key is also the recovery code, so the client can show it at any
+time. The client can exchange the key for a session cookie rather than resending it on each request.
+Entering the recovery code in another browser reaches the same slots. Email/password accounts and
+social login are stretch goals, not v1.
+
+**Game slots and quotas.** A game slot is one saved run: a stable id, label, seed, snapshot, revision,
+and version metadata. A player may own several slots up to a configurable cap (default 8) and a total
+stored-byte quota; each snapshot is size-limited. The slot list shows each slot's calling, act, level,
+seed, last-played time, and sync/lease state. An idle slot does not simulate. Only one slot per player
+holds the play lease at a time. A create or save that exceeds a quota is rejected with 413 or 429 and
+a clear message; deleting a slot frees its space.
+
+**Play lease and fencing.** Playing a slot acquires a short-lived lease keyed by player, slot, session
+cookie, and a per-tab client-instance id; there is at most one active lease per player. The
+client-instance id lives in sessionStorage so a refresh can reattach to the same lease. Because
+`window.open` can copy sessionStorage into a new tab, a loaded client runs a BroadcastChannel
+handshake and regenerates its id if another live tab already uses it; that tab follows the takeover
+flow. Acquisition and takeover are atomic, and the server returns an increasing fencing token. The client renews the lease with a heartbeat; same-browser tabs also coordinate through
+BroadcastChannel, but the server's lease is the authority. Switching slots, starting a new game, or deleting the leased slot requires
+saving/releasing first (see the atomic switch below). A second tab or browser is told that the player
+is already playing and can take over only explicitly or after the lease expires; the replaced session
+becomes read-only. Every save, delete, and switch carries the fencing token and expected revision; the
+server rejects a stale or unleased one. A save or delete is a conditional transaction that checks the
+fencing token, lease, and revision before writing. This is how "several games, one played at a time"
+is enforced.
+
+**Server authority, atomicity, and retries.** The server is authoritative. The client caches the slot
+list, the confirmed active snapshot, and a separate unconfirmed tail in IndexedDB for refresh
+resilience, but play advances only while a live lease is confirmed. Autosaves are coalesced and flushed on a timer, at slot
+changes, and on Save now. A save with a stale revision or fencing token gets 409 or 412 and never
+overwrites; the client pauses and reloads the server snapshot, or offers the local snapshot as a new
+slot if the player explicitly chooses. Slot switching uses one transaction that saves the current
+slot, releases its lease, and acquires the target's; a failed save leaves the current lease and save
+intact. Every mutating request carries a client idempotency key, so a retry after a lost response
+returns the first result and cannot create a duplicate player or slot or a false conflict. If the
+lease cannot be confirmed, or a save fails or times out, play pauses and accepts no new actions;
+ordinary in-flight saves are coalesced and do not block input. On reconnect it confirms the lease and
+save before continuing. On refresh, the client restores only the confirmed snapshot and never
+replays the unconfirmed tail automatically. There is no offline advancement and no silent merge.
+
+**Storage model.** At minimum: `players` (id, key hash, created), `game slots` (id, player id, label,
+seed, snapshot, schema/generator/content versions, revision, timestamps), and `leases` (one per player,
+with slot id, session id, client-instance id, fencing token, expiry). Quotas and per-request limits
+are enforced server-side. Snapshots are JSON validated by the shared schema and size-limited; database
+migrations are versioned and tested. The client never writes the database directly.
+
+**API sketch** (final route names settled in I5; every mutation accepts an idempotency key):
+
+| Method and path | Purpose |
+|---|---|
+| `POST /v1/players` | Register a client-generated player key; idempotent |
+| `POST /v1/sessions` | Exchange a player key for a session cookie |
+| `GET /v1/games` | List the player's slots |
+| `POST /v1/games` | Create a new slot; enforces slot and byte quotas |
+| `GET /v1/games/:id` | Load a slot snapshot |
+| `PUT /v1/games/:id` | Save with expected revision and lease/fencing token |
+| `DELETE /v1/games/:id` | Delete with expected revision and, when leased, the lease |
+| `POST /v1/games/:id/lease` | Acquire, heartbeat, or release the play lease |
+| `POST /v1/games/:id/switch` | Atomically save current, release its lease, and lease this slot |
+
+Every slot request is authorized for its owning player. Slot ids and player ids are unguessable. A
+save is rejected if it is too large, exceeds a quota, fails schema or version validation, carries a
+stale revision or fencing token, or comes from a session without the lease.
+
+### 6.5 Content data
 
 Rules live in code; content lives in typed data modules with stable ids. Effects register pure
 handlers by id. Load-time and test-time validation catches missing references, duplicate ids, cycles
 in skill trees or quest chains, unreachable recipes, missing item sources, unachievable class ranks,
 quest objectives that cannot be satisfied, and finale recipes or stations that are locked behind
 choices the player might not have made (a reachability check covers both branches of every exclusive
-tier that can gate a finale part). There is no dynamic code evaluation in content.
+tier that can gate a finale part). The save schema and API protocol live in `shared/`; the server
+validates every snapshot, version, and request against them. There is no dynamic code evaluation in
+content.
 
-### 6.5 Testing and CI
+### 6.6 Testing and CI
 
-CI runs lint, typecheck, unit/property tests with branch coverage, content validation, production
-build, and the Playwright suite. The quality gate is **branch coverage above 85%** (85.0% fails) for
-testable source, plus edge cases alongside happy paths. Entrypoint bootstrap and thin platform/canvas
-adapters are the only coverage exclusions, and they are listed in the config with a reason.
+CI runs lint, typecheck, unit/property tests with branch coverage for the client and the server,
+content validation, production builds for both, and the Playwright suite against a local server. The
+quality gate is **branch coverage above 85%** (85.0% fails) for testable client and server source, plus
+edge cases alongside happy paths. Entrypoint bootstrap and thin platform adapters (canvas blit,
+database driver wrapper) are the only coverage exclusions, and they are listed in the config with a
+reason.
 
 - Unit tests for rules: movement, checks, combat, training, trees, classes, crafting, quests, saves,
   rest, and hunger.
+- Server tests: player key registration and hashing, session creation, per-player authorization,
+  slot isolation, lease acquire/expiry/takeover, fencing tokens, same-browser tabs and two-browser
+  sessions, stale-revision 409/412s, idempotency and lost-response retries, conditional delete,
+  atomic switch, quota and payload limits, refresh restoring only the confirmed snapshot, in-flight
+  and timed-out saves, window.open tab-id detection, and database migrations from every prior schema.
+- Integration tests: pause/resume on a lost server connection, server restart, death deleting only
+  the active slot, local-save import, abandon of a server slot, and cross-slot isolation.
 - Save tests cover round-trips, corrupt input, migrations, and generator/content additions that change
   already-generated areas.
 - Property/golden tests: generation invariants, determinism, generation over many seeds, save
@@ -436,48 +566,63 @@ adapters are the only coverage exclusions, and they are listed in the config wit
 - Headless bot runs: random-legal-action runs over many seeds assert invariants and catch crashes; a
   scripted critical-path run parameterized by calling proves the story is completable for every
   calling; goal-directed bots gather the run-shape and balance statistics in Section 8.
-- Playwright: shell and flows at 1024×768 and 1440×900, including keyboard-only movement, targeting,
-  dialogs, journal, crafting, save/reload, and every overlay state at 1024×768.
+- Playwright: shell and flows at 1024×768 and 1440×900 against the local server, including keyboard-only
+  movement, targeting, dialogs, journal, crafting, save/reload, player registration and recovery, two
+  slots with switching, a lease conflict, pause/reconnect, refresh recovery, sync status, and every
+  overlay state at 1024×768.
 - Content validation runs as its own test target and is part of the PR gate.
 
-### 6.6 Performance budget
+### 6.7 Performance budget
 
 Area generation under 100 ms on a typical desktop; typical action resolution under 10 ms; map redraw
-under one 60 fps frame; first load under two seconds from a local build. Budgets are checked with
-generous CI limits to avoid flakiness and tighter local measurements during I14.
+under one 60 fps frame; first load under two seconds from a local build. Save writes hit the local cache
+immediately and coalesce server writes; typical server acknowledgement is under 500 ms and the client
+stays interactive while a save is in flight. The slot list loads under 500 ms on a local server; lease
+heartbeats and conflicts never block input. The server is a single instance in v1; no horizontal
+scaling target. Budgets are checked with generous CI limits to avoid flakiness and tighter local
+measurements during I15–I16.
 
-### 6.7 Security and privacy
+### 6.8 Security and privacy
 
-The game is fully client-side. No accounts, analytics, network calls, or third-party runtime scripts.
-Saved data is treated as untrusted input and validated. React escapes displayed text; content is
-data, not code. The game remains playable offline once loaded.
+The browser is untrusted; the server is authoritative for identity and saves. All traffic is over
+HTTPS. Player keys have high entropy, are stored only as hashes, and act as bearer credentials;
+sessions use HttpOnly, Secure, SameSite cookies, and mutating requests check their origin. Every slot
+request is authorized for its owning player, and ids are unguessable. Request bodies are size-limited,
+schema-validated, and version-checked; saves require the lease and the current revision. Rate limits
+protect the identity and save endpoints. Logs avoid keys and save contents. The database is backed up
+and the player can delete slots and all player data. The server never executes content, game code, or
+user-supplied scripts. No analytics, ads, telemetry, or third-party runtime scripts. React escapes
+displayed text; content is data, not code. A lost connection pauses play rather than diverging from
+the server save; retries are idempotent and stale writes are rejected. Slot and byte quotas cap the
+storage one player can consume.
 
 ## 7. Iterations
 
 Each phase below is a milestone. An iteration is not one giant pull request: the lead splits it into
 atoms, and each atom travels through the normal plan → code → commit → review → human gate loop. The
-phase order is deliberate: a playable slice of the two worlds first, then the character growth systems
-that the later content depends on, then the crafting and story layers.
+phase order is deliberate: a playable slice of the two worlds first, then the save service, then the
+character growth systems that the later content depends on, then the crafting and story layers.
 
-Feature content lands with the system that needs it. The breadth pass in I13 fills only the remaining
-counts to the floor (no new systems), and I14 runs the bots and playtests. The iteration content
+Feature content lands with the system that needs it. The breadth pass in I14 fills only the remaining
+counts to the floor (no new systems), and I15 runs the bots and playtests. The iteration content
 schedule:
 
 | Content family | Lands in |
 |---|---|
 | The world sliver, the town, the cave network | I1, I2, I3 |
-| Items, light, saves | I4 |
-| Monsters, combat, XP, rest and the day clock | I5 |
-| Nine abilities, Study, Reflect, Lift/Force, encumbrance | I6 |
-| Skill/class/tree framework, character creation, content for the actions that exist | I7 |
-| NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I8 |
-| Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I9 |
-| Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I10 |
-| Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I11 |
-| Act 4, the finale, the endings, and the content the finale requires | I12 |
-| Content breadth to the v1 floor: the rest of the side quests, deep locations, monster and item definitions, recipes, and skill-tree nodes | I13 |
-| Goal-directed bots per calling and act, structured playtests, balance tuning | I14 |
-| Accessibility, polish, release | I15 |
+| Items, light, and the local save cache | I4 |
+| Server saves, player identity, server slots, sync, and the active-play lease | I5 |
+| Monsters, combat, XP, rest and the day clock | I6 |
+| Nine abilities, Study, Reflect, Lift/Force, encumbrance | I7 |
+| Skill/class/tree framework, character creation, content for the actions that exist | I8 |
+| NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I9 |
+| Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I10 |
+| Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I11 |
+| Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I12 |
+| Act 4, the finale, the endings, and the content the finale requires | I13 |
+| Content breadth to the v1 floor: the rest of the side quests, deep locations, monster and item definitions, recipes, and skill-tree nodes | I14 |
+| Goal-directed bots per calling and act, structured playtests, balance tuning | I15 |
+| Accessibility, polish, release | I16 |
 
 A content family missing from its scheduled iteration fails that iteration; moving it is a plan
 revision.
@@ -485,17 +630,19 @@ revision.
 ### Phase A — A world to move in (I0–I3)
 
 **I0 — Foundation.**
-*Ships:* the static app shell at the repo root (Vite, React, TypeScript strict), test/lint/format
-tooling, Playwright harness, CI extended to lint, typecheck, unit tests, build, and browser smoke,
-and the responsive empty game shell.
+*Ships:* the pnpm workspace (client root, `server/`, `shared/`), the static client shell (Vite,
+React, TypeScript strict), server and shared package scaffolds, test/lint/format tooling, Playwright
+harness, CI extended to lint, typecheck, unit tests, build, and browser smoke for the workspace, and
+the responsive empty game shell.
 *Done when:* `pnpm dev` serves the shell; 1024×768 and 1440×900 show the layout with no horizontal
-scroll and the map pane mounted; all checks pass in CI; the loop-preset tests still pass.
-*Evidence:* viewport smoke tests, build, coverage configuration, CI green.
+scroll and the map pane mounted; the workspace builds; all checks pass in CI; the loop-preset tests
+still pass.
+*Evidence:* workspace build, viewport smoke tests, coverage configuration, CI green.
 
 **I1 — First playable: the gate.**
 *Ships:* the pure engine core (state, seeded RNG, tile grid, command dispatch, turns), 8-direction
 movement and collision, a generated sliver of the backyard and one generated cave level joined by a
-portal (open in the prototype; I8 puts the story gate on it), canvas glyph rendering with field of
+portal (open in the prototype; I9 puts the story gate on it), canvas glyph rendering with field of
 view and remembered tiles, keyboard input, and a new-run flow that shows the seed.
 *Done when:* a new run starts in a unique yard; the portal enters a unique cave and returns; FOV and
 collision work; the same seed reproduces the same world; a browser smoke test can start a run, move,
@@ -528,33 +675,61 @@ demand and persist.
 *Evidence:* connectivity/stairs, Study/Reflect placement, determinism, persistence, property tests,
 generation timing.
 
-### Phase B — A character who changes (I4–I7)
+### Phase B — Saves and a character who changes (I4–I8)
 
 **I4 — Pack and provisions.**
 *Ships:* items (ids, tags, weight, stacks, quality field), inventory, equipment slots (weapon, body,
-light, charm), pickup/drop/use, light sources and darkness, loot-table placement, and save/load:
-versioned IndexedDB snapshots recording generator and content versions, validation, autosave, and
-the one-run/permadeath rule.
-*Done when:* items spawn, move, equip, and work; light changes FOV; a reload resumes the exact run;
-invalid saves are rejected safely; the save format records generator and content versions and has a
-migration path.
-*Evidence:* inventory/equipment, light/FOV, save round-trip/corruption/migration, determinism;
+light, charm), pickup/drop/use, light sources and darkness, loot-table placement, and one local save
+cache: versioned IndexedDB snapshots recording generator and content versions, validation, autosave,
+and an explicit abandon action that clears the cache.
+*Done when:* items spawn, move, equip, and work; light changes FOV; a reload resumes the current game
+exactly; abandon clears the cache; invalid saves are rejected safely; the save format records
+generator and content versions and has a migration path.
+*Evidence:* inventory/equipment, light/FOV, save round-trip/corruption/migration, abandon, determinism;
 Playwright save/reload.
 
-**I5 — Danger and experience.**
+**I5 — The save service.**
+*Ships:* the server API and database (players, game slots, revisions, leases, quotas), a
+client-generated player key and recovery code, authenticated slot endpoints (list, create, load, save,
+delete, switch, lease), server-authoritative saves with lease/fencing and expected-revision checks,
+a per-player play lease keyed by client instance so only one session can play at a time, idempotent
+retries, atomic switch and conditional delete, slot and byte quotas, and the client layer: cached
+slots, split confirmed/unconfirmed cache, sync/lease/paused indicators, pause on failed or timed-out
+saves or a lost lease, a Save now action, a Games screen (create, select, park, delete/abandon, copy
+the recovery code), and import of an existing local save as the first server slot. After import, abandon
+is the lease/revision-conditional delete of the server slot.
+*Done when:* a player's slots survive a browser change (via a recovery code) and a server restart;
+the I4 local save imports as a slot; a player can own several saved games but hold only one play
+lease; same-browser tabs and a second browser cannot write while another holds the lease; stale saves
+and deletes are rejected and never overwrite newer state; a switch saves the current slot, releases
+its lease, and acquires the target's atomically, and a failed save leaves the current lease and save
+intact; retries after lost responses are idempotent; quota limits are enforced; Save now reports a
+server confirmation or a pause; ordinary in-flight saves coalesce without blocking input; a refresh
+restores only the confirmed snapshot and offers the tail as a new slot or discards it; abandoning an
+imported or server slot deletes it only with the current lease and revision; deleting one slot cannot
+touch another; no actions advance after a save fails, times out, or the lease is lost.
+*Evidence:* API tests (identity registration, authorization, slot isolation, leases/fencing, two
+tabs and two browsers including a window.open clone, revision conflicts, quotas, idempotency/lost
+responses, atomic switch, conditional delete/abandon, atomic saves, payload and version validation),
+database migration tests, server restart, local save import, refresh/tail recovery tests, in-flight
+and timed-out save tests, and Playwright against a local server (new player, recovery code, two slots,
+switching, pause/reconnect, refresh, conflict, quota error).
+
+**I6 — Danger and experience.**
 *Ships:* monsters with depth-appropriate species, spawn tables, AI (wander, chase, attack, flee),
 bump melee and basic thrown attacks, HP, death, kill XP, the character-level curve with +HP and one
 insight token per level, the in-game day clock, resting at beds and campfires (placed by the
 generators; safe places only; restores HP, advances the day; no rest next to hostiles), combat log,
-and the run-end summary that clears the save.
-*Done when:* monsters spawn, pursue, attack, and can be killed; the player can die and the run ends;
-XP levels the character and banks insight; a valid rest restores HP and advances the day, while a
-refused rest does not advance the day; combat is deterministic; encounters at each depth are
+and the run-end summary that clears the active slot's save and releases its lease.
+*Done when:* monsters spawn, pursue, attack, and can be killed; the active game ends when the player
+dies, its slot is cleared, and other slots are untouched; XP levels the character and banks insight;
+a valid rest restores HP and advances the day, while a refused rest does not advance the day; combat
+is deterministic; encounters at each depth are
 survivable with the gear available.
-*Evidence:* combat math, AI transitions, death/permadeath, XP curve, rest/day advancement, refused-rest
-no-advance and no-repeat, spawn constraints, fuzz-bot runs; Playwright fight.
+*Evidence:* combat math, AI transitions, death/permadeath and slot-clearing scope, XP curve, rest/day
+advancement, refused-rest no-advance and no-repeat, spawn constraints, fuzz-bot runs; Playwright fight.
 
-**I6 — Abilities that grow.**
+**I7 — Abilities that grow.**
 *Ships:* all nine abilities (1–20) with calling-based starting values, practice pools, automatic
 increases, challenge scaling, no practice from trivial actions, no practice reset on rest, save
 persistence, ability checks, derived stats (HP, carrying, accuracy/evasion, damage, social, lore,
@@ -567,12 +742,12 @@ Study; Wisdom via Reflect and exploring; Luck via calculated risk), the characte
 progress and "how to train" hints, and checks retrofitted into combat and interaction.
 *Done when:* lifting heavy things visibly raises Strength; every ability value is 1–20 and the six
 wired abilities progress automatically; Study and Reflect make Intelligence and Wisdom trainable; the
-three social/musical training sources are the only ones still to wire (I8); trivial actions and
+three social/musical training sources are the only ones still to wire (I9); trivial actions and
 repeated resting cannot farm training; abilities survive save/load.
 *Evidence:* thresholds, challenge scaling, no-rest-reset and no-trivial-progress tests, roll-under
 checks, derived stats, guaranteed Study/Reflect placement, save; sheet and combat/check tests.
 
-**I7 — Skills, classes, and trees.**
+**I8 — Skills, classes, and trees.**
 *Ships:* the 15 skills, automatic skill level-ups, the progressive-tree framework (five tiers, two
 choices per tier, tier opening at levels 2/4/6/8/10, prerequisites, exclusive tiers, effect hooks,
 one pick in each newly opened tier), character level insight picks, ten callings with starting kits,
@@ -580,7 +755,7 @@ favored skills/abilities, three ranks, two specializations at Adept, action-base
 automatic rank-ups, character creation (name and calling), and the skill/class UI. Trees and rank
 requirements are defined for all 15 skills and 10 callings; content is filled in where the actions
 exist by now. The four social and field callings' specialization/signature content is scheduled for
-I8; the craft callings' content is scheduled with their craft in I9–I11.
+I9; the craft callings' content is scheduled with their craft in I10–I12.
 *Done when:* actions raise skills automatically, and every skill whose actions exist by now produces
 tree picks that change play; class ranks advance only from action traces and thresholds; Adept offers
 the specialization choice for a calling with live actions; insight buys an extra pick only in an open,
@@ -589,12 +764,12 @@ calling; save/load preserves trees and ranks.
 *Evidence:* tier opening, prerequisites, exclusivity, skill XP, class advancement, insight,
 character creation, save, content validation for content present, property tests.
 
-### Phase C — People, quests, and craft (I8–I11)
+### Phase C — People, quests, and craft (I9–I12)
 
-**I8 — People, quests, and Act 1.**
+**I9 — People, quests, and Act 1.**
 *Ships:* the quest framework (definitions, prerequisites, visit/talk/collect/kill/deliver/skill
 objectives, event-driven progress, completion, XP + item rewards paid once, journal, tracking,
-markers; craft objectives are wired when crafting lands in I9), the dialogue system (nodes, choices,
+markers; craft objectives are wired when crafting lands in I10), the dialogue system (nodes, choices,
 conditions, effects), NPCs in town and a first cave outpost, vendors and services, coins, Act 1 "The
 Ring in the Yard" and the portal gate that brings the ring online, side-quest templates (fetch, hunt,
 deliver, visit) with validity checks, starter instruments and mirrors, the social/musical actions that
@@ -608,7 +783,7 @@ and field callings have working specialization content; journal and dialogue wor
 validity, portal gate, social/musical training, calling content validation, mid-quest save/load,
 content validation; Playwright accept and complete a quest.
 
-**I9 — Cooking and weaponsmithing (Act 2 begins).**
+**I10 — Cooking and weaponsmithing (Act 2 begins).**
 *Ships:* the crafting framework (recipes, tag inputs, stations/tools, skill + ability check,
 difficulty, turns, plain/fine/masterwork quality, failures and mishaps, practice), stations in both
 worlds, cooking and weaponsmithing with their full five-tier trees, recipes, and recipe-tier-2 finale parts,
@@ -623,7 +798,7 @@ all crafting state.
 crafting, calling content, content validation (recipes reachable, at least eight per line across
 tiers, all ingredients obtainable, recipe-tier-2 finale parts present), save; Playwright cook and craft.
 
-**I10 — Alchemy and projectile weapons (Act 2 closes, Act 3 opens).**
+**I11 — Alchemy and projectile weapons (Act 2 closes, Act 3 opens).**
 *Ships:* alchemy (healing, buff, resistance, and utility potions; reagents; alchemy stations; failure
 sludge and backlash), projectile crafting (bows, crossbows, slings, ammunition, fletching, special
 tips), ranged combat with ammo, both full five-tier trees, recipes, and recipe-tier-2 finale parts, the Hobby
@@ -635,7 +810,7 @@ worlds; the recipe-tier-2 finale parts for both lines exist; save preserves all 
 *Evidence:* potion effects, mishaps, ammo/combat, quality, calling content, content validation, save;
 Playwright ranged attack or potion use.
 
-**I11 — Electronics and enchantment (Act 3 closes).**
+**I12 — Electronics and enchantment (Act 3 closes).**
 *Ships:* electronics (scrap, wire, batteries, components, workbenches with power, lights that extend
 FOV, sensors, shock weapons, powered mechanisms, charges, repair), enchanting (conduits and cave
 reagents, ley sites, charms, wands, wards, bags, charges/cooldowns, backlash), both full five-tier
@@ -648,9 +823,9 @@ recipe-tier-2 finale parts, and their content is reachable in both worlds.
 *Evidence:* device/charge/effect tests, enchantment/backlash, FOV, cross-line recipes, calling
 content, content validation, save; Playwright craft and use a device.
 
-### Phase D — The story and release (I12–I15)
+### Phase D — The story and release (I13–I16)
 
-**I12 — The Unmaking (Act 4, finale, endings).**
+**I13 — The Unmaking (Act 4, finale, endings).**
 *Ships:* Act 4: the descent to the Resonator; the final quest chain in which each of the six crafting
 lines contributes a required recipe-tier-2 part, with the quest text listing each part's skill tier,
 station, and known sources; the Hollow Warden confrontation; Bind and Seal endings with epilogue
@@ -666,7 +841,7 @@ covers both branches of every exclusive skill-tree tier that can gate a finale p
 at least one allowed branch remains for each part); ending and flag tests; quest-chain validation;
 save/load at act boundaries; content validation; long fuzz/bot runs; Playwright act-boundary smoke.
 
-**I13 — Content breadth pass.**
+**I14 — Content breadth pass.**
 This is the planned breadth pass for counts the feature iterations did not reach; no system work is
 deferred here.
 *Ships:* the remaining counts of the v1 content floor that the feature iterations did not reach — the
@@ -677,7 +852,7 @@ systems.
 orphans; the content-completion matrix is green.
 *Evidence:* content-floor checklist, content validation, content-completion matrix.
 
-**I14 — Bots, playtests, and balance.**
+**I15 — Bots, playtests, and balance.**
 *Ships:* the scripted critical path as a regression for every calling; goal-directed/heuristic bots for
 each calling and act; structured playtests; balance tuning across abilities, skills, classes, recipes,
 quests, monsters, loot, hunger, and economy; the balance report.
@@ -686,15 +861,18 @@ the same pull request with the evidence; no calling is blocked on the critical p
 ends remain.
 *Evidence:* per-calling bot reports, playtest notes, balance table against the targets.
 
-**I15 — Accessibility, polish, release.**
+**I16 — Accessibility, polish, release.**
 *Ships:* accessibility (keyboard-only, focus, contrast, text size, non-color cues, reduced motion,
 accessible dialogs); onboarding, help, controls, seed entry; desktop browser matrix; performance;
-save migrations; the static build and, if chosen, a GitHub Pages deployment; final docs.
+client, save-schema, and server database migrations; the client and server deployed on one HTTPS
+origin with database backup and restore; recovery-code and data-deletion flows; final docs.
 *Done when:* the v1 targets and content floor in Section 8 are met; a full run plays from new game to
-an ending in a browser; all gates are green (lint, typecheck, branch coverage above 85%,
-unit/property, e2e, build); 1024×768 and 1440×900 pass; no critical bugs remain; this plan and the
-README are current.
-*Evidence:* final CI, e2e suite, bot soak, accessibility checks, manual browser matrix checklist.
+an ending in a browser; a second browser can restore the player and the slots, and only one can
+play; server restart and restore drills pass; all gates are green (lint, typecheck, branch coverage
+above 85%, unit/property, server, e2e, build); 1024×768 and 1440×900 pass; no critical bugs remain;
+this plan and the README are current.
+*Evidence:* final CI, e2e suite against the deployed server, bot soak, accessibility checks, manual
+browser matrix, recovery/restore drill.
 
 ## 8. v1 targets and content floor
 
@@ -712,7 +890,7 @@ the shape of a completed one.
 
 A complete run is targeted at roughly 3–5 hours; a failed run at 15–60 minutes; a tutorial run to the first
 crossing at 20–40 minutes. The finale requires each line's recipe tier 2; Electronics and Enchanting
-open at the end of Act 3 (I11), so their Act 3 expectation is recipe tier 1–2 and they reach recipe
+open at the end of Act 3 (I12), so their Act 3 expectation is recipe tier 1–2 and they reach recipe
 tier 2 during Act 4. The scripted critical path must be able to reach the finale for every calling.
 These are tuning goals; the content floor below is the gate.
 
@@ -736,11 +914,16 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
   specialization achievable; every crafting line usable; all six required on the critical path at
   recipe tier 2.
 - **Interface:** playable at 1024×768 and 1440×900, keyboard-only, no horizontal scroll, accessible
-  dialogs and focus, no color-only information.
+  dialogs and focus, no color-only information; the Games/sync screens work at 1024×768.
+- **Persistence:** server-backed saves with a client-generated player key and recovery code, multiple
+  game slots, one active-play lease keyed by client instance, fencing tokens and expected-revision
+  conflict handling, a confirmed snapshot with an explicit unconfirmed-tail recovery, pause after a
+  failed or timed-out save or a lost lease, slot and byte quotas, and versioned server database
+  migrations with backups; only one game per player is playable at a time.
 - **Engineering:** deterministic simulation; versioned saves with migrations; branch coverage above
-  85%; CI green; content validation with no orphan content; finale reachability validated across many
-  seeds and both branches of every exclusive skill-tree tier that can gate a finale part; the scripted
-  critical path completed for every calling.
+  85% for client and server; CI green; server tests pass; content validation with no orphan content;
+  finale reachability validated across many seeds and both branches of every exclusive skill-tree tier
+  that can gate a finale part; the scripted critical path completed for every calling.
 
 ## 9. Risks, non-goals, and how we work
 
@@ -748,20 +931,23 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 
 | Risk | Mitigation |
 |---|---|
-| Scope: two worlds, nine abilities, classes, six crafts, quests, and a four-act story is a lot of game. | Vertical slices every iteration; data-driven content; content scheduled with its system (Section 7); the v1 floor is a floor, not a wish list; stretch items are called out. |
+| Scope: two worlds, nine abilities, classes, six crafts, quests, a four-act story, and a save service is a lot of game. | Vertical slices every iteration; data-driven content; content scheduled with its system (Section 7); the v1 floor is a floor, not a wish list; stretch items are called out. |
 | Generation fairness and quality: unreachable sites, dead ends, boring layouts, unachievable quests. | Invariant-checked generators with bounded retries and deterministic fallbacks; constrained quest-site placement; property tests over many seeds. |
-| Balance and grind: action-based growth can be ground out or stall a run. | Challenge-scaled practice, no progress from trivial actions, no rest-based reset, diminishing returns; bot statistics and playtests; tuning in I14. |
-| Save and determinism bugs across iterations. | Seeded RNG with derived streams, no clock or `Math.random` in the engine, state-hash tests, save versioning from I4, migrations with every save change. |
+| Balance and grind: action-based growth can be ground out or stall a run. | Challenge-scaled practice, no progress from trivial actions, no rest-based reset, diminishing returns; bot statistics and playtests; tuning in I15. |
+| Save and determinism bugs across iterations. | Seeded RNG with derived streams, no clock or `Math.random` in the engine, state-hash tests, save versioning from I4, migrations for save and server database changes, lease/revision rules, and sync tests. |
+| Server outage, lost identity, or concurrent-session overwrites. | The client pauses when the lease is lost or a save fails/times out; confirmed snapshot plus explicit tail recovery; exportable recovery code; short leases with explicit takeover and fencing tokens; expected-revision writes and 409 conflicts; no silent merge; slot/byte quotas; server restart, backup/restore, and conflict tests. |
 | A 1024-pixel screen becomes cramped. | Layout designed at 1024 from I0, Playwright viewports at 1024 and 1440 every iteration, tabbed sidebars and overlays. |
 | Content volume and content bugs. | Typed, validated content; a content test target in CI; every content-adding iteration ships its validation. |
-| The full story cannot be proven playable by hand. | A scripted critical-path test harness grows with the story and runs per calling; goal-directed bots and fuzz bots catch crashes and invariants; playtests in I12–I14. |
+| The full story cannot be proven playable by hand. | A scripted critical-path test harness grows with the story and runs per calling; goal-directed bots and fuzz bots catch crashes and invariants; playtests in I13–I15. |
 
 ### 9.2 Non-goals for v1
 
-Multiplayer, accounts, a server, cloud saves, leaderboards, mobile/touch controls, gamepad support,
+Multiplayer or co-op, leaderboards, social features, cross-player trading or sharing, named accounts
+with email/password or social login, offline continuation, mobile/touch controls, gamepad support,
 localization, a tileset or hand-drawn art, music and sound, full item identification, companions or
-pets, modding, a level editor, and meta-progression. Stretch goals after v1: a third ending, a tile
-mode, sound, identification, more callings and skills, companions, and meta-progression.
+pets, modding, a level editor, and meta-progression. Stretch goals after v1: offline continuation,
+named accounts (email/password, passkeys, social login), a third ending, a tile mode, sound,
+identification, more callings and skills, companions, and meta-progression.
 
 ### 9.3 How we work
 
@@ -769,13 +955,15 @@ mode, sound, identification, more callings and skills, companions, and meta-prog
   commit → review → gate. The lead splits each iteration into atoms; each atom is one pull request
   (one atomic layer commit, or a short ordered series of layer commits for one outcome); `main` is
   never written directly; merging waits for the human gate.
-- The loop's layers map to this repository as described in 6.2: content/persistence, engine, and UI,
-  with tests at each boundary.
+- The loop's layers map to this repository as described in 6.2: content/persistence, engine and
+  server, and UI, with tests at each boundary.
 - Definition of done for an atom: the acceptance criteria in its plan are met; tests cover the happy
-  path and at least one edge case; branch coverage stays above 85%; content validation passes; e2e
-  covers new browser flows at 1024×768; the build passes; save changes and generator/content additions
-  that alter existing areas have a version bump plus migration/injection and round-trip tests; docs
-  and this plan are updated when behavior or order changes.
+  path and at least one edge case; branch coverage stays above 85% for client and server; content
+  validation passes; e2e covers new browser flows at 1024×768, including Games and sync flows; client
+  and server builds pass; save, API, or server-database changes have contract and migration tests;
+  generator/content additions that alter existing areas have a version bump plus migration/injection
+  tests; no cross-slot or cross-player write is possible; docs and this plan are updated when behavior
+  or order changes.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
@@ -786,3 +974,4 @@ mode, sound, identification, more callings and skills, companions, and meta-prog
 | Version | Date | Change |
 |---|---|---|
 | v1 | 2026-12-24 | Initial plan. |
+| v2 | 2026-12-24 | Add server saves, player identity, multiple concurrent game slots, the active-play lease, and the save service iteration I5. |
