@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v3, 2026-12-24
+**Status:** v4, 2026-12-24
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -11,8 +11,8 @@ changing it is a reviewed change, like any other.
 ## 1. What we are building
 
 `rogueish` is a turn-based, grid-based, procedurally generated roguelike that runs in the browser. The
-player moves between a modern small town and a vast cave world reached through a portal in their
-backyard. Every run is a new world, every run tells a story across the two worlds, and every action
+player moves between a modern town whose outdoor map is much larger than the screen and a vast cave
+world reached through a portal in their backyard. Every run is a new world, every run tells a story across the two worlds, and every action
 teaches the character something.
 
 ### 1.1 The brief, mapped
@@ -22,7 +22,8 @@ teaches the character something.
 | Runs in the browser | Browser client (TypeScript, Vite, React, canvas); a small TypeScript server handles identity and save slots; all game simulation runs client-side | I0, I5 |
 | Server saves and multiple concurrent games | A player key with a recovery code; several server-stored game slots per player; only one active-play lease at a time; switching, recovery, sync, and conflict handling | I5 |
 | Wide screen, at least 1024 px | Layout is designed and tested at 1024×768 and 1440×900; map plus a visible sidebar at the minimum width | I0, checked every iteration |
-| Procedurally generated open world, every game unique | One run seed builds a world graph: a generated town and an interconnected cave network, freely traversable and persistent, with generated interiors, loot, monsters, NPCs, and quest sites | I1, I2, I3 |
+| Real world larger than the viewport, continuous scrolling | The outdoor town is one contiguous generated map at least 168×72 tiles (three minimum map views in both dimensions); the camera follows the character with an eased pan and clamps at the map edges | I2 |
+| Procedurally generated open world, every game unique | One run seed builds a world graph: a large, contiguous outdoor town map (much larger than the viewport) and an interconnected cave network, freely traversable and persistent, with generated interiors, loot, monsters, NPCs, and quest sites | I1, I2, I3 |
 | Story across two worlds | Real-world town (streets, houses, yards, largely outdoors) and fantasy cave world, joined by a backyard portal; four-act story with two endings | I1, I2, I9–I13 |
 | Quests rewarding experience and items | Data-driven quest system; every quest pays XP and at least one item | I9, main chain through I13, side content through I14 |
 | Rich class system and six crafting skills | Ten callings with action-earned ranks and two specializations each; six crafting skill trees: cooking, potions, electronics, magic items, melee weapons, projectile weapons | I8, I10–I12 |
@@ -47,6 +48,8 @@ teaches the character something.
 6. **Many saved games, one on stage.** Several games can be started and kept, but only one holds the
    play lease at a time. Switching is an explicit save-and-load; idle slots do not run in the
    background.
+7. **The town is bigger than the screen.** The outdoor real world is one large continuous map; the
+   camera follows the character and scrolls with every move.
 
 ### 1.3 Working assumptions
 
@@ -97,19 +100,23 @@ A **game slot** is one saved run: its seed, world graph, character, journal, and
 own several slots; an idle slot does not simulate, and only one slot can hold the play lease at a
 time. Slot management is described in 6.4.
 
-A run is a seed and a graph of areas. Areas are nodes (the town, a house interior, a cave level, a
-special site); edges are physical transitions (doors, streets, the portal, stairs, shafts). The graph
-is generated from the run seed, traversed freely, and persisted. There is no fixed chapter order
-inside the world: story quests gate specific transitions, but the rest is open to explore and revisit.
+A run is a seed and a graph of areas. Areas are nodes (the town's one large outdoor map, a house
+interior, a cave level, a special site); edges are physical transitions (doors, the portal, stairs,
+shafts). Streets and yards belong to the town's outdoor map, not to separate nodes. The graph is
+generated from the run seed, traversed freely, and persisted. There is no fixed chapter order inside
+the world: story quests gate specific transitions, but the rest is open to explore and revisit.
 
 ### 2.2 Generation and uniqueness
 
 - One run seed. Each area gets a derived seed from the run seed and its coordinates, so an area is
   identical every time it is revisited and different in every run.
-- **Real world (I2):** a small town generated as a road network with blocks and lots, house
-  footprints, enterable houses with generated room plans, yards, fences, trees,
-  street furniture, the player's home, and its backyard with the portal. Generators guarantee every
-  lot is reachable from a street and every house has a working door and exit.
+- **Real world (I2):** one large, contiguous outdoor town map, at least 168×72 tiles (three minimum
+  visible maps in both dimensions), generated as a road network with blocks and lots, house
+  footprints, enterable houses with generated room plans, yards, fences, trees, street furniture,
+  the player's home, and its backyard with the portal. Streets are internal to this map; house
+  interiors are separate areas entered through doors. Generators guarantee every lot is reachable
+  from a street, every house has a working door and exit, and the outdoor map's dimensions are
+  independent of the viewport.
 - **Fantasy world (I3):** a graph of cave levels in the NetHack tradition: rooms and corridors,
   stairs and some one-way shafts, branches, and special sites (settlement, shrine, lake, nest). Depth
   bands vary terrain, monsters, loot, and materials. Generators guarantee connectivity and that every
@@ -126,10 +133,12 @@ inside the world: story quests gate specific transitions, but the rest is open t
 
 ### 2.3 The two worlds
 
-- **The real world** is a modern town: streets, houses with enterable interiors, yards, garages,
-  kitchens, sheds, and a backyard. It is largely outdoors. It is the source of mundane tools, scrap,
-  electronics, cookware, food, and social problems. It is safer than the caves, but not safe forever:
-  as the story advances, the failing Current starts showing up as outages, floods, and worse.
+- **The real world** is a modern town whose outdoor map is one contiguous sheet much larger than the
+  viewport: streets, houses with enterable interiors, yards, garages, kitchens, sheds, and a
+  backyard. It is largely outdoors, and the camera scrolls with the character as it moves. It is the
+  source of mundane tools, scrap, electronics, cookware, food, and social problems. It is safer than
+  the caves, but not safe forever: as the story advances, the failing Current starts showing up as
+  outages, floods, and worse.
 - **The fantasy world** is "the Under": a cave world of levels, settlements, shrines, and deeper
   dangers, reached through the portal in the backyard. It is the source of reagents, ores, monster
   parts, magical knowledge, and the story's deepest questions.
@@ -361,11 +370,17 @@ critical item or recipe, so a poor run cannot be locked out of the story.
 
 | Viewport | Layout | Map | Panels and overlays |
 |---|---|---|---|
-| **1024×768 (minimum)** | Header, map pane, and one 320 px tabbed sidebar | At least 56×24 cells at a 12 px cell size; the camera scrolls over larger areas | Sidebar tabs: Character, Pack, Journal, Log. Crafting, skill trees, dialogue, help, new run, Games, identity/recovery, and the overmap open as full-height overlays |
-| **1440×900 and up** | Three panes: character/skills, map, pack/journal/log | At least 70×25 cells at 12 px or larger | Overlays remain available |
+| **1024×768 (minimum)** | Header, map pane, and one 320 px tabbed sidebar | At least 56×24 cells at a 12 px cell size; the camera follows the player across all maps | Sidebar tabs: Character, Pack, Journal, Log. Crafting, skill trees, dialogue, help, new run, Games, identity/recovery, and the overmap open as full-height overlays |
+| **1440×900 and up** | Three panes: character/skills, map, pack/journal/log | At least 70×25 cells at 12 px or larger; the camera follows the player across all maps | Overlays remain available |
 
 - **Layout:** no horizontal scrolling at either viewport. Every overlay is usable at 1024×768 as well
   as at 1440×900.
+- **Camera and scrolling:** the outdoor town is one contiguous map much larger than the viewport. The
+  camera targets the player's tile and eases toward it each render frame, so it scrolls with every
+  move rather than only at area transitions; it clamps at the map edges and is used in caves and
+  interiors too (which may be smaller than the viewport). Input stays responsive while the camera
+  catches up, and the turn-based simulation is unaffected by the scroll animation. Only the camera
+  window is drawn.
 - **Games and sync:** a Games overlay lists the player's saved slots (label, seed, calling, act, level,
   last played, sync and lease state) with create, play, park, save now, delete/abandon, and
   copy-recovery-code actions. Only the leased slot can be played; selecting another saves and releases
@@ -413,7 +428,7 @@ Versions are pinned in the lockfile at I0. Dependencies stay few and are only ad
 src/
   engine/     pure simulation: state, commands, systems, generation, RNG
   content/    data: abilities, skills, classes, items, recipes, quests, monsters, dialogue
-  ui/         React shell, panels, canvas renderer, input, store
+  ui/         React shell, panels, canvas renderer, camera, input, store
   platform/   IndexedDB, sync client, clipboard/seed, anything that touches the browser
   main.tsx    client entrypoint
 server/
@@ -427,7 +442,7 @@ docs/         this plan and other project docs
 
 The engine is pure TypeScript: no DOM, no React, no `Math.random`, no wall-clock time. The UI reads
 state snapshots and dispatches commands; it never changes rules itself. The renderer's display-grid
-logic is pure and tested; only the canvas blit is a thin adapter. The server has no game rules and
+and camera math are pure and tested; only the canvas blit is a thin adapter. The server has no game rules and
 never imports the engine or content: it authenticates, stores, versions, and leases saves, validating
 payloads with the shared schema.
 
@@ -577,16 +592,21 @@ reason.
 - Headless bot runs: random-legal-action runs over many seeds assert invariants and catch crashes; a
   scripted critical-path run parameterized by calling proves the story is completable for every
   calling; goal-directed bots gather the run-shape and balance statistics in Section 8.
+- Camera tests: target/ease/clamp math, map dimensions above both viewports, and visible-only
+  rendering.
 - Playwright: shell and flows at 1024×768 and 1440×900 against the local server, including keyboard-only
   movement, targeting, dialogs, journal, crafting, save/reload, player registration and recovery, two
-  slots with switching, a lease conflict, pause/reconnect, refresh recovery, sync status, and every
-  overlay state at 1024×768.
+  slots with switching, a lease conflict, pause/reconnect, refresh recovery, sync status, camera
+  scrolling across the town before any area transition, clamping at map edges, and every overlay
+  state at 1024×768.
 - Content validation runs as its own test target and is part of the PR gate.
 
 ### 6.7 Performance budget
 
-Area generation under 100 ms on a typical desktop; typical action resolution under 10 ms; map redraw
-under one 60 fps frame; first load under two seconds from a local build. Save writes hit the local cache
+Area generation under 100 ms on a typical desktop; the large outdoor town meets the same budget;
+typical action resolution under 10 ms; map redraw and the eased camera scroll stay within one 60 fps
+frame; first load under two seconds from a local build. Only the camera window is drawn, never the
+whole map. Save writes hit the local cache
 immediately and coalesce server writes; typical server acknowledgement is under 500 ms and the client
 stays interactive while a save is in flight. The slot list loads under 500 ms on a local server; lease
 heartbeats and conflicts never block input. The server is a single instance in v1; no horizontal
@@ -620,7 +640,7 @@ schedule:
 
 | Content family | Lands in |
 |---|---|
-| The world sliver, the town, the cave network | I1, I2, I3 |
+| The world sliver, the large scrolling town, the cave network | I1, I2, I3 |
 | Items, light, and the local save cache | I4 |
 | Server saves, player identity, server slots, sync, and the active-play lease | I5 |
 | Monsters, combat, XP, rest and the day clock | I6 |
@@ -654,25 +674,30 @@ still pass.
 *Ships:* the pure engine core (state, seeded RNG, tile grid, command dispatch, turns), 8-direction
 movement and collision, a generated sliver of the backyard and one generated cave level joined by a
 portal (open in the prototype; I9 puts the story gate on it), canvas glyph rendering with field of
-view and remembered tiles, keyboard input, and a new-run flow that shows the seed.
+view and remembered tiles, a clamped follow camera, keyboard input, and a new-run flow that shows the
+seed.
 *Done when:* a new run starts in a unique yard; the portal enters a unique cave and returns; FOV and
-collision work; the same seed reproduces the same world; a browser smoke test can start a run, move,
-and cross.
-*Evidence:* determinism, movement/collision, reachability, FOV, display-grid tests; Playwright portal
-smoke at 1024×768.
+collision work; the camera follows and clamps at map edges; the same seed reproduces the same world; a
+browser smoke test can start a run, move, and cross.
+*Evidence:* determinism, movement/collision, reachability, FOV, display-grid and camera tests;
+Playwright portal smoke at 1024×768.
 
 **I2 — The town.**
-*Ships:* the town generator — road grid, blocks, lots, house footprints, enterable interiors (doors,
-rooms, furniture placeholders, reserved kitchen/garage), yards, fences, trees, the player's home (with
-a bed, kitchen, Study desk with books and notes, mirror, and a Reflect corner), and the backyard
-portal — plus a reachable Reflect site in town, an area graph, transitions, and a discovered-sites
-map.
-*Done when:* every lot is reachable from a street, every house has a working door and exit, the
-portal is reachable from home, the home's Study and Reflect objects and the town Reflect site are
-reachable, interiors are enterable, and two seeds produce different towns; the generator cannot
-soft-lock the run.
-*Evidence:* connectivity, door access, portal reachability, Study/Reflect placement, determinism,
-golden-seed snapshots, property tests over many seeds; Playwright home-to-yard walk.
+*Ships:* the town generator — one large, contiguous outdoor map at least 168×72 tiles (three minimum
+visible maps in both dimensions), road grid, blocks, lots, house footprints, enterable interiors
+(doors, rooms, furniture placeholders, reserved kitchen/garage), yards, fences, trees, the player's
+home (with a bed, kitchen, Study desk with books and notes, mirror, and a Reflect corner), and the
+backyard portal — plus house-interior areas, a reachable Reflect site in town, an area graph,
+transitions, a discovered-sites map, and a follow camera that eases with each move and clamps at the
+map edges.
+*Done when:* the outdoor map meets the minimum size independent of the viewport; the camera scrolls
+with the player continuously and clamps at the edges; every lot is reachable from a street, every
+house has a working door and exit, the portal is reachable from home, the home's Study and Reflect
+objects and the town Reflect site are reachable, interiors are enterable, and two seeds produce
+different towns; the generator cannot soft-lock the run.
+*Evidence:* large-map dimensions, camera follow/ease/clamp, connectivity, door access, portal
+reachability, Study/Reflect placement, determinism, golden-seed snapshots, property tests over many
+seeds; Playwright walk across a viewport boundary at 1024×768 and 1440×900.
 
 **I3 — The caves.**
 *Ships:* the cave-world generator — a graph of levels with NetHack-style rooms and corridors, stairs,
@@ -923,14 +948,16 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
   (low band 1–2, mid 3, high 4–5); quality, failure, and a line-appropriate mishap;
   at least one station per line in the world; every ingredient obtainable and renewable; a
   recipe-tier-2 finale part for each line.
-- **World:** one generated town of roughly 12–20 houses plus the player's home; a cave network of
-  roughly 8–10 levels across four depth bands plus branches and special sites; at least one cave
-  settlement; at least 25 monster types; at least 100 item definitions.
+- **World:** one generated town on a single contiguous outdoor map at least 168×72 tiles (three times
+  the minimum visible map in both dimensions), with roughly 12–20 houses plus the player's home; a
+  cave network of roughly 8–10 levels across four depth bands plus branches and special sites; at
+  least one cave settlement; at least 25 monster types; at least 100 item definitions.
 - **Character play:** every ability trainable through real actions; every class rank and
   specialization achievable; every crafting line usable; all six required on the critical path at
   recipe tier 2.
 - **Interface:** playable at 1024×768 and 1440×900, keyboard-only, no horizontal scroll, accessible
-  dialogs and focus, no color-only information; the Games/sync screens work at 1024×768.
+  dialogs and focus, no color-only information; the large outdoor town scrolls with a following
+  camera; the Games/sync screens work at 1024×768.
 - **Persistence:** server-backed saves with a client-generated player key and recovery code, multiple
   game slots, one active-play lease keyed by client instance, fencing tokens and expected-revision
   conflict handling, a confirmed snapshot with an explicit unconfirmed-tail recovery, pause after a
@@ -953,6 +980,7 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 | Save and determinism bugs across iterations. | Seeded RNG with derived streams, no clock or `Math.random` in the engine, state-hash tests, save versioning from I4, migrations for save and server database changes, lease/revision rules, and sync tests. |
 | Server outage, lost identity, or concurrent-session overwrites. | The client pauses when the lease is lost or a save fails/times out; confirmed snapshot plus explicit tail recovery; exportable recovery code; short leases with explicit takeover and fencing tokens; expected-revision writes and 409 conflicts; no silent merge; slot/byte quotas; server restart, backup/restore, and conflict tests. |
 | A 1024-pixel screen becomes cramped. | Layout designed at 1024 from I0, Playwright viewports at 1024 and 1440 every iteration, tabbed sidebars and overlays. |
+| The large outdoor map and scrolling camera are slow or feel wrong. | Map-size tests above both viewports, visible-only rendering, pure camera target/ease/clamp math, Playwright scroll checks at 1024×768 and 1440×900, and generation budgets. |
 | Content volume and content bugs. | Typed, validated content; a content test target in CI; every content-adding iteration ships its validation. |
 | The full story cannot be proven playable by hand. | A scripted critical-path test harness grows with the story and runs per calling; goal-directed bots and fuzz bots catch crashes and invariants; playtests in I13–I15. |
 
@@ -992,3 +1020,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v1 | 2026-12-24 | Initial plan. |
 | v2 | 2026-12-24 | Add server saves, player identity, multiple concurrent game slots, the active-play lease, and the save service iteration I5. |
 | v3 | 2026-12-24 | Add Agility and Speed abilities, their training actions (Sprint, Climb/Vault), derived movement, and class affinities. |
+| v4 | 2026-12-24 | Require the outdoor real-world town to be one large contiguous map much larger than the viewport, with a continuously following camera. |
