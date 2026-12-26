@@ -10,7 +10,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/main.tsx", "src/vite-env.d.ts"],
+      // Canvas drawing is a thin browser adapter; the display grid and camera math are tested directly.
+      exclude: ["src/main.tsx", "src/vite-env.d.ts", "src/ui/GameCanvas.tsx"],
       thresholds: {
         branches: 85.01,
         functions: 85.01,

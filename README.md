@@ -30,6 +30,9 @@ with `server/` and `shared/` as workspace packages.
 
 The browser tests need Chromium once: `pnpm exec playwright install chromium`.
 
+In the current shell, **New game** starts a seeded run. Move with the arrow keys, WASD, vi keys, or
+the numpad; the yard's portal leads into the cave and back.
+
 ## Engineering team
 
 The team is defined in [`loop-preset/agents/`](loop-preset/agents/) and wired together by
@@ -91,7 +94,8 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. **I0 — Foundation** is the current
-slice: the pnpm workspace, the responsive game shell at 1024×768 and 1440×900, the server and shared
-scaffolds, and the workspace CI. The next step is **I1 — First playable: the gate** in
-[`docs/PLAN.md`](docs/PLAN.md).
+The engineering team, process, and development plan are in place. **I0 — Foundation** and **I1 —
+First playable: the gate** are delivered: the workspace and responsive shell, then the seeded engine,
+8-direction movement, the generated yard and cave joined by a portal, field of view and remembered
+tiles, the clamped follow camera, keyboard controls, and the seed-showing new-run flow. The next step
+is **I2 — The town** in [`docs/PLAN.md`](docs/PLAN.md).

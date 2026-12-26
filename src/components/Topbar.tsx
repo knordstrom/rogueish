@@ -1,9 +1,15 @@
+import type { GameState } from "../engine/game";
+
 type TopbarProps = {
   name: string;
   version: string;
+  game: GameState | null;
+  onNewGame: () => void;
 };
 
-export function Topbar({ name, version }: TopbarProps) {
+export function Topbar({ name, version, game, onNewGame }: TopbarProps) {
+  const areaName = game ? game.areas[game.currentArea].map.name : "No run";
+
   return (
     <header className="topbar">
       <div className="brand">
@@ -13,7 +19,26 @@ export function Topbar({ name, version }: TopbarProps) {
         <h1>{name}</h1>
         <span className="version">v{version}</span>
       </div>
-      <p className="topbar-note">Foundation shell — game systems arrive in later iterations.</p>
+      <p className="game-status" aria-live="polite">
+        <span data-testid="area-label">{areaName}</span>
+        {game ? (
+          <>
+            <span className="status-separator" aria-hidden="true">
+              ·
+            </span>
+            <span data-testid="turn-label">Turn {game.turns}</span>
+            <span className="status-separator" aria-hidden="true">
+              ·
+            </span>
+            <span>
+              Seed <span data-testid="seed-label">{game.seed}</span>
+            </span>
+          </>
+        ) : null}
+      </p>
+      <button type="button" className="new-game" onClick={onNewGame}>
+        New game
+      </button>
     </header>
   );
 }
