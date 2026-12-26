@@ -6,9 +6,10 @@ type TopbarProps = {
   game: GameState | null;
   onNewGame: () => void;
   onOpenOvermap: () => void;
+  onAbandon: () => void;
 };
 
-export function Topbar({ name, version, game, onNewGame, onOpenOvermap }: TopbarProps) {
+export function Topbar({ name, version, game, onNewGame, onOpenOvermap, onAbandon }: TopbarProps) {
   const areaName = game ? game.areas[game.currentArea]!.map.name : "No run";
 
   return (
@@ -43,6 +44,9 @@ export function Topbar({ name, version, game, onNewGame, onOpenOvermap }: Topbar
         </button>
         <button type="button" className="new-game" onClick={onNewGame}>
           New game
+        </button>
+        <button type="button" className="abandon-button" onClick={onAbandon} disabled={!game}>
+          Abandon
         </button>
       </div>
     </header>

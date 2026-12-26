@@ -38,9 +38,8 @@ function hasLineOfSight(map: AreaMap, from: Position, to: Position): boolean {
   }
 }
 
-export function computeFov(map: AreaMap, origin: Position): boolean[] {
+export function computeFov(map: AreaMap, origin: Position, radius = map.fovRadius): boolean[] {
   const visible = Array.from({ length: map.width * map.height }, () => false);
-  const radius = map.fovRadius;
   const radiusSquared = radius * radius;
   const minX = Math.max(0, origin.x - radius);
   const maxX = Math.min(map.width - 1, origin.x + radius);
