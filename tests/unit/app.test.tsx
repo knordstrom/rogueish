@@ -13,7 +13,7 @@ vi.mock("../../src/ui/GameCanvas", () => ({
 
 describe("App shell", () => {
   it("renders the header, map pane, and side panels before a run", () => {
-    render(<App createSeed={() => 12345} />);
+    render(<App createSeed={() => 12345} sync={false} />);
 
     expect(screen.getByRole("heading", { name: "rogueish" })).toBeInTheDocument();
     expect(screen.getByTestId("character-pane")).toBeInTheDocument();
@@ -31,7 +31,7 @@ describe("App shell", () => {
 
   it("starts a run, enters the cave, and returns to the yard", async () => {
     const user = userEvent.setup();
-    render(<App createSeed={() => 12345} />);
+    render(<App createSeed={() => 12345} sync={false} />);
 
     await user.click(screen.getByRole("button", { name: "New game" }));
 
@@ -63,7 +63,7 @@ describe("App shell", () => {
 
   it("enters the home and opens the discovered-sites overmap", async () => {
     const user = userEvent.setup();
-    render(<App createSeed={() => 12345} />);
+    render(<App createSeed={() => 12345} sync={false} />);
 
     await user.click(screen.getByRole("button", { name: "New game" }));
     fireEvent.keyDown(window, { key: "ArrowUp" });
@@ -99,7 +99,7 @@ describe("App shell", () => {
 
   it("ignores unbound and modified keys", async () => {
     const user = userEvent.setup();
-    render(<App createSeed={() => 12345} />);
+    render(<App createSeed={() => 12345} sync={false} />);
 
     await user.click(screen.getByRole("button", { name: "New game" }));
     fireEvent.keyDown(window, { key: "x" });
@@ -116,7 +116,7 @@ describe("App shell", () => {
 
   it("switches between the sidebar panels", async () => {
     const user = userEvent.setup();
-    render(<App createSeed={() => 12345} />);
+    render(<App createSeed={() => 12345} sync={false} />);
 
     const panels = [
       ["Pack", "Inventory and equipment will appear here."],

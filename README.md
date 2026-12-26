@@ -13,28 +13,38 @@ loop-engineering team.
 
 ## Development
 
-Requires Node 22.12+ and pnpm 10. This is a pnpm workspace: the client is at the repository root,
+Requires Node 22.13+ and pnpm 10. This is a pnpm workspace: the client is at the repository root,
 with `server/` and `shared/` as workspace packages.
 
 | Command | What it does |
 |---|---|
 | `pnpm install` | Install the workspace dependencies |
 | `pnpm dev` | Serve the client shell at <http://localhost:5173> |
-| `pnpm server:dev` | Run the server scaffold at <http://127.0.0.1:3000/health> |
+| `pnpm server:dev` | Run the save service at <http://127.0.0.1:3000>; the client proxies `/v1` to it |
 | `pnpm lint` / `pnpm format:check` | ESLint and Prettier checks |
 | `pnpm typecheck` | TypeScript checks for the client and both workspace packages |
-| `pnpm test` | Unit tests for the client, shared package, and server scaffold |
+| `pnpm test` | Unit tests for the client, shared package, and save service |
 | `pnpm test:coverage` | Unit tests with the branch-coverage gate (above 85%) |
 | `pnpm build:all` | Build the shared package, client, and server |
-| `pnpm test:e2e` | Build, then run the browser smoke tests at 1024×768 and 1440×900 |
+| `pnpm test:e2e` | Build, start the client and save service, then run the browser smokes at 1024×768 and 1440×900 |
 
 The browser tests need Chromium once: `pnpm exec playwright install chromium`.
 
-In the current shell, **New game** starts a seeded run in Millbrook, in the home's backyard. Move
-with the arrow keys, WASD, vi keys, or the numpad. The **Overmap** button lists the discovered town,
-home, house, and cave-level sites, and the backyard portal leads into the Under and back. The **Pack**
-tab shows equipment, carried items, and anything underfoot; press **G** or use the Pack tab to pick
-items up. Runs autosave to a local IndexedDB cache, and **Abandon** clears that cache.
+For the full game, run `pnpm server:dev` and `pnpm dev` in two terminals. The save service listens on
+port 3000 and Vite proxies `/v1` to it, so the browser keeps one origin and its session cookie. Run
+without the server and the client will report the save service as unreachable instead of silently
+falling back to an unowned local run. The browser smokes start both processes automatically.
+
+In the current shell, **New game** creates a server-backed slot and starts a seeded run in Millbrook,
+in the home's backyard. Move with the arrow keys, WASD, vi keys, or the numpad. The **Overmap** button
+lists the discovered town, home, house, and cave-level sites, and the backyard portal leads into the
+Under and back. The **Pack** tab shows equipment, carried items, and anything underfoot; press **G**
+or use the Pack tab to pick items up. **Games** lists the player's slots and provides park, play,
+delete, import, and recovery-code controls. **Save now** confirms the current snapshot or pauses if
+the service cannot answer; failed saves pause input until the lease and save are confirmed. The save
+service keeps the server-confirmed snapshot and a separate unconfirmed local tail, so a refresh loads
+only the confirmed state and offers an interrupted tail as a new slot. **Abandon** deletes the
+current server slot conditionally on the active lease and revision.
 
 ## Engineering team
 
@@ -97,9 +107,10 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. **I0 — Foundation** through **I4 —
-Pack and provisions** are delivered: the workspace and responsive shell; the seeded engine, portal
-loop, Millbrook, the Under's cave network, and the discovered overmap; then items with tags, weight,
-stacks, and quality; pack and equipment slots; pickup, drop, use, and light-changing FOV; deterministic
-loot placement; and a versioned, migratable local IndexedDB save cache with autosave and an explicit
-Abandon action. The next step is **I5 — The save service** in [`docs/PLAN.md`](docs/PLAN.md).
+The engineering team, process, and development plan are in place. **I0 — Foundation** through **I5 —
+The save service** are delivered: the workspace and responsive shell; the seeded engine, portal loop,
+Millbrook, the Under's cave network, and the discovered overmap; items, pack, equipment, and light;
+then a SQLite-backed save service with hashed player recovery codes, sessions, isolated slots,
+revisions, leases and fencing, idempotent mutations, quotas, atomic switch/delete, server-confirmed
+and unconfirmed local snapshots, pause/reconnect, Save now, the Games screen, and import of the I4
+local save. The next step is **I6 — Danger and experience** in [`docs/PLAN.md`](docs/PLAN.md).

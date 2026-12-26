@@ -1,0 +1,289 @@
+import "fake-indexeddb/auto";
+import { StrictMode } from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../src/App";
+import { SaveApiError } from "../../src/platform/api";
+import type { RemoteApi } from "../../src/platform/api";
+import { closeTabIdentityChannel } from "../../src/platform/identity";
+import { clearLocalGame, clearLocalSyncCache, loadLocalTail } from "../../src/platform/localSave";
+import { buildApp, createServerApi } from "./serverApi";
+
+vi.mock("../../src/ui/GameCanvas", () => ({
+  GameCanvas: () => (
+    <canvas role="img" aria-label="Map viewport" data-testid="game-canvas">
+      Map viewport
+    </canvas>
+  ),
+}));
+
+const apps: Array<ReturnType<typeof buildApp>> = [];
+
+function setupServer(): {
+  app: ReturnType<typeof buildApp>;
+  api: RemoteApi;
+} {
+  const app = buildApp({ dbPath: ":memory:" });
+  apps.push(app);
+  return { app, api: createServerApi(app) };
+}
+
+async function renderConnected(api: RemoteApi) {
+  const result = render(<App createSeed={() => 12345} api={api} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "New game" })).toBeEnabled());
+  return result;
+}
+
+async function createRun() {
+  await screen.getByRole("button", { name: "New game" }).click();
+  await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+  await waitFor(() => expect(screen.getByTestId("games-button")).toBeEnabled());
+}
+
+async function waitForSaved() {
+  await waitFor(() => expect(screen.getByTestId("sync-status")).toHaveTextContent("Saved"));
+}
+
+beforeEach(async () => {
+  await clearLocalGame();
+  await clearLocalSyncCache();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  closeTabIdentityChannel();
+  Reflect.deleteProperty(navigator, "clipboard");
+});
+
+afterEach(async () => {
+  cleanup();
+  closeTabIdentityChannel();
+  for (const app of apps.splice(0)) {
+    await app.close();
+  }
+  await clearLocalGame();
+  await clearLocalSyncCache();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  Reflect.deleteProperty(navigator, "clipboard");
+});
+
+describe("App save service", () => {
+  it("creates a server run, saves on demand, copies the code, and parks, plays, and deletes it", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    await user.click(screen.getByTestId("save-now"));
+    await waitFor(() => expect(screen.getByTestId("games-button")).toBeEnabled());
+    await user.click(screen.getByTestId("games-button"));
+
+    const dialog = screen.getByRole("dialog", { name: "Games" });
+    const key = within(dialog).getByTestId("player-key").textContent ?? "";
+    expect(key.length).toBeGreaterThan(32);
+    expect(within(dialog).getAllByTestId("game-slot")).toHaveLength(1);
+    expect(
+      within(dialog).getByText("Revision 2 · Last played", { exact: false }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Use code" })).toBeDisabled();
+
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Copy recovery code" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(key));
+    expect(within(dialog).getByText("Copied")).toBeInTheDocument();
+
+    writeText.mockRejectedValueOnce(new Error("clipboard unavailable"));
+    await user.click(within(dialog).getByRole("button", { name: "Copy recovery code" }));
+    await waitFor(() =>
+      expect(within(dialog).getByText(/Clipboard unavailable/)).toBeInTheDocument(),
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: "Park Run 1" }));
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("No run"));
+    expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Play Run 1" })).toBeEnabled());
+
+    await user.click(screen.getByRole("button", { name: "Play Run 1" }));
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+    expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("games-button"));
+    const secondDialog = screen.getByRole("dialog", { name: "Games" });
+    await user.click(within(secondDialog).getByRole("button", { name: "Delete Run 1" }));
+    await waitFor(() => expect(screen.getByText(/No saved runs yet/)).toBeInTheDocument());
+    expect(screen.getByTestId("area-label")).toHaveTextContent("No run");
+  });
+
+  it("pauses on a failed save, ignores movement, and retries the lease and save", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+    const originalSave = api.saveGame;
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    api.saveGame = async () => {
+      throw new SaveApiError(0, "timeout", "The save service did not answer in time.");
+    };
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByTestId("save-paused")).toBeInTheDocument());
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+
+    api.saveGame = originalSave;
+    await user.click(screen.getByRole("button", { name: "Retry save" }));
+    await waitFor(() => expect(screen.queryByTestId("save-paused")).not.toBeInTheDocument());
+    await waitForSaved();
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+  });
+
+  it("restores the confirmed snapshot and offers an interrupted tail as a new slot", async () => {
+    const { api } = setupServer();
+
+    const first = await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+    api.saveGame = async () => {
+      throw new SaveApiError(0, "timeout", "The save service did not answer in time.");
+    };
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByTestId("save-paused")).toBeInTheDocument());
+    expect((await loadLocalTail())?.save.game.turns).toBe(1);
+    first.unmount();
+
+    await renderConnected(api);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Recover the unsaved tail?" }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("games-button")).toBeInTheDocument();
+    expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save as new slot" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Recover the unsaved tail?" }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Recovered tail" })).toBeInTheDocument(),
+    );
+  });
+
+  it("recovers a player into a new browser and takes over the active lease", async () => {
+    const user = userEvent.setup();
+    const { app, api } = setupServer();
+
+    const first = await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+    await user.click(screen.getByTestId("games-button"));
+    const key = screen.getByTestId("player-key").textContent ?? "";
+    first.unmount();
+
+    closeTabIdentityChannel();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    await clearLocalGame();
+    await clearLocalSyncCache();
+
+    const secondApi = createServerApi(app);
+    await renderConnected(secondApi);
+    await user.click(screen.getByTestId("games-button"));
+    const dialog = screen.getByRole("dialog", { name: "Games" });
+    await user.type(within(dialog).getByLabelText("Use a recovery code"), key);
+    await user.click(within(dialog).getByRole("button", { name: "Use code" }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Take over Run 1" })).toBeInTheDocument(),
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: "Take over Run 1" }));
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+    expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument();
+  });
+
+  it("closes Games with Escape, ignores an empty pickup, and can abandon with the header action", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    await user.click(screen.getByTestId("games-button"));
+    expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument(),
+    );
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await user.click(screen.getByRole("button", { name: "Abandon" }));
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("No run"));
+    await waitForSaved();
+
+    await user.click(screen.getByTestId("games-button"));
+    await waitFor(() => expect(screen.getByText(/No saved runs yet/)).toBeInTheDocument());
+  });
+
+  it("shows connecting and offline states, then reconnects from Games", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+    const originalGetGames = api.getGames;
+    let rejectGames: (error: unknown) => void = () => undefined;
+    let gamesPending = false;
+    api.getGames = () =>
+      new Promise((_resolve, reject) => {
+        rejectGames = reject;
+        gamesPending = true;
+      });
+
+    render(<App createSeed={() => 12345} api={api} />);
+    await waitFor(() =>
+      expect(screen.getByText("Connecting to the save service...")).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("sync-status")).toHaveTextContent("Connecting");
+    await waitFor(() => expect(gamesPending).toBe(true));
+
+    rejectGames(new SaveApiError(0, "network_error", "The save service is unreachable."));
+    await waitFor(() => expect(screen.getByTestId("sync-status")).toHaveTextContent("Offline"));
+    expect(screen.getByText(/The save service is unreachable/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New game" })).toBeDisabled();
+
+    api.getGames = originalGetGames;
+    await user.click(screen.getByTestId("games-button"));
+    await user.click(screen.getByRole("button", { name: "Reconnect" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "New game" })).toBeEnabled());
+  });
+
+  it("boots under StrictMode effect replay", async () => {
+    const { api } = setupServer();
+
+    render(
+      <StrictMode>
+        <App createSeed={() => 12345} api={api} />
+      </StrictMode>,
+    );
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "New game" })).toBeEnabled());
+    await waitForSaved();
+    expect(screen.getByTestId("map-empty")).toBeInTheDocument();
+  });
+});
