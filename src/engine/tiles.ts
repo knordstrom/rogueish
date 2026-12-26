@@ -28,7 +28,8 @@ export type Tile =
   | "garage"
   | "water"
   | "lantern"
-  | "nest";
+  | "nest"
+  | "campfire";
 
 export interface Position {
   x: number;
@@ -62,6 +63,7 @@ const GLYPHS: Record<Tile, string> = {
   water: "~",
   lantern: "L",
   nest: "N",
+  campfire: "*",
 };
 
 const WALKABLE = new Set<Tile>([

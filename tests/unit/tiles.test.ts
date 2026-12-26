@@ -56,5 +56,6 @@ describe("tile rules", () => {
     expect(tileGlyph("door")).toBe("+");
     expect(tileGlyph("reflect")).toBe("R");
     expect(tileGlyph("water")).toBe("~");
+    expect(tileGlyph("campfire")).toBe("*");
   });
 });

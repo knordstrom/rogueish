@@ -2,11 +2,17 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
+  PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
 import type { SaveEnvelope as SharedSaveEnvelope } from "@rogueish/shared";
+import { ADVANCEMENT, ADVANCEMENT_VERSION, maxHpForLevel } from "../content/advancement";
 import { getItemDefinition, QUALITY_NAMES } from "../content/items";
 import type { EquipSlot, ItemQuality } from "../content/items";
+import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
+import type { SpawnedMonster } from "../content/monsters";
+import { createCharacter, createClock } from "../engine/character";
+import type { CharacterState, ClockState, LogEntry } from "../engine/character";
 import type { CaveEdge, CaveLevelSpec, CavePlan, SpecialSite } from "../engine/cave";
 import type { GameState } from "../engine/game";
 import { createGroundItems, createStarterKit } from "../engine/items";
@@ -25,6 +31,8 @@ const AREA_KINDS = new Set<AreaKind>(["town", "interior", "cave"]);
 const SPECIAL_SITES = new Set<SpecialSite>(["settlement", "shrine", "lake", "nest"]);
 const EDGE_TILES = new Set<CaveEdge["tile"]>(["portal", "stairsUp", "stairsDown", "shaft"]);
 const LEVEL_ROLES = new Set<CaveLevelSpec["role"]>(["main", "site"]);
+const MONSTER_MODES = new Set<SpawnedMonster["mode"]>(["wander", "chase", "attack", "flee"]);
+const LOG_TONES = new Set<LogEntry["tone"]>(["info", "combat", "reward", "danger", "rest"]);
 
 function reject(reason: string): SaveParseResult {
   return { ok: false, reason };
@@ -189,6 +197,80 @@ function isCavePlan(value: unknown): value is CavePlan {
   );
 }
 
+function isCharacterState(value: unknown): value is CharacterState {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isInteger(value.level) &&
+    value.level >= ADVANCEMENT.character.startingLevel &&
+    value.level <= ADVANCEMENT.character.maxLevel &&
+    isInteger(value.xp) &&
+    value.xp >= 0 &&
+    isInteger(value.hp) &&
+    value.hp >= 0 &&
+    isInteger(value.maxHp) &&
+    value.maxHp === maxHpForLevel(value.level) &&
+    value.hp <= value.maxHp &&
+    isInteger(value.insight) &&
+    value.insight >= 0 &&
+    isInteger(value.kills) &&
+    value.kills >= 0
+  );
+}
+
+function isClockState(value: unknown): value is ClockState {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isInteger(value.day) &&
+    value.day >= 1 &&
+    isInteger(value.turnInDay) &&
+    value.turnInDay >= 0 &&
+    value.turnInDay < ADVANCEMENT.time.turnsPerDay
+  );
+}
+
+function isMonsterState(value: unknown): value is SpawnedMonster {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.species === "string" &&
+    getMonsterDefinition(value.species) !== undefined &&
+    isInteger(value.x) &&
+    value.x >= 0 &&
+    isInteger(value.y) &&
+    value.y >= 0 &&
+    isInteger(value.hp) &&
+    value.hp > 0 &&
+    isInteger(value.maxHp) &&
+    value.maxHp > 0 &&
+    value.hp <= value.maxHp &&
+    typeof value.mode === "string" &&
+    MONSTER_MODES.has(value.mode as SpawnedMonster["mode"])
+  );
+}
+
+function isLogEntry(value: unknown): value is LogEntry {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isInteger(value.turn) &&
+    value.turn >= 0 &&
+    typeof value.message === "string" &&
+    typeof value.tone === "string" &&
+    LOG_TONES.has(value.tone as LogEntry["tone"])
+  );
+}
+
 function isGameState(value: unknown): value is GameState {
   if (!isRecord(value) || !isRecord(value.areas) || !isCavePlan(value.cavePlan)) {
     return false;
@@ -209,7 +291,16 @@ function isGameState(value: unknown): value is GameState {
     !Array.isArray(value.inventory) ||
     !value.inventory.every(isItemStack) ||
     !isEquipment(value.equipment) ||
-    !isRecord(value.groundItems)
+    !isRecord(value.groundItems) ||
+    !isInteger(value.advancementVersion) ||
+    value.advancementVersion !== ADVANCEMENT_VERSION ||
+    !isCharacterState(value.character) ||
+    !isClockState(value.clock) ||
+    !isRecord(value.monsters) ||
+    typeof value.restLocked !== "boolean" ||
+    !(value.deathCause === null || typeof value.deathCause === "string") ||
+    !Array.isArray(value.log) ||
+    !value.log.every(isLogEntry)
   ) {
     return false;
   }
@@ -256,6 +347,20 @@ function isGameState(value: unknown): value is GameState {
     value.visible.length !== current.width * current.height
   ) {
     return false;
+  }
+
+  for (const [areaId, monsters] of Object.entries(value.monsters)) {
+    if (!Array.isArray(monsters) || !knownAreas.has(areaId)) {
+      return false;
+    }
+
+    const map = (value.areas[areaId] as { map: AreaMap }).map;
+
+    for (const monster of monsters) {
+      if (!isMonsterState(monster) || monster.x >= map.width || monster.y >= map.height) {
+        return false;
+      }
+    }
   }
 
   for (const [areaId, items] of Object.entries(value.groundItems)) {
@@ -327,6 +432,40 @@ function migrateV1Game(game: unknown): Record<string, unknown> | null {
   };
 }
 
+function migrateToI6Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const caveLevels =
+    isRecord(game.cavePlan) && isRecord(game.cavePlan.levels) ? game.cavePlan.levels : {};
+  const monsters: Record<string, SpawnedMonster[]> = {};
+
+  for (const [areaId, areaState] of Object.entries(game.areas)) {
+    if (!isAreaState(areaState)) {
+      return null;
+    }
+
+    const map = (areaState as { map: AreaMap }).map;
+    const level = caveLevels[areaId];
+    const depth = isRecord(level) && isInteger(level.depth) ? level.depth : 1;
+    const site = isRecord(level) && isSpecialSite(level.site) ? level.site : null;
+
+    monsters[areaId] = spawnMonsters(map, game.seed >>> 0, areaId, depth, site);
+  }
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    character: createCharacter(),
+    clock: createClock(),
+    monsters,
+    restLocked: false,
+    deathCause: null,
+    log: [],
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -356,6 +495,14 @@ export function parseSave(value: unknown): SaveParseResult {
       return reject("save was made by a newer version");
     }
 
+    if (
+      value.schemaVersion !== LEGACY_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== SAVE_SCHEMA_VERSION
+    ) {
+      return reject("unsupported save schema version");
+    }
+
     let game = value.game;
 
     if (value.schemaVersion === LEGACY_SAVE_SCHEMA_VERSION) {
@@ -366,8 +513,20 @@ export function parseSave(value: unknown): SaveParseResult {
       }
 
       game = migrated;
-    } else if (value.schemaVersion !== SAVE_SCHEMA_VERSION) {
-      return reject("unsupported save schema version");
+    }
+
+    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI6Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
     }
 
     const migratedEnvelope = {

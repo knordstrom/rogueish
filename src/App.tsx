@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
+import { CharacterStatus } from "./components/CharacterStatus";
 import { GamesScreen } from "./components/GamesScreen";
+import { LogPanel } from "./components/LogPanel";
 import { MapPane } from "./components/MapPane";
 import { Overmap } from "./components/Overmap";
 import { PackPanel } from "./components/PackPanel";
+import { RunEndSummary } from "./components/RunEndSummary";
 import { SavePaused } from "./components/SavePaused";
 import { TabbedSidebar } from "./components/TabbedSidebar";
 import { TailRecovery } from "./components/TailRecovery";
@@ -12,6 +15,8 @@ import { Topbar } from "./components/Topbar";
 import { dispatch } from "./engine/commands";
 import type { Command } from "./engine/commands";
 import { createGame } from "./engine/game";
+import { createRunSummary } from "./engine/runSummary";
+import type { RunSummary } from "./engine/runSummary";
 import type { GameState } from "./engine/game";
 import type { RemoteApi } from "./platform/api";
 import { clearLocalGame, loadLocalGame, saveLocalGame } from "./platform/localSave";
@@ -32,6 +37,7 @@ const AUTOSAVE_DELAY_MS = 300;
 export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}) {
   const remote = useRemoteSave(sync, createSeed, api);
   const [localGame, setLocalGame] = useState<GameState | null>(null);
+  const [localRunSummary, setLocalRunSummary] = useState<RunSummary | null>(null);
   const [overmapOpen, setOvermapOpen] = useState(false);
   const userAction = useRef(false);
 
@@ -43,10 +49,13 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     sync &&
     (remoteState.gamesOpen ||
       remoteState.tail !== null ||
+      remoteState.runSummary !== null ||
       remoteState.status === "paused" ||
       remoteState.busy ||
       remoteState.status === "connecting" ||
       remoteState.status === "offline");
+  const runSummary = sync ? remoteState.runSummary : localRunSummary;
+  const blocked = sync ? remoteBlocked : localRunSummary !== null;
 
   useEffect(() => {
     if (sync) {
@@ -67,7 +76,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   }, [sync]);
 
   useEffect(() => {
-    if (sync || !localGame) {
+    if (sync || !localGame || localGame.character.hp <= 0) {
       return;
     }
 
@@ -76,6 +85,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     }, AUTOSAVE_DELAY_MS);
 
     return () => window.clearTimeout(timeout);
+  }, [localGame, sync]);
+
+  useEffect(() => {
+    if (sync || !localGame || localGame.character.hp > 0) {
+      return;
+    }
+
+    setLocalRunSummary(createRunSummary(localGame, "Local run"));
+    setLocalGame(null);
+    void clearLocalGame();
   }, [localGame, sync]);
 
   useEffect(() => {
@@ -96,7 +115,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      if (remoteBlocked) {
+      if (blocked) {
         return;
       }
 
@@ -111,6 +130,32 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           controller.applyGame((current) => dispatch(current, { type: "pickup" }));
         } else {
           setLocalGame((current) => (current ? dispatch(current, { type: "pickup" }) : current));
+        }
+
+        return;
+      }
+
+      if (event.key.toLowerCase() === "r") {
+        event.preventDefault();
+
+        if (sync) {
+          controller.applyGame((current) => dispatch(current, { type: "rest" }));
+        } else {
+          setLocalGame((current) => (current ? dispatch(current, { type: "rest" }) : current));
+        }
+
+        return;
+      }
+
+      if (event.key.toLowerCase() === "t") {
+        event.preventDefault();
+
+        if (sync) {
+          controller.applyGame((current) => dispatch(current, { type: "throwNearest" }));
+        } else {
+          setLocalGame((current) =>
+            current ? dispatch(current, { type: "throwNearest" }) : current,
+          );
         }
 
         return;
@@ -131,7 +176,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [controller, overmapOpen, remoteBlocked, remoteState.busy, remoteState.gamesOpen, sync]);
+  }, [blocked, controller, overmapOpen, remoteState.busy, remoteState.gamesOpen, sync]);
 
   const runCommand = (command: Command) => {
     if (sync) {
@@ -150,6 +195,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     userAction.current = true;
     setOvermapOpen(false);
+    setLocalRunSummary(null);
     void clearLocalGame();
     setLocalGame(createGame(createSeed()));
   };
@@ -243,6 +289,12 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           )}
         </MapPane>
         <TabbedSidebar
+          statusPanel={
+            game ? (
+              <CharacterStatus game={game} onRest={() => runCommand({ type: "rest" })} />
+            ) : undefined
+          }
+          logPanel={game ? <LogPanel game={game} /> : undefined}
           packPanel={
             game ? (
               <PackPanel
@@ -251,6 +303,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
                 onDrop={(index) => runCommand({ type: "drop", index })}
                 onEquip={(index) => runCommand({ type: "equip", index })}
                 onUse={(index) => runCommand({ type: "use", index })}
+                onThrow={(index) => runCommand({ type: "throw", index })}
                 onUnequip={(slot) => runCommand({ type: "unequip", slot })}
               />
             ) : undefined
@@ -280,6 +333,19 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           onUseRecoveryCode={(code) => void controller.useRecoveryCode(code)}
           onImportLocalSave={() => void controller.importLegacySave()}
           onReconnect={() => controller.reconnect()}
+        />
+      ) : null}
+      {runSummary ? (
+        <RunEndSummary
+          summary={runSummary}
+          error={sync ? remoteState.error : null}
+          onClose={() => {
+            if (sync) {
+              controller.dismissRunSummary();
+            } else {
+              setLocalRunSummary(null);
+            }
+          }}
         />
       ) : null}
       {sync && remoteState.tail ? (

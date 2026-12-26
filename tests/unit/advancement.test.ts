@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import {
+  ADVANCEMENT,
+  ADVANCEMENT_VERSION,
+  killXp,
+  levelForXp,
+  maxHpForLevel,
+  nextLevelThreshold,
+  thresholdForLevel,
+  validateAdvancementConfig,
+} from "../../src/content/advancement";
+import {
+  advanceClock,
+  appendLog,
+  createCharacter,
+  createClock,
+  gainExperience,
+  nextDayClock,
+} from "../../src/engine/character";
+
+describe("advancement configuration", () => {
+  it("is valid, covers every level, and exposes the level curve", () => {
+    expect(validateAdvancementConfig(ADVANCEMENT)).toEqual([]);
+    expect(ADVANCEMENT_VERSION).toBe(1);
+
+    const { startingLevel, maxLevel, levelThresholds } = ADVANCEMENT.character;
+    expect(levelThresholds).toHaveLength(maxLevel - startingLevel + 1);
+    expect(levelThresholds[0]).toBe(0);
+
+    for (let index = 1; index < levelThresholds.length; index += 1) {
+      expect(levelThresholds[index]!).toBeGreaterThan(levelThresholds[index - 1]!);
+    }
+
+    for (let index = 0; index < levelThresholds.length; index += 1) {
+      const level = startingLevel + index;
+      expect(levelForXp(levelThresholds[index]!)).toBe(level);
+      expect(thresholdForLevel(level)).toBe(levelThresholds[index]);
+    }
+
+    expect(levelForXp(-1)).toBe(1);
+    expect(levelForXp(1_000_000)).toBe(maxLevel);
+    expect(nextLevelThreshold(1)).toBe(levelThresholds[1]);
+    expect(nextLevelThreshold(maxLevel)).toBeNull();
+    expect(maxHpForLevel(1)).toBe(20);
+    expect(maxHpForLevel(2)).toBe(25);
+    expect(maxHpForLevel(20)).toBe(115);
+    expect(thresholdForLevel(50)).toBe(levelThresholds[levelThresholds.length - 1]);
+    expect(killXp("vermin")).toBe(ADVANCEMENT.xp.kills.vermin);
+    expect(killXp("horror")).toBe(ADVANCEMENT.xp.kills.horror);
+  });
+
+  it("rejects malformed configuration fields", () => {
+    expect(validateAdvancementConfig(null)).toEqual(["advancement config must be an object"]);
+    expect(validateAdvancementConfig([])).toEqual(["advancement config must be an object"]);
+
+    const base = JSON.parse(JSON.stringify(ADVANCEMENT)) as typeof ADVANCEMENT;
+    const invalid = [
+      { ...base, version: 0 },
+      { ...base, character: undefined },
+      { ...base, character: { ...base.character, startingLevel: 0 } },
+      { ...base, character: { ...base.character, maxLevel: 0 } },
+      { ...base, character: { ...base.character, startingInsight: -1 } },
+      { ...base, character: { ...base.character, insightPerLevel: -1 } },
+      { ...base, character: { ...base.character, baseHp: 0 } },
+      { ...base, character: { ...base.character, hpPerLevel: -1 } },
+      { ...base, character: { ...base.character, levelThresholds: "nope" } },
+      { ...base, character: { ...base.character, levelThresholds: [0, 100] } },
+      {
+        ...base,
+        character: {
+          ...base.character,
+          levelThresholds: [0, 0, ...base.character.levelThresholds.slice(2)],
+        },
+      },
+      { ...base, xp: undefined },
+      { ...base, xp: { kills: { ...base.xp.kills, vermin: 0 } } },
+      { ...base, combat: undefined },
+      { ...base, combat: { ...base.combat, baseAttackBonus: Number.NaN } },
+      { ...base, combat: { ...base.combat, baseDefense: 0 } },
+      { ...base, combat: { ...base.combat, unarmedDamage: 0 } },
+      { ...base, combat: { ...base.combat, fineDamageBonus: -1 } },
+      { ...base, combat: { ...base.combat, masterworkDamageBonus: -1 } },
+      { ...base, combat: { ...base.combat, fleeThreshold: 2 } },
+      { ...base, time: undefined },
+      { ...base, time: { turnsPerDay: 0 } },
+    ];
+
+    for (const config of invalid) {
+      expect(validateAdvancementConfig(config).length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("character and clock progression", () => {
+  it("starts at level one and grants HP and insight at configured thresholds", () => {
+    const initial = createCharacter();
+    expect(initial).toMatchObject({
+      level: 1,
+      xp: 0,
+      hp: 20,
+      maxHp: 20,
+      insight: 1,
+      kills: 0,
+    });
+
+    const unchanged = gainExperience(initial, 0);
+    expect(unchanged.character).toEqual(initial);
+    expect(unchanged.messages).toEqual([]);
+
+    const levelTwo = gainExperience(initial, 100);
+    expect(levelTwo.character).toMatchObject({
+      level: 2,
+      xp: 100,
+      hp: 25,
+      maxHp: 25,
+      insight: 2,
+    });
+    expect(levelTwo.messages).toHaveLength(1);
+
+    const levelThree = gainExperience(initial, 300);
+    expect(levelThree.character).toMatchObject({
+      level: 3,
+      xp: 300,
+      hp: 30,
+      maxHp: 30,
+      insight: 3,
+    });
+    expect(levelThree.messages).toHaveLength(2);
+  });
+
+  it("advances the day clock on turns and rests and bounds the log", () => {
+    expect(createClock()).toEqual({ day: 1, turnInDay: 0 });
+    expect(advanceClock({ day: 1, turnInDay: 198 })).toEqual({ day: 1, turnInDay: 199 });
+    expect(advanceClock({ day: 1, turnInDay: 199 })).toEqual({ day: 2, turnInDay: 0 });
+    expect(nextDayClock({ day: 3, turnInDay: 50 })).toEqual({ day: 4, turnInDay: 0 });
+
+    let log: ReturnType<typeof appendLog> = [];
+    for (let turn = 0; turn < 250; turn += 1) {
+      log = appendLog(log, { turn, message: `entry ${turn}`, tone: "info" });
+    }
+
+    expect(log).toHaveLength(200);
+    expect(log[0]?.message).toBe("entry 50");
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame } from "../../src/engine/game";
 import { dispatch } from "../../src/engine/commands";
+import { makeArena, makeMonster } from "./combatUtils";
 
 describe("command dispatch", () => {
   it("routes movement through the engine", () => {
@@ -48,5 +49,18 @@ describe("command dispatch", () => {
         (item) => item.stack.id === "scrap_metal" && item.x === base.player.x,
       ),
     ).toBe(true);
+  });
+
+  it("routes thrown attacks and rest through the engine", () => {
+    const arena = makeArena({
+      monster: makeMonster("cave_rat", 7, 4),
+      inventory: [{ id: "throwing_stone", count: 2, quality: "plain" }],
+    });
+    const thrown = dispatch(arena, { type: "throw", index: 0 });
+    expect(thrown.inventory).toHaveLength(1);
+    expect(thrown.inventory[0]?.count).toBe(1);
+
+    const start = createGame(12345);
+    expect(dispatch(start, { type: "rest" })).toBe(start);
   });
 });

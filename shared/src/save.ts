@@ -1,7 +1,8 @@
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
+export const PREVIOUS_SAVE_SCHEMA_VERSION = 2;
 export const LEGACY_SAVE_SCHEMA_VERSION = 1;
-export const GENERATOR_VERSION = 4;
-export const CONTENT_VERSION = 4;
+export const GENERATOR_VERSION = 5;
+export const CONTENT_VERSION = 5;
 
 export interface SaveEnvelope<TGame = unknown> {
   schemaVersion: number;
@@ -18,17 +19,30 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function validateSaveEnvelope(value: unknown): SaveEnvelopeValidation {
+export interface SaveEnvelopeValidationOptions {
+  /** The server needs to read I5 snapshots so the client can migrate them. */
+  allowLegacy?: boolean;
+}
+
+export function validateSaveEnvelope(
+  value: unknown,
+  options: SaveEnvelopeValidationOptions = {},
+): SaveEnvelopeValidation {
   if (!record(value)) {
     return { ok: false, error: "save envelope is not an object" };
   }
 
-  if (
-    value.schemaVersion !== SAVE_SCHEMA_VERSION ||
-    value.generatorVersion !== GENERATOR_VERSION ||
-    value.contentVersion !== CONTENT_VERSION ||
-    typeof value.savedAt !== "string"
-  ) {
+  const current =
+    value.schemaVersion === SAVE_SCHEMA_VERSION &&
+    value.generatorVersion === GENERATOR_VERSION &&
+    value.contentVersion === CONTENT_VERSION;
+  const legacy =
+    options.allowLegacy === true &&
+    value.schemaVersion === PREVIOUS_SAVE_SCHEMA_VERSION &&
+    value.generatorVersion === 4 &&
+    value.contentVersion === 4;
+
+  if ((!current && !legacy) || typeof value.savedAt !== "string") {
     return { ok: false, error: "save envelope versions are unsupported" };
   }
 
@@ -38,7 +52,7 @@ export function validateSaveEnvelope(value: unknown): SaveEnvelopeValidation {
     return { ok: false, error: "save game data is invalid" };
   }
 
-  const valid =
+  const baseValid =
     Number.isInteger(game.seed) &&
     (game.seed as number) >= 0 &&
     typeof game.currentArea === "string" &&
@@ -55,7 +69,70 @@ export function validateSaveEnvelope(value: unknown): SaveEnvelopeValidation {
     record(game.equipment) &&
     record(game.groundItems);
 
-  if (!valid) {
+  if (!baseValid) {
+    return { ok: false, error: "save game state is invalid" };
+  }
+
+  if (legacy) {
+    return { ok: true, save: value as unknown as SaveEnvelope };
+  }
+
+  const character = game.character;
+  const clock = game.clock;
+  const log = game.log;
+
+  const currentValid =
+    Number.isInteger(game.advancementVersion) &&
+    (game.advancementVersion as number) >= 1 &&
+    record(character) &&
+    Number.isInteger(character.level) &&
+    (character.level as number) >= 1 &&
+    Number.isInteger(character.xp) &&
+    (character.xp as number) >= 0 &&
+    Number.isInteger(character.hp) &&
+    (character.hp as number) >= 0 &&
+    Number.isInteger(character.maxHp) &&
+    (character.maxHp as number) > 0 &&
+    Number.isInteger(character.insight) &&
+    (character.insight as number) >= 0 &&
+    Number.isInteger(character.kills) &&
+    (character.kills as number) >= 0 &&
+    record(clock) &&
+    Number.isInteger(clock.day) &&
+    (clock.day as number) >= 1 &&
+    Number.isInteger(clock.turnInDay) &&
+    (clock.turnInDay as number) >= 0 &&
+    record(game.monsters) &&
+    Object.values(game.monsters).every(
+      (monsters) =>
+        Array.isArray(monsters) &&
+        monsters.every(
+          (monster) =>
+            record(monster) &&
+            typeof monster.id === "string" &&
+            typeof monster.species === "string" &&
+            Number.isInteger(monster.x) &&
+            (monster.x as number) >= 0 &&
+            Number.isInteger(monster.y) &&
+            (monster.y as number) >= 0 &&
+            Number.isInteger(monster.hp) &&
+            Number.isInteger(monster.maxHp) &&
+            typeof monster.mode === "string",
+        ),
+    ) &&
+    typeof game.restLocked === "boolean" &&
+    (game.deathCause === null || typeof game.deathCause === "string") &&
+    Array.isArray(log) &&
+    log.every(
+      (entry) =>
+        record(entry) &&
+        Number.isInteger(entry.turn) &&
+        (entry.turn as number) >= 0 &&
+        typeof entry.message === "string" &&
+        typeof entry.tone === "string",
+    );
+
+  if (!currentValid) {
     return { ok: false, error: "save game state is invalid" };
   }
 

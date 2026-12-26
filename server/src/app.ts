@@ -400,7 +400,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     }
 
     const parsed = JSON.parse(row.snapshot) as unknown;
-    const validation = validateSaveEnvelope(parsed);
+    const validation = validateSaveEnvelope(parsed, { allowLegacy: true });
 
     if (!validation.ok) {
       throw new HttpError(500, "corrupt_slot", "That slot's saved state is invalid.");

@@ -798,3 +798,126 @@ button {
 .games-card-actions {
   justify-content: flex-end;
 }
+
+.character-status {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #0a121a;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-row--compact {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.7rem;
+}
+
+.status-label {
+  color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hp-meter {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 7px;
+  accent-color: #d76868;
+}
+
+.status-value {
+  color: #dce8f2;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.rest-button {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid #4a6a4b;
+  border-radius: 5px;
+  background: rgba(74, 106, 75, 0.2);
+  color: #dbebcf;
+  cursor: pointer;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.rest-button:hover:not(:disabled) {
+  background: rgba(74, 106, 75, 0.38);
+}
+
+.rest-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rest-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rest-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.log-panel h2 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-entry {
+  color: #cfe0ef;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.log-entry--combat {
+  color: #f0d6b8;
+}
+
+.log-entry--danger {
+  color: #ffc3c9;
+}
+
+.log-entry--reward {
+  color: #f4df9f;
+}
+
+.log-entry--rest {
+  color: #cde6d1;
+}
+
+.log-entry--info {
+  color: #b9c9d8;
+}
+
+.log-turn {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.65rem;
+}

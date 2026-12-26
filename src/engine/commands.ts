@@ -3,6 +3,9 @@ import {
   equipInventoryItem,
   moveGame,
   pickupItems,
+  restGame,
+  throwInventoryItem,
+  throwNearestInventoryItem,
   unequipInventorySlot,
   activateInventoryItem,
 } from "./game";
@@ -15,7 +18,10 @@ export type Command =
   | { type: "drop"; index: number }
   | { type: "equip"; index: number }
   | { type: "use"; index: number }
-  | { type: "unequip"; slot: keyof Equipment };
+  | { type: "unequip"; slot: keyof Equipment }
+  | { type: "throw"; index: number; targetId?: string }
+  | { type: "throwNearest" }
+  | { type: "rest" };
 
 export function dispatch(state: GameState, command: Command): GameState {
   switch (command.type) {
@@ -31,5 +37,11 @@ export function dispatch(state: GameState, command: Command): GameState {
       return activateInventoryItem(state, command.index);
     case "unequip":
       return unequipInventorySlot(state, command.slot);
+    case "throw":
+      return throwInventoryItem(state, command.index, command.targetId);
+    case "throwNearest":
+      return throwNearestInventoryItem(state);
+    case "rest":
+      return restGame(state);
   }
 }

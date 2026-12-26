@@ -419,4 +419,41 @@ describe("RemoteSaveController", () => {
     expect(loaded.slot.revision).toBe(3);
     expect((loaded.snapshot.game as { turns: number }).turns).toBe(2);
   });
+
+  it("ends the run on death, clears only the active slot, and releases its lease", async () => {
+    let seed = 500;
+    const { api, controller } = await startController(() => seed++);
+
+    await controller.createNewGame();
+    const first = controller.getSnapshot().activeSlotId!;
+    await controller.createNewGame();
+    const active = controller.getSnapshot().activeSlotId!;
+    expect(active).not.toBe(first);
+
+    controller.applyGame((game) => ({
+      ...game,
+      character: { ...game.character, hp: 0 },
+      deathCause: "Slain by a test monster.",
+    }));
+
+    await waitFor(() => controller.getSnapshot().runSummary !== null);
+    const ended = controller.getSnapshot();
+
+    expect(ended.game).toBeNull();
+    expect(ended.runSummary).toMatchObject({
+      label: "Run 2",
+      cause: "Slain by a test monster.",
+    });
+    expect(ended.slots.map((slot) => slot.id)).toEqual([first]);
+    expect(ended.lease).toBeNull();
+
+    const server = await api.getGames();
+    expect(server.slots.map((slot) => slot.id)).toEqual([first]);
+    expect(server.lease).toBeNull();
+    expect((await api.loadGame(first)).slot.id).toBe(first);
+
+    controller.dismissRunSummary();
+    expect(controller.getSnapshot().runSummary).toBeNull();
+    expect(controller.getSnapshot().gamesOpen).toBe(true);
+  });
 });

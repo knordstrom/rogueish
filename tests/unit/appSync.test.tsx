@@ -6,8 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { SaveApiError } from "../../src/platform/api";
 import type { RemoteApi } from "../../src/platform/api";
-import { closeTabIdentityChannel } from "../../src/platform/identity";
+import {
+  closeTabIdentityChannel,
+  storeActiveSlotId,
+  storePlayerKey,
+} from "../../src/platform/identity";
 import { clearLocalGame, clearLocalSyncCache, loadLocalTail } from "../../src/platform/localSave";
+import { createSave } from "../../src/platform/saveFormat";
+import { createGame } from "../../src/engine/game";
+import { makeMonster } from "./combatUtils";
 import { buildApp, createServerApi } from "./serverApi";
 
 vi.mock("../../src/ui/GameCanvas", () => ({
@@ -285,5 +292,47 @@ describe("App save service", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "New game" })).toBeEnabled());
     await waitForSaved();
     expect(screen.getByTestId("map-empty")).toBeInTheDocument();
+  });
+
+  it("shows the run-end summary when a live server run dies and clears its slot", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+    const key = "unit-test-player-code-0123456789abcdef0123456789abcdef";
+    await api.registerPlayer(key);
+    const game = createGame(12345);
+    game.character = { ...game.character, hp: 1 };
+    game.monsters = {
+      ...game.monsters,
+      town: [
+        makeMonster("cave_rat", game.player.x + 1, game.player.y, {
+          hp: 1000,
+          maxHp: 1000,
+        }),
+      ],
+    };
+    const created = await api.createGame("Prepared run", createSave(game));
+    storePlayerKey(key);
+    storeActiveSlotId(created.slot.id);
+
+    render(<App createSeed={() => 12345} api={api} />);
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+    await waitForSaved();
+
+    for (let step = 0; step < 30; step += 1) {
+      await user.keyboard("{ArrowRight}");
+    }
+
+    await waitFor(
+      () => expect(screen.getByRole("heading", { name: "The run ends" })).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
+    expect(screen.getByText("Slain by a cave rat.")).toBeInTheDocument();
+    const server = await api.getGames();
+    expect(server.slots).toEqual([]);
+    expect(server.lease).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument());
+    expect(screen.getByText(/No saved runs yet/)).toBeInTheDocument();
   });
 });

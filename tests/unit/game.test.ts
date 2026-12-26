@@ -4,6 +4,8 @@ import { isWalkable } from "../../src/engine/tiles";
 import type { AreaKind, Position, Tile } from "../../src/engine/tiles";
 import type { AreaMap, Transition } from "../../src/engine/world";
 import type { GameState } from "../../src/engine/game";
+import { ADVANCEMENT_VERSION } from "../../src/content/advancement";
+import { createCharacter, createClock } from "../../src/engine/character";
 
 const FLOOR_TILES: Tile[] = Array.from({ length: 9 }, () => "floor");
 
@@ -165,6 +167,13 @@ function makeState(
     inventory: [],
     equipment: { weapon: null, body: null, light: null, charm: null },
     groundItems: {},
+    advancementVersion: ADVANCEMENT_VERSION,
+    character: createCharacter(),
+    clock: createClock(),
+    monsters: { a: [], b: [] },
+    restLocked: false,
+    deathCause: null,
+    log: [],
   };
 }
 

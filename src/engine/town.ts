@@ -293,6 +293,7 @@ export function generateWorld(seed: number): GeneratedWorld {
   paintRoads(town);
   paintTownBorder(town);
   paintHomeLot(town);
+  setTile(town, 28, 47, "campfire");
   paintReflectSite(town);
 
   let houseNumber = 1;

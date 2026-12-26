@@ -30,6 +30,7 @@ export function createStarterKit(): { inventory: ItemStack[]; equipment: Equipme
       { id: "brass_bell", count: 1, quality: "plain" },
       { id: "field_ration", count: 2, quality: "plain" },
       { id: "candle", count: 2, quality: "plain" },
+      { id: "throwing_stone", count: 4, quality: "plain" },
     ],
     equipment: {
       weapon: null,
