@@ -44,10 +44,18 @@ describe("App shell", () => {
       fireEvent.keyDown(window, { key: "ArrowDown" });
     }
 
-    expect(screen.getByTestId("area-label")).toHaveTextContent("The Under");
+    expect(screen.getByTestId("area-label")).toHaveTextContent("The Shallows");
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 4");
 
-    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await user.click(screen.getByRole("button", { name: "Overmap" }));
+    const caveDialog = screen.getByRole("dialog", { name: "Overmap" });
+    expect(within(caveDialog).getByRole("heading", { name: "The Shallows" })).toBeInTheDocument();
+    expect(
+      within(caveDialog).getByText(/Cave · depth 1 · The Shallows · Current location/),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
 
     expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook");
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 5");

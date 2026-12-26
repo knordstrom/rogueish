@@ -11,6 +11,9 @@ describe("tile rules", () => {
       "path",
       "door",
       "portal",
+      "stairsUp",
+      "stairsDown",
+      "shaft",
       "floor",
       "reflect",
       "garage",
@@ -27,6 +30,9 @@ describe("tile rules", () => {
       "notes",
       "mirror",
       "furniture",
+      "water",
+      "lantern",
+      "nest",
     ];
 
     for (const tile of walkable) {
@@ -40,12 +46,15 @@ describe("tile rules", () => {
     }
   });
 
-  it("gives portals a direction-aware glyph", () => {
-    expect(tileGlyph("portal", "town")).toBe(">");
-    expect(tileGlyph("portal", "cave")).toBe("<");
-    expect(tileGlyph("tree", "town")).toBe("T");
-    expect(tileGlyph("wall", "cave")).toBe("#");
-    expect(tileGlyph("door", "interior")).toBe("+");
-    expect(tileGlyph("reflect", "interior")).toBe("R");
+  it("gives the map features their glyphs", () => {
+    expect(tileGlyph("portal")).toBe("O");
+    expect(tileGlyph("stairsUp")).toBe("<");
+    expect(tileGlyph("stairsDown")).toBe(">");
+    expect(tileGlyph("shaft")).toBe("v");
+    expect(tileGlyph("tree")).toBe("T");
+    expect(tileGlyph("wall")).toBe("#");
+    expect(tileGlyph("door")).toBe("+");
+    expect(tileGlyph("reflect")).toBe("R");
+    expect(tileGlyph("water")).toBe("~");
   });
 });

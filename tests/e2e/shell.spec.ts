@@ -79,10 +79,16 @@ test("a new run walks across the portal and back", async ({ page }) => {
     await page.keyboard.press("ArrowDown");
   }
 
-  await expect(page.getByTestId("area-label")).toHaveText("The Under");
+  await expect(page.getByTestId("area-label")).toHaveText("The Shallows");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 4");
 
-  await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Overmap" }).click();
+  const overmap = page.getByRole("dialog", { name: "Overmap" });
+  await expect(overmap.getByRole("heading", { name: "The Shallows" })).toBeVisible();
+  await expect(overmap.getByText(/Cave · depth 1 · The Shallows/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("ArrowLeft");
 
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 5");

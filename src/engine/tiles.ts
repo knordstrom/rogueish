@@ -12,6 +12,9 @@ export type Tile =
   | "house"
   | "door"
   | "portal"
+  | "stairsUp"
+  | "stairsDown"
+  | "shaft"
   | "floor"
   | "wall"
   | "bed"
@@ -22,7 +25,10 @@ export type Tile =
   | "mirror"
   | "reflect"
   | "furniture"
-  | "garage";
+  | "garage"
+  | "water"
+  | "lantern"
+  | "nest";
 
 export interface Position {
   x: number;
@@ -38,7 +44,10 @@ const GLYPHS: Record<Tile, string> = {
   tree: "T",
   house: "H",
   door: "+",
-  portal: ">",
+  portal: "O",
+  stairsUp: "<",
+  stairsDown: ">",
+  shaft: "v",
   floor: ".",
   wall: "#",
   bed: "=",
@@ -50,6 +59,9 @@ const GLYPHS: Record<Tile, string> = {
   reflect: "R",
   furniture: "f",
   garage: "G",
+  water: "~",
+  lantern: "L",
+  nest: "N",
 };
 
 const WALKABLE = new Set<Tile>([
@@ -59,6 +71,9 @@ const WALKABLE = new Set<Tile>([
   "path",
   "door",
   "portal",
+  "stairsUp",
+  "stairsDown",
+  "shaft",
   "floor",
   "reflect",
   "garage",
@@ -76,6 +91,9 @@ const OPAQUE = new Set<Tile>([
   "notes",
   "mirror",
   "furniture",
+  "water",
+  "lantern",
+  "nest",
 ]);
 
 export function isWalkable(tile: Tile): boolean {
@@ -86,10 +104,6 @@ export function isOpaque(tile: Tile): boolean {
   return OPAQUE.has(tile);
 }
 
-export function tileGlyph(tile: Tile, areaKind: AreaKind): string {
-  if (tile === "portal") {
-    return areaKind === "cave" ? "<" : ">";
-  }
-
+export function tileGlyph(tile: Tile): string {
   return GLYPHS[tile];
 }
