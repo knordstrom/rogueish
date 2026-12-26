@@ -7,7 +7,7 @@ describe("command dispatch", () => {
     const state = createGame(12345);
     const moved = dispatch(state, { type: "move", dx: 1, dy: 0 });
 
-    expect(moved.player).toEqual({ x: 3, y: 40 });
+    expect(moved.player).toEqual({ x: 25, y: 48 });
     expect(moved.turns).toBe(1);
   });
 });

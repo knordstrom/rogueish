@@ -2,39 +2,42 @@ import { describe, expect, it } from "vitest";
 import { buildDisplayGrid } from "../../src/engine/display";
 import type { GameState } from "../../src/engine/game";
 import type { AreaMap } from "../../src/engine/world";
-import type { AreaId, Tile } from "../../src/engine/tiles";
+import type { AreaKind, Tile } from "../../src/engine/tiles";
 
-function makeMap(id: AreaId, tiles: Tile[]): AreaMap {
+function makeMap(kind: AreaKind, tiles: Tile[]): AreaMap {
   return {
-    id,
-    name: id === "yard" ? "Backyard" : "The Under",
+    id: "test",
+    name: "Fixture",
+    kind,
     width: 3,
     height: 3,
     tiles,
     arrival: { x: 0, y: 0 },
     portal: { x: 2, y: 0 },
     fovRadius: 3,
+    transitions: {},
   };
 }
 
 function makeState(
-  currentArea: AreaId,
+  areaKind: AreaKind,
   tiles: Tile[],
   visible: boolean[],
   remembered: boolean[],
 ): GameState {
-  const areas = {
-    yard: { map: makeMap("yard", tiles), remembered },
-    cave: { map: makeMap("cave", tiles), remembered },
-  } satisfies GameState["areas"];
-
   return {
     seed: 1,
-    areas,
-    currentArea,
+    areas: {
+      test: {
+        map: makeMap(areaKind, tiles),
+        remembered,
+      },
+    },
+    currentArea: "test",
     player: { x: 0, y: 0 },
     visible,
     turns: 0,
+    visited: ["test"],
   };
 }
 
@@ -53,7 +56,7 @@ describe("display grid", () => {
     ];
     const visible = [true, true, false, false, true, false, false, false, false];
     const remembered = [true, true, true, false, false, true, false, false, false];
-    const state = makeState("yard", tiles, visible, remembered);
+    const state = makeState("town", tiles, visible, remembered);
     const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 3 });
 
     expect(grid[0]![0]).toEqual({ glyph: "@", tone: "visible", kind: "player" });
@@ -67,7 +70,7 @@ describe("display grid", () => {
 
   it("renders empty space outside the map", () => {
     const state = makeState(
-      "yard",
+      "town",
       Array.from({ length: 9 }, () => "floor"),
       Array.from({ length: 9 }, () => true),
       Array.from({ length: 9 }, () => true),
@@ -91,7 +94,7 @@ describe("display grid", () => {
       cols: 3,
       rows: 1,
     });
-    const yard = buildDisplayGrid(makeState("yard", tiles, visible, remembered), {
+    const town = buildDisplayGrid(makeState("town", tiles, visible, remembered), {
       x: 0,
       y: 0,
       cols: 3,
@@ -99,6 +102,6 @@ describe("display grid", () => {
     });
 
     expect(cave[0]![2]).toEqual({ glyph: "<", tone: "visible", kind: "portal" });
-    expect(yard[0]![2]).toEqual({ glyph: ">", tone: "visible", kind: "portal" });
+    expect(town[0]![2]).toEqual({ glyph: ">", tone: "visible", kind: "portal" });
   });
 });

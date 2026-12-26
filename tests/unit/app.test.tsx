@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
@@ -23,33 +23,70 @@ describe("App shell", () => {
     expect(screen.getByTestId("area-label")).toHaveTextContent("No run");
     expect(screen.getByTestId("map-empty")).toBeInTheDocument();
     expect(screen.queryByTestId("seed-label")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Overmap" })).toBeDisabled();
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByTestId("area-label")).toHaveTextContent("No run");
   });
 
-  it("starts a run, walks through the portal, and returns", async () => {
+  it("starts a run, enters the cave, and returns to the yard", async () => {
     const user = userEvent.setup();
     render(<App createSeed={() => 12345} />);
 
     await user.click(screen.getByRole("button", { name: "New game" }));
 
-    expect(screen.getByTestId("area-label")).toHaveTextContent("Backyard");
+    expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook");
     expect(screen.getByTestId("seed-label")).toHaveTextContent("12345");
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
     expect(screen.queryByTestId("map-empty")).not.toBeInTheDocument();
 
-    for (let step = 0; step < 38; step += 1) {
-      fireEvent.keyDown(window, { key: "ArrowRight" });
+    for (let step = 0; step < 4; step += 1) {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
     }
 
     expect(screen.getByTestId("area-label")).toHaveTextContent("The Under");
-    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 38");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 4");
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
 
-    expect(screen.getByTestId("area-label")).toHaveTextContent("Backyard");
-    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 39");
+    expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 5");
+  });
+
+  it("enters the home and opens the discovered-sites overmap", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} />);
+
+    await user.click(screen.getByRole("button", { name: "New game" }));
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+
+    const overmapButton = screen.getByRole("button", { name: "Overmap" });
+    await user.click(overmapButton);
+
+    const firstDialog = screen.getByRole("dialog", { name: "Overmap" });
+    expect(within(firstDialog).getByText("Millbrook")).toBeInTheDocument();
+    expect(within(firstDialog).queryByText("Your home")).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Overmap" })).not.toBeInTheDocument();
+
+    for (let step = 0; step < 3; step += 1) {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    }
+
+    expect(screen.getByTestId("area-label")).toHaveTextContent("Your home");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 4");
+
+    await user.click(screen.getByRole("button", { name: "Overmap" }));
+    const secondDialog = screen.getByRole("dialog", { name: "Overmap" });
+    expect(within(secondDialog).getByText("Your home")).toBeInTheDocument();
+    expect(within(secondDialog).getByText("Millbrook")).toBeInTheDocument();
+    expect(within(secondDialog).getByText("Connections: Millbrook")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 4");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Overmap" })).not.toBeInTheDocument();
   });
 
   it("ignores unbound and modified keys", async () => {

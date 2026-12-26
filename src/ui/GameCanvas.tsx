@@ -73,7 +73,7 @@ export function GameCanvas({ state }: GameCanvasProps) {
         return;
       }
 
-      const area = current.areas[current.currentArea];
+      const area = current.areas[current.currentArea]!;
       const target = cameraTarget(
         current.player,
         area.map.width,
@@ -91,6 +91,8 @@ export function GameCanvas({ state }: GameCanvasProps) {
         camera = easeCamera(camera, target, deltaSeconds);
       }
 
+      canvas.dataset.cameraX = String(Math.round(camera.x));
+      canvas.dataset.cameraY = String(Math.round(camera.y));
       context.fillStyle = "#070c11";
       context.fillRect(0, 0, viewportWidth, viewportHeight);
 
