@@ -2,6 +2,7 @@ import { getItemDefinition, QUALITY_NAMES } from "../content/items";
 import type { EquipSlot } from "../content/items";
 import type { GameState } from "../engine/game";
 import { totalWeight } from "../engine/items";
+import { visibleMonsters } from "../engine/combat";
 import type { ItemStack } from "../engine/items";
 
 type PackPanelProps = {
@@ -10,6 +11,7 @@ type PackPanelProps = {
   onDrop: (index: number) => void;
   onEquip: (index: number) => void;
   onUse: (index: number) => void;
+  onThrow: (index: number) => void;
   onUnequip: (slot: EquipSlot) => void;
 };
 
@@ -29,7 +31,15 @@ function stackLabel(stack: ItemStack): string {
   return `${quality}${name}${count}`;
 }
 
-export function PackPanel({ game, onPickup, onDrop, onEquip, onUse, onUnequip }: PackPanelProps) {
+export function PackPanel({
+  game,
+  onPickup,
+  onDrop,
+  onEquip,
+  onUse,
+  onThrow,
+  onUnequip,
+}: PackPanelProps) {
   const ground = (game.groundItems[game.currentArea] ?? []).filter(
     (item) => item.x === game.player.x && item.y === game.player.y,
   );
@@ -39,6 +49,7 @@ export function PackPanel({ game, onPickup, onDrop, onEquip, onUse, onUnequip }:
     0,
   );
   const displayedWeight = Number((inventoryWeight + equippedWeight).toFixed(1));
+  const hasTarget = visibleMonsters(game).length > 0;
 
   return (
     <div className="pack-panel" data-testid="pack-panel">
@@ -118,6 +129,20 @@ export function PackPanel({ game, onPickup, onDrop, onEquip, onUse, onUnequip }:
                         onClick={() => onEquip(index)}
                       >
                         Equip
+                      </button>
+                    ) : null}
+                    {definition?.thrownDamage !== undefined ? (
+                      <button
+                        type="button"
+                        className="pack-button pack-button--small"
+                        aria-label={`Throw ${stackLabel(stack)}`}
+                        onClick={() => onThrow(index)}
+                        disabled={!hasTarget}
+                        title={
+                          hasTarget ? "Throw at the nearest visible hostile" : "No visible target"
+                        }
+                      >
+                        Throw
                       </button>
                     ) : null}
                     <button

@@ -3,6 +3,9 @@ import { buildDisplayGrid } from "../../src/engine/display";
 import type { GameState } from "../../src/engine/game";
 import type { AreaMap } from "../../src/engine/world";
 import type { AreaKind, Tile } from "../../src/engine/tiles";
+import { ADVANCEMENT_VERSION } from "../../src/content/advancement";
+import { createCharacter, createClock } from "../../src/engine/character";
+import { makeMonster } from "./combatUtils";
 
 function makeMap(kind: AreaKind, tiles: Tile[]): AreaMap {
   return {
@@ -42,6 +45,13 @@ function makeState(
     inventory: [],
     equipment: { weapon: null, body: null, light: null, charm: null },
     groundItems: {},
+    advancementVersion: ADVANCEMENT_VERSION,
+    character: createCharacter(),
+    clock: createClock(),
+    monsters: { test: [] },
+    restLocked: false,
+    deathCause: null,
+    log: [],
   };
 }
 
@@ -122,5 +132,16 @@ describe("display grid", () => {
     state.visible[1] = false;
     const hidden = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
     expect(hidden[0]![1]).toEqual({ glyph: ".", tone: "remembered", kind: "floor" });
+  });
+
+  it("shows a visible monster with its species glyph", () => {
+    const tiles: Tile[] = Array.from({ length: 9 }, () => "floor");
+    const visible = Array.from({ length: 9 }, () => true);
+    const remembered = Array.from({ length: 9 }, () => true);
+    const state = makeState("cave", tiles, visible, remembered);
+    state.monsters.test = [makeMonster("cave_rat", 1, 0)];
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
+
+    expect(grid[0]![1]).toEqual({ glyph: "r", tone: "visible", kind: "monster" });
   });
 });

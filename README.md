@@ -38,13 +38,23 @@ falling back to an unowned local run. The browser smokes start both processes au
 In the current shell, **New game** creates a server-backed slot and starts a seeded run in Millbrook,
 in the home's backyard. Move with the arrow keys, WASD, vi keys, or the numpad. The **Overmap** button
 lists the discovered town, home, house, and cave-level sites, and the backyard portal leads into the
-Under and back. The **Pack** tab shows equipment, carried items, and anything underfoot; press **G**
-or use the Pack tab to pick items up. **Games** lists the player's slots and provides park, play,
-delete, import, and recovery-code controls. **Save now** confirms the current snapshot or pauses if
-the service cannot answer; failed saves pause input until the lease and save are confirmed. The save
-service keeps the server-confirmed snapshot and a separate unconfirmed local tail, so a refresh loads
-only the confirmed state and offers an interrupted tail as a new slot. **Abandon** deletes the
-current server slot conditionally on the active lease and revision.
+Under and back. Caves contain depth-appropriate monsters that wander, chase, attack, and flee; moving
+into one is a melee attack, and **T** throws the best carried thrown item at the nearest visible
+hostile. The sidebar shows HP, level, XP, insight, day, kills, and the rest prompt. Press **R** at a
+bed or campfire to restore HP and advance the day; a rest is refused next to hostiles and cannot be
+repeated until a meaningful action. The **Pack** tab shows equipment, carried items, anything
+underfoot, and Throw actions; press **G** or use the Pack tab to pick items up. The **Log** tab
+records combat, XP, rest, and travel events. Death ends the run, shows a summary, and clears the
+active slot while leaving the player's other slots untouched. Character-level thresholds, kill XP,
+combat constants, and the day length live in `config/advancement.json`.
+
+**Games** lists the player's slots and provides park, play, delete, import, and recovery-code controls.
+**Save now** confirms the current snapshot or pauses if the service cannot answer; failed saves pause
+input until the lease and save are confirmed. The save service keeps the server-confirmed snapshot and
+a separate unconfirmed local tail, so a refresh loads only the confirmed state and offers an
+interrupted tail as a new slot. **Abandon** deletes the current server slot conditionally on the
+active lease and revision. I5 snapshots are read by the service and migrated by the client to the I6
+schema when loaded.
 
 ## Engineering team
 
@@ -107,10 +117,12 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. **I0 — Foundation** through **I5 —
-The save service** are delivered: the workspace and responsive shell; the seeded engine, portal loop,
-Millbrook, the Under's cave network, and the discovered overmap; items, pack, equipment, and light;
-then a SQLite-backed save service with hashed player recovery codes, sessions, isolated slots,
+The engineering team, process, and development plan are in place. **I0 — Foundation** through **I6 —
+Danger and experience** are delivered: the workspace and responsive shell; the seeded engine, portal
+loop, Millbrook, the Under's cave network, and the discovered overmap; items, pack, equipment, and
+light; the SQLite-backed save service with hashed player recovery codes, sessions, isolated slots,
 revisions, leases and fencing, idempotent mutations, quotas, atomic switch/delete, server-confirmed
 and unconfirmed local snapshots, pause/reconnect, Save now, the Games screen, and import of the I4
-local save. The next step is **I6 — Danger and experience** in [`docs/PLAN.md`](docs/PLAN.md).
+local save; then monsters, AI, combat, HP, kill XP, character levels and insight, the day clock,
+beds and campfires, the combat log, and the run-end summary that clears only the active slot. The
+next step is **I7 — Abilities that grow** in [`docs/PLAN.md`](docs/PLAN.md).

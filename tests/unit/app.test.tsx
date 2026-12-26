@@ -131,4 +131,35 @@ describe("App shell", () => {
       expect(screen.getByRole("tabpanel")).toHaveTextContent(copy);
     }
   });
+
+  it("shows the character status, rests at the campfire, and logs the night", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+
+    await user.click(screen.getByRole("button", { name: "New game" }));
+
+    expect(screen.getByTestId("character-status")).toBeInTheDocument();
+    expect(screen.getByTestId("hp-label")).toHaveTextContent("20 / 20");
+    expect(screen.getByTestId("level-label")).toHaveTextContent("Level 1");
+    expect(screen.getByTestId("day-label")).toHaveTextContent("Day 1");
+    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+    expect(screen.getByTestId("rest-hint")).toHaveTextContent("Find a bed or campfire");
+
+    for (let step = 0; step < 3; step += 1) {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+    }
+
+    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeEnabled();
+    expect(screen.getByTestId("rest-hint")).toHaveTextContent("Rest at the campfire");
+
+    await user.click(screen.getByRole("button", { name: "Rest (R)" }));
+    expect(screen.getByTestId("day-label")).toHaveTextContent("Day 2");
+    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+    expect(screen.getByTestId("rest-hint")).toHaveTextContent("meaningful action");
+
+    await user.click(screen.getByRole("tab", { name: "Log" }));
+    const log = screen.getByTestId("log-panel");
+    expect(log).toHaveTextContent("You rest by the campfire until the next day.");
+    expect(log).toHaveTextContent("You stand in the backyard.");
+  });
 });

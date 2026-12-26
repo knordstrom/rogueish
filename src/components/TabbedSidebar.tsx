@@ -30,14 +30,17 @@ const PANEL_IDS = Object.keys(PANELS) as PanelId[];
 
 type TabbedSidebarProps = {
   packPanel?: ReactNode;
+  statusPanel?: ReactNode;
+  logPanel?: ReactNode;
 };
 
-export function TabbedSidebar({ packPanel }: TabbedSidebarProps) {
+export function TabbedSidebar({ packPanel, statusPanel, logPanel }: TabbedSidebarProps) {
   const [active, setActive] = useState<PanelId>("character");
   const panel = PANELS[active];
 
   return (
     <aside className="sidebar" data-testid="tabbed-sidebar" aria-label="Game panels">
+      {statusPanel}
       <div className="tablist" role="tablist" aria-label="Game panels">
         {PANEL_IDS.map((id) => (
           <button
@@ -62,6 +65,8 @@ export function TabbedSidebar({ packPanel }: TabbedSidebarProps) {
       >
         {active === "pack" && packPanel ? (
           packPanel
+        ) : active === "log" && logPanel ? (
+          logPanel
         ) : (
           <>
             <h2>{panel.title}</h2>

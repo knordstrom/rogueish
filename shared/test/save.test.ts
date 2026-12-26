@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
+  PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
 } from "../src/index.js";
@@ -24,6 +25,20 @@ function validSave() {
       inventory: [],
       equipment: {},
       groundItems: {},
+      advancementVersion: 1,
+      character: {
+        level: 1,
+        xp: 0,
+        hp: 20,
+        maxHp: 20,
+        insight: 1,
+        kills: 0,
+      },
+      clock: { day: 1, turnInDay: 0 },
+      monsters: {},
+      restLocked: false,
+      deathCause: null,
+      log: [{ turn: 0, message: "Ready.", tone: "info" }],
     },
   };
 }
@@ -40,13 +55,42 @@ describe("save envelope validation", () => {
     }
 
     for (const patch of [
-      { schemaVersion: 1 },
-      { generatorVersion: 3 },
-      { contentVersion: 3 },
+      { schemaVersion: 2 },
+      { generatorVersion: 4 },
+      { contentVersion: 4 },
       { savedAt: 123 },
     ]) {
       expect(validateSaveEnvelope({ ...validSave(), ...patch }).ok).toBe(false);
     }
+  });
+
+  it("reads the previous I5 envelope only when asked for legacy loads", () => {
+    const current = validSave();
+    const legacy = {
+      ...current,
+      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      generatorVersion: 4,
+      contentVersion: 4,
+      game: {
+        seed: 1,
+        areas: {},
+        cavePlan: {},
+        currentArea: "town",
+        player: { x: 0, y: 0 },
+        visible: [true],
+        turns: 0,
+        visited: ["town"],
+        inventory: [],
+        equipment: {},
+        groundItems: {},
+      },
+    };
+
+    expect(validateSaveEnvelope(legacy).ok).toBe(false);
+    expect(validateSaveEnvelope(legacy, { allowLegacy: true }).ok).toBe(true);
+    expect(validateSaveEnvelope({ ...legacy, schemaVersion: 1 }, { allowLegacy: true }).ok).toBe(
+      false,
+    );
   });
 
   it("rejects malformed game state field by field", () => {
@@ -72,6 +116,16 @@ describe("save envelope validation", () => {
       { ...valid.game, inventory: {} },
       { ...valid.game, equipment: [] },
       { ...valid.game, groundItems: [] },
+      { ...valid.game, advancementVersion: 0 },
+      { ...valid.game, character: null },
+      { ...valid.game, character: { ...valid.game.character, hp: -1 } },
+      { ...valid.game, clock: [] },
+      { ...valid.game, monsters: [] },
+      { ...valid.game, monsters: { town: "bad" } },
+      { ...valid.game, restLocked: "yes" },
+      { ...valid.game, deathCause: 3 },
+      { ...valid.game, log: "bad" },
+      { ...valid.game, log: [{ turn: 0, message: "x" }] },
     ];
 
     for (const game of invalidGames) {

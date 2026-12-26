@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "character": {
+    "startingLevel": 1,
+    "maxLevel": 20,
+    "startingInsight": 1,
+    "insightPerLevel": 1,
+    "baseHp": 20,
+    "hpPerLevel": 5,
+    "levelThresholds": [
+      0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 4900, 5900, 7000, 8200, 9500,
+      11000, 12600, 14400, 16400
+    ]
+  },
+  "xp": {
+    "kills": {
+      "vermin": 15,
+      "beast": 30,
+      "brute": 50,
+      "horror": 80
+    }
+  },
+  "combat": {
+    "baseAttackBonus": 0,
+    "baseDefense": 10,
+    "unarmedDamage": 1,
+    "fineDamageBonus": 1,
+    "masterworkDamageBonus": 2,
+    "fleeThreshold": 0.25
+  },
+  "time": {
+    "turnsPerDay": 200
+  }
+}

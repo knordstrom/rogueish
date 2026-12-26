@@ -18,7 +18,11 @@ export type ItemTag =
   | "glass"
   | "reagent"
   | "ore"
-  | "mushroom";
+  | "mushroom"
+  | "projectile"
+  | "stone"
+  | "bone"
+  | "leather";
 
 export interface ItemDefinition {
   id: string;
@@ -30,6 +34,9 @@ export interface ItemDefinition {
   slot?: EquipSlot;
   lightRadius?: number;
   use?: "equip";
+  damage?: number;
+  thrownDamage?: number;
+  defense?: number;
 }
 
 export const ITEMS = {
@@ -76,6 +83,7 @@ export const ITEMS = {
     slot: "light",
     lightRadius: 4,
     use: "equip",
+    thrownDamage: 1,
   },
   walking_staff: {
     id: "walking_staff",
@@ -85,6 +93,7 @@ export const ITEMS = {
     weight: 2,
     stackable: false,
     slot: "weapon",
+    damage: 4,
   },
   pocket_knife: {
     id: "pocket_knife",
@@ -94,6 +103,8 @@ export const ITEMS = {
     weight: 0.3,
     stackable: false,
     slot: "weapon",
+    damage: 2,
+    thrownDamage: 3,
   },
   canvas_coat: {
     id: "canvas_coat",
@@ -103,6 +114,7 @@ export const ITEMS = {
     weight: 2,
     stackable: false,
     slot: "body",
+    defense: 1,
   },
   wool_sweater: {
     id: "wool_sweater",
@@ -112,6 +124,7 @@ export const ITEMS = {
     weight: 1,
     stackable: false,
     slot: "body",
+    defense: 1,
   },
   brass_bell: {
     id: "brass_bell",
@@ -121,6 +134,7 @@ export const ITEMS = {
     weight: 0.5,
     stackable: false,
     slot: "charm",
+    thrownDamage: 2,
   },
   lucky_coin: {
     id: "lucky_coin",
@@ -130,6 +144,7 @@ export const ITEMS = {
     weight: 0.1,
     stackable: false,
     slot: "charm",
+    thrownDamage: 1,
   },
   field_ration: {
     id: "field_ration",
@@ -154,6 +169,7 @@ export const ITEMS = {
     tags: ["material", "metal"],
     weight: 0.5,
     stackable: true,
+    thrownDamage: 2,
   },
   copper_wire: {
     id: "copper_wire",
@@ -162,6 +178,7 @@ export const ITEMS = {
     tags: ["material", "metal"],
     weight: 0.1,
     stackable: true,
+    thrownDamage: 1,
   },
   empty_bottle: {
     id: "empty_bottle",
@@ -170,6 +187,7 @@ export const ITEMS = {
     tags: ["material", "glass"],
     weight: 0.4,
     stackable: true,
+    thrownDamage: 1,
   },
   cave_mushroom: {
     id: "cave_mushroom",
@@ -178,6 +196,7 @@ export const ITEMS = {
     tags: ["food", "reagent", "mushroom"],
     weight: 0.2,
     stackable: true,
+    thrownDamage: 1,
   },
   iron_ore: {
     id: "iron_ore",
@@ -186,6 +205,46 @@ export const ITEMS = {
     tags: ["material", "metal", "ore"],
     weight: 1,
     stackable: true,
+    thrownDamage: 3,
+  },
+  throwing_stone: {
+    id: "throwing_stone",
+    name: "Throwing stone",
+    description: "A smooth, palm-sized river stone. Good for one hard lesson.",
+    tags: ["weapon", "projectile", "stone"],
+    weight: 0.1,
+    stackable: true,
+    thrownDamage: 3,
+  },
+  iron_maul: {
+    id: "iron_maul",
+    name: "Iron maul",
+    description: "A heavy-headed maul with a wrapped grip. It ends arguments.",
+    tags: ["weapon", "tool", "metal"],
+    weight: 5,
+    stackable: false,
+    slot: "weapon",
+    damage: 6,
+  },
+  bone_spear: {
+    id: "bone_spear",
+    name: "Bone spear",
+    description: "A long haft tipped with a sharpened cave-beast bone.",
+    tags: ["weapon", "tool", "bone"],
+    weight: 2,
+    stackable: false,
+    slot: "weapon",
+    damage: 5,
+  },
+  leather_armor: {
+    id: "leather_armor",
+    name: "Leather armor",
+    description: "Scuffed, stitched hides that have already survived a few mistakes.",
+    tags: ["body", "leather"],
+    weight: 3,
+    stackable: false,
+    slot: "body",
+    defense: 2,
   },
 } as const satisfies Record<string, ItemDefinition>;
 

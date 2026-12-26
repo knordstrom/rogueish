@@ -2,6 +2,8 @@ import { DEFAULT_LEASE_TTL_MS } from "@rogueish/shared";
 import type { GameLimits, LeaseInfo, ListGamesResponse, SlotSummary } from "@rogueish/shared";
 import { createGame } from "../engine/game";
 import type { GameState } from "../engine/game";
+import { createRunSummary } from "../engine/runSummary";
+import type { RunSummary } from "../engine/runSummary";
 import { isSaveApiError } from "./api";
 import type { RemoteApi } from "./api";
 import {
@@ -50,6 +52,7 @@ export interface RemoteSaveState {
   tail: CachedSnapshot | null;
   legacyImportAvailable: boolean;
   connected: boolean;
+  runSummary: RunSummary | null;
 }
 
 export interface RemoteSaveOptions {
@@ -83,6 +86,7 @@ const INITIAL_STATE: RemoteSaveState = {
   tail: null,
   legacyImportAvailable: false,
   connected: false,
+  runSummary: null,
 };
 
 function errorMessage(error: unknown): string {
@@ -123,6 +127,7 @@ export class RemoteSaveController {
   private saveTimer: number | null = null;
   private heartbeatTimer: number | null = null;
   private heartbeatInFlight = false;
+  private deathInProgress = false;
 
   constructor(options: RemoteSaveOptions) {
     this.api = options.api;
@@ -364,10 +369,93 @@ export class RemoteSaveController {
       return;
     }
 
+    if (next.character.hp <= 0) {
+      this.update({ game: next });
+      void this.finishDeadRun(next);
+      return;
+    }
+
     this.dirtyGame = next;
     this.update({ game: next, status: "saving" });
     void saveLocalTail(this.state.activeSlotId, this.state.revision ?? 0, next);
     this.scheduleSave();
+  }
+
+  private async finishDeadRun(game: GameState): Promise<void> {
+    if (this.deathInProgress) {
+      return;
+    }
+
+    this.deathInProgress = true;
+    this.actionLock = true;
+    this.clearSaveTimer();
+    this.stopHeartbeat();
+    this.dirtyGame = null;
+    this.update({ game, busy: true, error: null });
+
+    if (this.savePromise) {
+      await this.savePromise;
+    }
+
+    const summary = createRunSummary(game, this.state.activeLabel ?? "Run");
+    const slotId = this.state.activeSlotId;
+    const revision = this.state.revision;
+    const token = this.state.fencingToken;
+    let failure: string | null = null;
+
+    if (slotId !== null && revision !== null) {
+      try {
+        await this.api.deleteGame(slotId, {
+          expectedRevision: revision,
+          clientInstanceId: this.state.clientInstanceId,
+          ...(token === null ? {} : { fencingToken: token }),
+        });
+      } catch (error) {
+        if (!(isSaveApiError(error) && error.statusCode === 404)) {
+          failure = errorMessage(error);
+        }
+      }
+    }
+
+    if (failure === null) {
+      this.activeEpoch += 1;
+      clearActiveSlotId();
+      await clearLocalSyncCache();
+      this.failedSave = null;
+      this.update({
+        game: null,
+        activeSlotId: null,
+        activeLabel: null,
+        revision: null,
+        fencingToken: null,
+        lease: null,
+        slots:
+          slotId === null
+            ? this.state.slots
+            : this.state.slots.filter((slot) => slot.id !== slotId),
+        runSummary: summary,
+        busy: false,
+        status: "saved",
+        pauseReason: null,
+        error: null,
+        gamesOpen: false,
+      });
+    } else {
+      this.update({
+        runSummary: summary,
+        busy: false,
+        error: failure,
+      });
+    }
+
+    this.actionLock = false;
+    this.deathInProgress = false;
+  }
+
+  dismissRunSummary(): void {
+    if (this.state.runSummary) {
+      this.update({ runSummary: null, gamesOpen: true });
+    }
   }
 
   private clearSaveTimer(): void {
@@ -607,6 +695,7 @@ export class RemoteSaveController {
       error: null,
       connected: true,
       gamesOpen: false,
+      runSummary: null,
     });
     void saveLocalConfirmed(slot.id, slot.revision, save, clearTail);
     this.startHeartbeat();
@@ -1040,6 +1129,7 @@ export class RemoteSaveController {
         gamesOpen: true,
         pauseReason: null,
         error: null,
+        runSummary: null,
       });
     } catch (error) {
       this.update({

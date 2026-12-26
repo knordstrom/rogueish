@@ -1105,7 +1105,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I5 — The save service** is delivered; the next step is **I6 — Danger and experience**.
+- **I0 — Foundation** through **I6 — Danger and experience** are delivered; the next step is **I7 — Abilities that grow**.
 
 ## 10. Revision history
 

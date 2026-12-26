@@ -68,7 +68,12 @@ describe("App persistence and pack", () => {
     const savedAfterActions = await loadLocalSave();
     expect(savedAfterActions?.game.seed).toBe(4242);
     expect(
-      savedAfterActions?.game.groundItems.town?.some((item) => item.stack.id === "field_ration"),
+      savedAfterActions?.game.groundItems.town?.some(
+        (item) =>
+          item.x === savedAfterActions.game.player.x &&
+          item.y === savedAfterActions.game.player.y &&
+          item.stack.id === "field_ration",
+      ),
     ).toBe(false);
 
     first.unmount();

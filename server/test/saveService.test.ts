@@ -8,6 +8,7 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   IDEMPOTENCY_HEADER,
+  PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
 import type { SaveEnvelope, SlotSummary } from "@rogueish/shared";
@@ -66,6 +67,20 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     inventory: [],
     equipment: { weapon: null, body: null, light: null, charm: null },
     groundItems: { town: [] },
+    advancementVersion: 1,
+    character: {
+      level: 1,
+      xp: 0,
+      hp: 20,
+      maxHp: 20,
+      insight: 1,
+      kills: 0,
+    },
+    clock: { day: 1, turnInDay: 0 },
+    monsters: { town: [] },
+    restLocked: false,
+    deathCause: null,
+    log: [],
   };
 
   if (padding > 0) {
@@ -76,6 +91,31 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     schemaVersion: SAVE_SCHEMA_VERSION,
     generatorVersion: GENERATOR_VERSION,
     contentVersion: CONTENT_VERSION,
+    savedAt: "2026-12-26T00:00:00.000Z",
+    game,
+  };
+}
+
+function legacyV2Snapshot(): Record<string, unknown> {
+  const current = snapshot().game as Record<string, unknown>;
+  const game = { ...current };
+
+  for (const key of [
+    "advancementVersion",
+    "character",
+    "clock",
+    "monsters",
+    "restLocked",
+    "deathCause",
+    "log",
+  ]) {
+    delete game[key];
+  }
+
+  return {
+    schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+    generatorVersion: 4,
+    contentVersion: 4,
     savedAt: "2026-12-26T00:00:00.000Z",
     game,
   };
@@ -825,5 +865,27 @@ describe("storage and restart", () => {
       payload: { action: "acquire" },
     });
     expect(missingClient.statusCode).toBe(400);
+  });
+
+  it("accepts an I5 snapshot on load so the client can migrate it", async () => {
+    const { app, dbPath } = testApp();
+    const client = await register(app);
+    const slot = await createSlot(app, client);
+    const database = new DatabaseSync(dbPath);
+    database
+      .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
+      .run(JSON.stringify(legacyV2Snapshot()), slot.id);
+    database.close();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
+      PREVIOUS_SAVE_SCHEMA_VERSION,
+    );
   });
 });

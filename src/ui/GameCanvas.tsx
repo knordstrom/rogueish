@@ -24,6 +24,10 @@ function cellColor(cell: DisplayCell): string {
     return "#e6b45d";
   }
 
+  if (cell.kind === "monster") {
+    return "#e87979";
+  }
+
   return "#cfe0ef";
 }
 

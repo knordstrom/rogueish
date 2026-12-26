@@ -311,3 +311,42 @@ test("a window.open clone cannot share the live play lease", async ({ page }) =>
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
   await popup.close();
 });
+
+test("resting at the campfire advances the day and blocks a repeat", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await expect(page.getByTestId("day-label")).toHaveText("Day 1");
+  await expect(page.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+
+  await expect(page.getByRole("button", { name: "Rest (R)" })).toBeEnabled();
+  await expect(page.getByTestId("rest-hint")).toContainText("campfire");
+  await page.keyboard.press("r");
+  await expect(page.getByTestId("day-label")).toHaveText("Day 2");
+  await expect(page.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+  await expect(page.getByTestId("rest-hint")).toContainText("meaningful action");
+
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText(
+    "You rest by the campfire until the next day.",
+  );
+});
+
+test("the first cave encounter can be attacked with a thrown stone", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press("ArrowDown");
+  }
+
+  await expect(page.getByTestId("area-label")).toHaveText("The Shallows");
+  await page.keyboard.press("t");
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("Throwing stone");
+  await expect(page.getByTestId("character-status")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

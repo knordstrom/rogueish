@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { generateCaveLevel, generateCavePlan } from "../../src/engine/cave";
 import type { GameState } from "../../src/engine/game";
 import { Overmap } from "../../src/components/Overmap";
+import { ADVANCEMENT_VERSION } from "../../src/content/advancement";
+import { createCharacter, createClock } from "../../src/engine/character";
 
 describe("overmap", () => {
   it("describes a discovered cave site with its depth and band", async () => {
@@ -28,6 +30,13 @@ describe("overmap", () => {
       inventory: [],
       equipment: { weapon: null, body: null, light: null, charm: null },
       groundItems: {},
+      advancementVersion: ADVANCEMENT_VERSION,
+      character: createCharacter(),
+      clock: createClock(),
+      monsters: {},
+      restLocked: false,
+      deathCause: null,
+      log: [],
     };
     const onClose = vi.fn();
 

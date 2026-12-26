@@ -3,9 +3,10 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
+  PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
-import { createGame } from "../../src/engine/game";
+import { createGame, moveGame } from "../../src/engine/game";
 import { createStarterKit } from "../../src/engine/items";
 import { createSave, parseSave } from "../../src/platform/saveFormat";
 
@@ -19,11 +20,43 @@ function legacySave() {
   delete legacyGame.inventory;
   delete legacyGame.equipment;
   delete legacyGame.groundItems;
+  delete legacyGame.advancementVersion;
+  delete legacyGame.character;
+  delete legacyGame.clock;
+  delete legacyGame.monsters;
+  delete legacyGame.restLocked;
+  delete legacyGame.deathCause;
+  delete legacyGame.log;
 
   return {
     schemaVersion: LEGACY_SAVE_SCHEMA_VERSION,
     generatorVersion: 3,
     contentVersion: 3,
+    savedAt: "2026-12-26T00:00:00.000Z",
+    game: legacyGame,
+  };
+}
+
+function legacyV2Save() {
+  let game = createGame(12345);
+
+  for (let step = 0; step < 4; step += 1) {
+    game = moveGame(game, 0, 1);
+  }
+
+  const legacyGame = { ...game } as Record<string, unknown>;
+  delete legacyGame.advancementVersion;
+  delete legacyGame.character;
+  delete legacyGame.clock;
+  delete legacyGame.monsters;
+  delete legacyGame.restLocked;
+  delete legacyGame.deathCause;
+  delete legacyGame.log;
+
+  return {
+    schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+    generatorVersion: 4,
+    contentVersion: 4,
     savedAt: "2026-12-26T00:00:00.000Z",
     game: legacyGame,
   };
@@ -65,6 +98,26 @@ describe("save format", () => {
       expect(result.save.game.equipment).toEqual(kit.equipment);
       expect(Object.keys(result.save.game.groundItems).length).toBeGreaterThan(0);
       expect(result.save.game.groundItems.town!.length).toBeGreaterThan(0);
+      expect(result.save.game.character.level).toBe(1);
+      expect(result.save.game.clock.day).toBe(1);
+      expect(result.save.game.monsters.town).toEqual([]);
+      expect(result.save.game.advancementVersion).toBe(1);
+    }
+  });
+
+  it("migrates an I5 save and regenerates its cave monsters", () => {
+    const result = parseSave(legacyV2Save());
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+      expect(result.save.generatorVersion).toBe(GENERATOR_VERSION);
+      expect(result.save.contentVersion).toBe(CONTENT_VERSION);
+      expect(result.save.game.advancementVersion).toBe(1);
+      expect(result.save.game.character.level).toBe(1);
+      expect(result.save.game.monsters["cave-1"]?.length).toBeGreaterThan(0);
+      expect(result.save.game.monsters.town).toEqual([]);
+      expect(result.save.game.log).toEqual([]);
     }
   });
 

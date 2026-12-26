@@ -25,6 +25,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "candle", weight: 2, minCount: 1, maxCount: 2 },
       { itemId: "empty_bottle", weight: 1 },
       { itemId: "pocket_knife", weight: 1 },
+      { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
+      { itemId: "iron_maul", weight: 1 },
     ],
   },
   home: {
@@ -35,6 +37,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "candle", weight: 2, minCount: 1, maxCount: 2 },
       { itemId: "scrap_metal", weight: 1 },
       { itemId: "pocket_knife", weight: 1 },
+      { itemId: "throwing_stone", weight: 1, minCount: 1, maxCount: 3 },
+      { itemId: "leather_armor", weight: 1 },
     ],
   },
   house: {
@@ -56,6 +60,7 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "iron_ore", weight: 2 },
       { itemId: "candle", weight: 2 },
       { itemId: "hand_torch", weight: 1 },
+      { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
     ],
   },
   settlement: {
@@ -67,6 +72,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "copper_wire", weight: 2 },
       { itemId: "linen_bandage", weight: 2 },
       { itemId: "oil_lantern", weight: 1 },
+      { itemId: "leather_armor", weight: 1 },
+      { itemId: "iron_maul", weight: 1 },
     ],
   },
   shrine: {
@@ -76,6 +83,7 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "candle", weight: 3, minCount: 1, maxCount: 2 },
       { itemId: "lucky_coin", weight: 1 },
       { itemId: "oil_lantern", weight: 1 },
+      { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
     ],
   },
   lake: {
@@ -94,6 +102,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "iron_ore", weight: 2 },
       { itemId: "cave_mushroom", weight: 2 },
       { itemId: "linen_bandage", weight: 1 },
+      { itemId: "bone_spear", weight: 1 },
+      { itemId: "leather_armor", weight: 1 },
     ],
   },
 };
