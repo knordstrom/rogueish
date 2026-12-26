@@ -16,6 +16,7 @@ import { createSave } from "../../src/platform/saveFormat";
 import { createGame } from "../../src/engine/game";
 import { makeMonster } from "./combatUtils";
 import { buildApp, createServerApi } from "./serverApi";
+import { completeNewGameWizard } from "./newGameWizardHelpers";
 
 vi.mock("../../src/ui/GameCanvas", () => ({
   GameCanvas: () => (
@@ -43,7 +44,7 @@ async function renderConnected(api: RemoteApi) {
 }
 
 async function createRun() {
-  await screen.getByRole("button", { name: "New game" }).click();
+  await completeNewGameWizard({ name: "Run 1" });
   await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
   await waitFor(() => expect(screen.getByTestId("games-button")).toBeEnabled());
 }
@@ -75,6 +76,34 @@ afterEach(async () => {
 });
 
 describe("App save service", () => {
+  it("creates a server slot only after the wizard is confirmed, using the character name", async () => {
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    fireEvent.click(screen.getByRole("button", { name: "New game" }));
+    await screen.findByRole("dialog", { name: "New game" });
+    expect((await api.getGames()).slots).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "New game" })).not.toBeInTheDocument();
+    expect((await api.getGames()).slots).toEqual([]);
+
+    await completeNewGameWizard({ name: "Mira" });
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+
+    const created = await api.getGames();
+    expect(created.slots).toHaveLength(1);
+    expect(created.slots[0]).toMatchObject({
+      label: "Mira",
+      characterName: "Mira",
+      calling: "scholar",
+      classRank: 1,
+      classStage: 1,
+      level: 1,
+      act: 1,
+    });
+  });
+
   it("creates a server run, saves on demand, copies the code, and parks, plays, and deletes it", async () => {
     const user = userEvent.setup();
     const { api } = setupServer();
@@ -89,6 +118,9 @@ describe("App save service", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Games" });
     const key = within(dialog).getByTestId("player-key").textContent ?? "";
+    expect(
+      within(dialog).getByText("Scholar · Novice stage 1 · Level 1 · Act 1"),
+    ).toBeInTheDocument();
     expect(key.length).toBeGreaterThan(32);
     expect(within(dialog).getAllByTestId("game-slot")).toHaveLength(1);
     expect(

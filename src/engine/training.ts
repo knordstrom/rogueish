@@ -1,13 +1,46 @@
 import { ADVANCEMENT } from "../content/advancement";
 import type { AbilityId } from "../content/abilities";
-import { appendLog } from "./character";
-import type { GameState } from "./game";
+import type { SkillId } from "../content/skills";
+import { appendLog, trainCharacterAbility } from "./character";
+import type { CharacterState, LogTone } from "./character";
 import { practiceForChallenge } from "./abilities";
-import { trainCharacterAbility } from "./character";
 import type { AbilityCheckResult } from "./abilities";
+import {
+  awardFavoredAbilityClassXp,
+  awardFavoredSkillClassXp,
+  awardSignatureClassXp as awardSignatureClassXpForCharacter,
+} from "./classes";
+import type { GameState } from "./game";
+import { practiceForSkillChallenge, trainSkill } from "./skills";
 
 interface PracticeOptions {
   turn?: number;
+}
+
+function appendMessages(
+  state: GameState,
+  messages: string[],
+  turn: number,
+  tone: LogTone = "training",
+): GameState {
+  let next = state;
+
+  for (const message of messages) {
+    next = {
+      ...next,
+      log: appendLog(next.log, { turn, message, tone }),
+    };
+  }
+
+  return next;
+}
+
+function applyFavoredClassXp(
+  state: GameState,
+  result: { character: CharacterState; messages: string[] },
+  turn: number,
+): GameState {
+  return appendMessages({ ...state, character: result.character }, result.messages, turn);
 }
 
 export function awardAbilityPractice(
@@ -24,17 +57,66 @@ export function awardAbilityPractice(
   }
 
   const result = trainCharacterAbility(state.character, ability, practice);
-  let next = { ...state, character: result.character };
   const turn = options.turn ?? state.turns;
+  let next = { ...state, character: result.character };
+  next = appendMessages(next, result.messages, turn);
 
-  for (const message of result.messages) {
-    next = {
-      ...next,
-      log: appendLog(next.log, { turn, message, tone: "training" }),
-    };
+  if (state.character.hp > 0) {
+    next = applyFavoredClassXp(next, awardFavoredAbilityClassXp(next.character, ability), turn);
   }
 
   return next;
+}
+
+export function awardSkillPractice(
+  state: GameState,
+  skill: SkillId,
+  challenge: number,
+  options: PracticeOptions = {},
+): GameState {
+  const current = state.character.skills[skill];
+
+  if (!current || state.character.hp <= 0) {
+    return state;
+  }
+
+  const practice = practiceForSkillChallenge(current.level, challenge);
+
+  if (practice <= 0) {
+    return state;
+  }
+
+  const result = trainSkill(current, skill, practice);
+  const turn = options.turn ?? state.turns;
+  let next: GameState = {
+    ...state,
+    character: {
+      ...state.character,
+      skills: {
+        ...state.character.skills,
+        [skill]: result.skill,
+      },
+    },
+  };
+  next = appendMessages(next, result.messages, turn);
+
+  return applyFavoredClassXp(next, awardFavoredSkillClassXp(next.character, skill), turn);
+}
+
+export function awardSignatureClassXp(
+  state: GameState,
+  contentTier = 0,
+  options: PracticeOptions = {},
+): GameState {
+  if (state.character.hp <= 0) {
+    return state;
+  }
+
+  return applyFavoredClassXp(
+    state,
+    awardSignatureClassXpForCharacter(state.character, contentTier),
+    options.turn ?? state.turns,
+  );
 }
 
 export function awardCheckLuck(

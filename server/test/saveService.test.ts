@@ -8,6 +8,7 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
+  I6_SAVE_SCHEMA_VERSION,
   IDEMPOTENCY_HEADER,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -68,7 +69,7 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     inventory: [],
     equipment: { weapon: null, body: null, light: null, charm: null },
     groundItems: { town: [] },
-    advancementVersion: 2,
+    advancementVersion: 3,
     character: {
       level: 1,
       xp: 0,
@@ -76,6 +77,12 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
       maxHp: 20,
       insight: 1,
       kills: 0,
+      name: "Wanderer",
+      calling: "scholar",
+      classRank: 1,
+      classStage: 1,
+      classXp: 0,
+      specialization: null,
       abilities: {
         strength: { value: 10, practice: 0 },
         dexterity: { value: 10, practice: 0 },
@@ -88,6 +95,23 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
         luck: { value: 10, practice: 0 },
         charisma: { value: 10, practice: 0 },
         looks: { value: 10, practice: 0 },
+      },
+      skills: {
+        cooking: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        alchemy: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        electronics: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        enchanting: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        weaponsmithing: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        projectile_crafting: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        melee: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        ranged: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        defense: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        athletics: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        stealth: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        lore: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        persuasion: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        performance: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+        survival: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
       },
     },
     clock: { day: 1, turnInDay: 0 },
@@ -144,15 +168,45 @@ function legacyI6Snapshot(): Record<string, unknown> {
   const game = { ...current };
   const character = { ...(current.character as Record<string, unknown>) };
   delete character.abilities;
+  delete character.name;
+  delete character.calling;
+  delete character.classRank;
+  delete character.classStage;
+  delete character.classXp;
+  delete character.specialization;
+  delete character.skills;
   game.character = character;
   game.advancementVersion = 1;
   delete game.sneaking;
   delete game.sprintRecovery;
 
   return {
-    schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+    schemaVersion: I6_SAVE_SCHEMA_VERSION,
     generatorVersion: 5,
     contentVersion: 5,
+    savedAt: "2026-12-26T00:00:00.000Z",
+    game,
+  };
+}
+
+function legacyI7Snapshot(): Record<string, unknown> {
+  const current = snapshot().game as Record<string, unknown>;
+  const game = { ...current };
+  const character = { ...(current.character as Record<string, unknown>) };
+  delete character.name;
+  delete character.calling;
+  delete character.classRank;
+  delete character.classStage;
+  delete character.classXp;
+  delete character.specialization;
+  delete character.skills;
+  game.character = character;
+  game.advancementVersion = 2;
+
+  return {
+    schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+    generatorVersion: 6,
+    contentVersion: 6,
     savedAt: "2026-12-26T00:00:00.000Z",
     game,
   };
@@ -934,6 +988,28 @@ describe("storage and restart", () => {
     database
       .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
       .run(JSON.stringify(legacyI6Snapshot()), slot.id);
+    database.close();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
+      I6_SAVE_SCHEMA_VERSION,
+    );
+  });
+
+  it("accepts an I7 snapshot on load so the client can migrate it", async () => {
+    const { app, dbPath } = testApp();
+    const client = await register(app);
+    const slot = await createSlot(app, client);
+    const database = new DatabaseSync(dbPath);
+    database
+      .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
+      .run(JSON.stringify(legacyI7Snapshot()), slot.id);
     database.close();
 
     const response = await app.inject({

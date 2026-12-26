@@ -8,11 +8,13 @@ import type { GameState } from "./game";
 import type { LogTone } from "./character";
 import { appendLog, gainExperience } from "./character";
 import { encumbranceEvasionPenalty } from "./encumbrance";
+import { skillBonus } from "./skills";
+import type { SkillId } from "../content/skills";
 import { Rng, deriveSeed } from "./rng";
 import { isWalkable } from "./tiles";
 import type { Position } from "./tiles";
 import { removeOne } from "./items";
-import { awardAbilityPractice, awardCheckLuck } from "./training";
+import { awardAbilityPractice, awardCheckLuck, awardSkillPractice } from "./training";
 
 export type RestBlocker = "dead" | "not-resting" | "hostile" | "rested";
 
@@ -68,11 +70,20 @@ export function playerDefense(state: GameState): number {
   const body = state.equipment.body;
   const definition = body ? getItemDefinition(body.id) : undefined;
   const evasion = derivedStats(state.character.abilities).evasion;
-  return Math.max(0, evasion + (definition?.defense ?? 0) - encumbranceEvasionPenalty(state));
+  return Math.max(
+    0,
+    evasion +
+      (definition?.defense ?? 0) -
+      encumbranceEvasionPenalty(state) +
+      skillBonus(state.character.skills.defense),
+  );
 }
 
-export function playerAttackBonus(state: GameState): number {
-  return derivedStats(state.character.abilities).accuracy;
+export function playerAttackBonus(state: GameState, skill?: SkillId): number {
+  return (
+    derivedStats(state.character.abilities).accuracy +
+    (skill ? skillBonus(state.character.skills[skill]) : 0)
+  );
 }
 
 export function visibleMonsters(state: GameState): SpawnedMonster[] {
@@ -159,7 +170,7 @@ export function attackMonster(state: GameState, targetId: string): GameState {
   const check = rollCheck(
     state.seed,
     `combat:${state.currentArea}:${state.turns}:melee:${target.id}`,
-    playerAttackBonus(state),
+    playerAttackBonus(state, "melee"),
     definition.defense,
   );
   const damage = playerWeaponDamage(state);
@@ -167,6 +178,7 @@ export function attackMonster(state: GameState, targetId: string): GameState {
   if (!check.success) {
     let missed = attackMessage(state, `You miss the ${definition.name.toLowerCase()}.`, "combat");
     missed = replaceMonsters(missed, monsters);
+    missed = awardSkillPractice(missed, "melee", challenge, { turn });
     return awardCheckLuck(missed, check, checkedValue, { turn });
   }
 
@@ -192,6 +204,7 @@ export function attackMonster(state: GameState, targetId: string): GameState {
     next = replaceMonsters(next, updated);
   }
 
+  next = awardSkillPractice(next, "melee", challenge, { turn });
   next = awardAbilityPractice(next, "dexterity", challenge, { turn });
   return awardCheckLuck(next, check, checkedValue, { turn });
 }
@@ -263,7 +276,7 @@ export function throwInventoryItem(
   const check = rollCheck(
     state.seed,
     `combat:${state.currentArea}:${state.turns}:throw:${target.id}`,
-    playerAttackBonus(state),
+    playerAttackBonus(state, "ranged"),
     monsterDefinition.defense,
   );
   const damage = definition.thrownDamage + qualityDamageBonus(stack.quality);
@@ -276,12 +289,13 @@ export function throwInventoryItem(
   const label = definition.name;
 
   if (!check.success) {
-    const missed = addLog(
+    let missed = addLog(
       next,
       `You throw the ${label} at the ${monsterDefinition.name.toLowerCase()} and miss.`,
       "combat",
       turn,
     );
+    missed = awardSkillPractice(missed, "ranged", challenge, { turn });
     return awardCheckLuck(missed, check, checkedValue, { turn });
   }
 
@@ -318,6 +332,7 @@ export function throwInventoryItem(
     next = replaceMonsters(next, updated);
   }
 
+  next = awardSkillPractice(next, "ranged", challenge, { turn });
   next = awardAbilityPractice(next, "dexterity", challenge, { turn });
   return awardCheckLuck(next, check, checkedValue, { turn });
 }
@@ -400,6 +415,7 @@ function monsterAttack(state: GameState, monster: SpawnedMonster): GameState {
 
   if (roll + definition.attackBonus < playerDefense(state)) {
     next = addLog(next, `The ${definition.name.toLowerCase()} misses you.`, "combat", state.turns);
+    next = awardSkillPractice(next, "defense", challenge, { turn: state.turns });
     return awardAbilityPractice(next, "agility", challenge, { turn: state.turns });
   }
 
@@ -425,6 +441,7 @@ function monsterAttack(state: GameState, monster: SpawnedMonster): GameState {
     return addLog(next, "You die.", "danger", state.turns);
   }
 
+  next = awardSkillPractice(next, "defense", challenge, { turn: state.turns });
   next = awardAbilityPractice(next, "healthiness", challenge, { turn: state.turns });
 
   if (hp <= 1) {
@@ -465,7 +482,22 @@ export function runMonsterTurn(state: GameState, pursuit: PursuitContext = {}): 
 
     const adjacent = chebyshev(monster, next.player) <= 1;
     const visible = next.visible[monster.y * map.width + monster.x] === true;
-    const aware = adjacent || (!next.sneaking && visible);
+    let aware = adjacent;
+
+    if (!aware && visible) {
+      if (next.sneaking) {
+        const stealth = abilityCheck(
+          next.seed,
+          `combat:${next.currentArea}:${next.turns}:stealth:${monster.id}`,
+          next.character.abilities.agility.value,
+          monsterChallenge(definition),
+          skillBonus(next.character.skills.stealth),
+        );
+        aware = !stealth.success;
+      } else {
+        aware = true;
+      }
+    }
     const lowHealth = monster.hp / monster.maxHp <= ADVANCEMENT.combat.fleeThreshold;
     let mode: SpawnedMonster["mode"];
 

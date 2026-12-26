@@ -1105,7 +1105,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I7 — Abilities that grow** are delivered; the next step is **I8 — Initial screens, skills, classes, and trees**.
+- **I0 — Foundation** through **I8 — Initial screens, skills, classes, and trees** are delivered; the next step is **I9 — Quests, dialogue, and the social and field callings**.
 
 ## 10. Revision history
 

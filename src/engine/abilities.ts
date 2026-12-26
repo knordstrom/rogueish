@@ -37,12 +37,14 @@ export interface DerivedStats {
   loot: number;
 }
 
-export function createAbilityScores(): AbilityScores {
-  const baseline = ADVANCEMENT.abilities.baseline;
-
+export function createAbilityScoresFromValues(values: Record<AbilityId, number>): AbilityScores {
   return Object.fromEntries(
-    ABILITY_IDS.map((ability) => [ability, { value: baseline[ability], practice: 0 }]),
+    ABILITY_IDS.map((ability) => [ability, { value: values[ability], practice: 0 }]),
   ) as AbilityScores;
+}
+
+export function createAbilityScores(): AbilityScores {
+  return createAbilityScoresFromValues(ADVANCEMENT.abilities.baseline);
 }
 
 export function abilityValue(scores: AbilityScores, ability: AbilityId): number {
@@ -68,12 +70,16 @@ export function effectiveAbilityModifier(scores: AbilityScores, ability: Ability
   return abilityModifierForValue(effectiveAbility(abilityValue(scores, ability)));
 }
 
-export function maxHpForAbilityScores(level: number, scores: AbilityScores): number {
+export function maxHpForAbilityScores(
+  level: number,
+  scores: AbilityScores,
+  classBonus = 0,
+): number {
   const config = ADVANCEMENT.abilities.derived.hitPoints;
   const healthiness = effectiveAbility(abilityValue(scores, config.ability));
   const bonus = Math.floor(Math.max(0, healthiness - config.reference) * config.coefficient);
 
-  return maxHpForLevel(level) + bonus;
+  return maxHpForLevel(level) + bonus + Math.max(0, classBonus);
 }
 
 export function derivedStats(scores: AbilityScores): DerivedStats {

@@ -54,6 +54,7 @@ describe("Study and Reflect", () => {
     const next = studyGame(state);
     expect(next.turns).toBe(1);
     expect(next.character.abilities.intelligence).toEqual({ value: 11, practice: 4 });
+    expect(next.character.skills.lore.practice).toBeGreaterThan(0);
     expect(next.log.some((entry) => entry.message.includes("study"))).toBe(true);
     expect(next.log.some((entry) => entry.tone === "training")).toBe(true);
 
@@ -95,6 +96,7 @@ describe("lifting, forcing, and climbing", () => {
 
     expect(next.turns).toBe(1);
     expect(next.character.abilities.strength).toEqual({ value: 11, practice: 6 });
+    expect(next.character.skills.athletics.practice).toBeGreaterThan(0);
     expect(next.log.some((entry) => entry.tone === "training")).toBe(true);
     expect(liftGame(makeArena())).toEqual(makeArena());
   });
@@ -133,6 +135,7 @@ describe("lifting, forcing, and climbing", () => {
     });
     const trained = moveGame(training, 1, 0);
     expect(trained.character.abilities.agility.value).toBe(11);
+    expect(trained.character.skills.athletics.practice).toBeGreaterThan(0);
     expect(trained.turns).toBe(1);
 
     const blocked = makeArena({
@@ -158,6 +161,7 @@ describe("movement allowance, sprint, and stealth", () => {
     expect(sprinted.player).toEqual({ x: 6, y: 4 });
     expect(sprinted.sprintRecovery).toBe(true);
     expect(sprinted.character.abilities.speed).toEqual({ value: 11, practice: 6 });
+    expect(sprinted.character.skills.athletics.practice).toBeGreaterThan(0);
 
     const recovering = moveGame(sprinted, 1, 0);
     expect(recovering.player).toEqual({ x: 6, y: 4 });
@@ -178,6 +182,7 @@ describe("movement allowance, sprint, and stealth", () => {
     const moved = moveGame(sneaking, 1, 0);
     expect(moved.player).toEqual({ x: 5, y: 4 });
     expect(moved.character.abilities.agility).toEqual({ value: 11, practice: 6 });
+    expect(moved.character.skills.stealth.practice).toBeGreaterThan(0);
 
     const empty = makeArena({ character: atPractice("agility", 24), sneaking: true });
     expect(moveGame(empty, 1, 0).character.abilities.agility.value).toBe(10);
@@ -236,6 +241,7 @@ describe("encumbrance and eating", () => {
 
     const moved = moveGame(strongState, 1, 0);
     expect(moved.character.abilities.strength).toEqual({ value: 11, practice: 6 });
+    expect(moved.character.skills.athletics.practice).toBeGreaterThan(0);
   });
 
   it("eats food and trains Healthiness", () => {

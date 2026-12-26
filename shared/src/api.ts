@@ -28,6 +28,12 @@ export interface SlotSummary {
   seed: number;
   turn: number;
   area: string;
+  characterName?: string;
+  calling?: string;
+  classRank?: number;
+  classStage?: number;
+  level?: number;
+  act?: number;
   revision: number;
   schemaVersion: number;
   generatorVersion: number;

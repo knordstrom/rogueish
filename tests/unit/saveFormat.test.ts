@@ -3,11 +3,14 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
+  I6_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
 import { createGame, moveGame } from "../../src/engine/game";
+import { dispatch } from "../../src/engine/commands";
+import { gainClassXp, stageCosts } from "../../src/engine/classes";
 import { createStarterKit } from "../../src/engine/items";
 import { createSave, parseSave } from "../../src/platform/saveFormat";
 
@@ -86,6 +89,76 @@ describe("save format", () => {
     }
   });
 
+  it("preserves class stages and selected skill-tree nodes across a save", () => {
+    let game = createGame(12345);
+    game = {
+      ...game,
+      character: {
+        ...game.character,
+        skills: {
+          ...game.character.skills,
+          melee: { ...game.character.skills.melee, level: 2, practice: 5 },
+        },
+      },
+    };
+    game = dispatch(game, {
+      type: "chooseSkillNode",
+      skillId: "melee",
+      nodeId: "melee-t1a",
+      mode: "regular",
+    });
+    const cost = stageCosts("scholar")[0]!;
+    game = { ...game, character: gainClassXp(game.character, cost + 3).character };
+
+    const result = parseSave(clone(createSave(game)));
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.character.classRank).toBe(1);
+      expect(result.save.game.character.classStage).toBe(2);
+      expect(result.save.game.character.classXp).toBe(3);
+      expect(result.save.game.character.skills.melee).toMatchObject({
+        level: 2,
+        practice: 5,
+        picks: { regular: { "1": "melee-t1a" }, insight: [] },
+      });
+      expect(result.save.game.character.maxHp).toBe(game.character.maxHp);
+    }
+  });
+
+  it("preserves an insight pick made before the tier's regular pick", () => {
+    let game = createGame(12345);
+    game = {
+      ...game,
+      character: {
+        ...game.character,
+        skills: {
+          ...game.character.skills,
+          melee: { ...game.character.skills.melee, level: 2 },
+        },
+      },
+    };
+    game = dispatch(game, {
+      type: "chooseSkillNode",
+      skillId: "melee",
+      nodeId: "melee-t1a",
+      mode: "insight",
+    });
+
+    expect(game.character.skills.melee.picks).toEqual({
+      regular: {},
+      insight: ["melee-t1a"],
+    });
+    const result = parseSave(clone(createSave(game)));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.character.skills.melee.picks).toEqual({
+        regular: {},
+        insight: ["melee-t1a"],
+      });
+    }
+  });
+
   it("migrates a legacy save and injects items and loot", () => {
     const result = parseSave(legacySave());
 
@@ -102,10 +175,15 @@ describe("save format", () => {
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.clock.day).toBe(1);
       expect(result.save.game.monsters.town).toEqual([]);
-      expect(result.save.game.advancementVersion).toBe(2);
+      expect(result.save.game.advancementVersion).toBe(3);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.abilities.strength.value).toBe(10);
+      expect(result.save.game.character.name).toBe("Wanderer");
+      expect(result.save.game.character.calling).toBe("scholar");
+      expect(result.save.game.character.classRank).toBe(1);
+      expect(result.save.game.character.classStage).toBe(1);
+      expect(result.save.game.character.skills.melee.level).toBe(1);
     }
   });
 
@@ -117,7 +195,7 @@ describe("save format", () => {
       expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(result.save.generatorVersion).toBe(GENERATOR_VERSION);
       expect(result.save.contentVersion).toBe(CONTENT_VERSION);
-      expect(result.save.game.advancementVersion).toBe(2);
+      expect(result.save.game.advancementVersion).toBe(3);
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.monsters["cave-1"]?.length).toBeGreaterThan(0);
       expect(result.save.game.monsters.town).toEqual([]);
@@ -143,6 +221,13 @@ describe("save format", () => {
     const legacyGame = { ...game } as Record<string, unknown>;
     const character = { ...game.character } as Record<string, unknown>;
     delete character.abilities;
+    delete character.name;
+    delete character.calling;
+    delete character.classRank;
+    delete character.classStage;
+    delete character.classXp;
+    delete character.specialization;
+    delete character.skills;
     legacyGame.character = character;
     delete legacyGame.sneaking;
     delete legacyGame.sprintRecovery;
@@ -150,7 +235,7 @@ describe("save format", () => {
     const caveMonsters = game.monsters["cave-1"];
 
     const result = parseSave({
-      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      schemaVersion: I6_SAVE_SCHEMA_VERSION,
       generatorVersion: 5,
       contentVersion: 5,
       savedAt: "2026-12-26T00:00:00.000Z",
@@ -169,10 +254,61 @@ describe("save format", () => {
         value: 10,
         practice: 0,
       });
-      expect(result.save.game.advancementVersion).toBe(2);
+      expect(result.save.game.advancementVersion).toBe(3);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
+      expect(result.save.game.character.name).toBe("Wanderer");
+      expect(result.save.game.character.calling).toBe("scholar");
+      expect(result.save.game.character.classRank).toBe(1);
+      expect(result.save.game.character.skills.melee.level).toBe(1);
       expect(result.save.game.monsters["cave-1"]).toEqual(caveMonsters);
+    }
+  });
+
+  it("migrates an I7 save, preserving abilities and adding class and skill defaults", () => {
+    const game = createGame(12345);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    const character = { ...game.character } as Record<string, unknown>;
+    character.abilities = {
+      ...game.character.abilities,
+      strength: { value: 15, practice: 3 },
+    };
+    delete character.name;
+    delete character.calling;
+    delete character.classRank;
+    delete character.classStage;
+    delete character.classXp;
+    delete character.specialization;
+    delete character.skills;
+    legacyGame.character = character;
+    legacyGame.advancementVersion = 2;
+
+    const result = parseSave({
+      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      generatorVersion: 6,
+      contentVersion: 6,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.character.name).toBe("Wanderer");
+      expect(result.save.game.character.calling).toBe("scholar");
+      expect(result.save.game.character.classRank).toBe(1);
+      expect(result.save.game.character.classStage).toBe(1);
+      expect(result.save.game.character.classXp).toBe(0);
+      expect(result.save.game.character.specialization).toBeNull();
+      expect(result.save.game.character.abilities.strength).toEqual({
+        value: 15,
+        practice: 3,
+      });
+      expect(result.save.game.character.skills.athletics).toMatchObject({
+        level: 1,
+        practice: 0,
+        picks: { regular: {}, insight: [] },
+      });
+      expect(result.save.game.advancementVersion).toBe(3);
     }
   });
 
@@ -193,6 +329,80 @@ describe("save format", () => {
         game: {
           ...save.game,
           character: { ...save.game.character, abilities: null },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: { ...save.game.character, name: "<script>" },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: { ...save.game.character, calling: "unknown" },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: { ...save.game.character, classRank: 0 },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: { ...save.game.character, skills: null },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: {
+            ...save.game.character,
+            skills: {
+              ...save.game.character.skills,
+              melee: { ...save.game.character.skills.melee, level: 0 },
+            },
+          },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: {
+            ...save.game.character,
+            skills: {
+              ...save.game.character.skills,
+              melee: {
+                ...save.game.character.skills.melee,
+                picks: { regular: { "1": "melee-t1a" }, insight: [] },
+              },
+            },
+          },
+        },
+      },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: {
+            ...save.game.character,
+            skills: {
+              ...save.game.character.skills,
+              melee: {
+                ...save.game.character.skills.melee,
+                level: 2,
+                picks: { regular: {}, insight: ["melee-t1a", "melee-t1b"] },
+              },
+            },
+          },
         },
       },
       { ...save, game: null },

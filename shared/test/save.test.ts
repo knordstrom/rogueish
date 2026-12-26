@@ -3,6 +3,7 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
+  I6_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -26,7 +27,7 @@ function validSave() {
       inventory: [],
       equipment: {},
       groundItems: {},
-      advancementVersion: 2,
+      advancementVersion: 3,
       character: {
         level: 1,
         xp: 0,
@@ -34,6 +35,12 @@ function validSave() {
         maxHp: 20,
         insight: 1,
         kills: 0,
+        name: "Wanderer",
+        calling: "scholar",
+        classRank: 1,
+        classStage: 1,
+        classXp: 0,
+        specialization: null,
         abilities: {
           strength: { value: 10, practice: 0 },
           dexterity: { value: 10, practice: 0 },
@@ -46,6 +53,23 @@ function validSave() {
           luck: { value: 10, practice: 0 },
           charisma: { value: 10, practice: 0 },
           looks: { value: 10, practice: 0 },
+        },
+        skills: {
+          cooking: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          alchemy: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          electronics: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          enchanting: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          weaponsmithing: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          projectile_crafting: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          melee: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          ranged: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          defense: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          athletics: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          stealth: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          lore: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          persuasion: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          performance: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
+          survival: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
         },
       },
       clock: { day: 1, turnInDay: 0 },
@@ -108,11 +132,20 @@ describe("save envelope validation", () => {
       false,
     );
 
+    const i6 = {
+      ...current,
+      schemaVersion: I6_SAVE_SCHEMA_VERSION,
+      generatorVersion: 5,
+      contentVersion: 5,
+    };
+    expect(validateSaveEnvelope(i6).ok).toBe(false);
+    expect(validateSaveEnvelope(i6, { allowLegacy: true }).ok).toBe(true);
+
     const previous = {
       ...current,
       schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
-      generatorVersion: 5,
-      contentVersion: 5,
+      generatorVersion: 6,
+      contentVersion: 6,
     };
     expect(validateSaveEnvelope(previous).ok).toBe(false);
     expect(validateSaveEnvelope(previous, { allowLegacy: true }).ok).toBe(true);
@@ -151,6 +184,22 @@ describe("save envelope validation", () => {
       { ...valid.game, sneaking: "yes" },
       { ...valid.game, sprintRecovery: "yes" },
       { ...valid.game, character: { ...valid.game.character, abilities: null } },
+      { ...valid.game, character: { ...valid.game.character, name: "" } },
+      { ...valid.game, character: { ...valid.game.character, calling: 2 } },
+      { ...valid.game, character: { ...valid.game.character, classRank: 0 } },
+      { ...valid.game, character: { ...valid.game.character, classXp: -1 } },
+      { ...valid.game, character: { ...valid.game.character, specialization: 2 } },
+      { ...valid.game, character: { ...valid.game.character, skills: null } },
+      {
+        ...valid.game,
+        character: {
+          ...valid.game.character,
+          skills: {
+            ...valid.game.character.skills,
+            melee: { level: 1, practice: 0, picks: null },
+          },
+        },
+      },
       { ...valid.game, deathCause: 3 },
       { ...valid.game, log: "bad" },
       { ...valid.game, log: [{ turn: 0, message: "x" }] },

@@ -478,6 +478,21 @@ export class SaveStore {
 
   slotSummary(row: SlotRow, playerId: string): SlotSummary {
     const lease = this.activeLeaseRow(playerId);
+    let character: Record<string, unknown> | null;
+    let act = 1;
+
+    try {
+      const parsed = JSON.parse(row.snapshot) as {
+        game?: { character?: Record<string, unknown>; act?: unknown };
+      };
+      character = parsed.game?.character ?? null;
+
+      if (typeof parsed.game?.act === "number") {
+        act = parsed.game.act;
+      }
+    } catch {
+      character = null;
+    }
 
     return {
       id: row.id,
@@ -485,6 +500,19 @@ export class SaveStore {
       seed: row.seed,
       turn: row.turn,
       area: row.area,
+      characterName: character && typeof character.name === "string" ? character.name : undefined,
+      calling: character && typeof character.calling === "string" ? character.calling : undefined,
+      classRank:
+        character && Number.isInteger(character.classRank)
+          ? (character.classRank as number)
+          : undefined,
+      classStage:
+        character && Number.isInteger(character.classStage)
+          ? (character.classStage as number)
+          : undefined,
+      level:
+        character && Number.isInteger(character.level) ? (character.level as number) : undefined,
+      act,
       revision: row.revision,
       schemaVersion: row.schema_version,
       generatorVersion: row.generator_version,

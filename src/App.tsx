@@ -6,16 +6,20 @@ import { CharacterStatus } from "./components/CharacterStatus";
 import { GamesScreen } from "./components/GamesScreen";
 import { LogPanel } from "./components/LogPanel";
 import { MapPane } from "./components/MapPane";
+import { NewGameWizard } from "./components/NewGameWizard";
 import { Overmap } from "./components/Overmap";
 import { PackPanel } from "./components/PackPanel";
 import { RunEndSummary } from "./components/RunEndSummary";
 import { SavePaused } from "./components/SavePaused";
+import { SkillTreeOverlay } from "./components/SkillTreeOverlay";
 import { TabbedSidebar } from "./components/TabbedSidebar";
 import { TailRecovery } from "./components/TailRecovery";
 import { Topbar } from "./components/Topbar";
 import { dispatch } from "./engine/commands";
 import type { Command } from "./engine/commands";
 import { createGame } from "./engine/game";
+import type { CharacterCreationInput } from "./engine/creation";
+import type { SkillId } from "./content/skills";
 import { createRunSummary } from "./engine/runSummary";
 import type { RunSummary } from "./engine/runSummary";
 import type { GameState } from "./engine/game";
@@ -40,6 +44,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const [localGame, setLocalGame] = useState<GameState | null>(null);
   const [localRunSummary, setLocalRunSummary] = useState<RunSummary | null>(null);
   const [overmapOpen, setOvermapOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
   const userAction = useRef(false);
 
   const remoteState = remote.state;
@@ -56,7 +62,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
       remoteState.status === "connecting" ||
       remoteState.status === "offline");
   const runSummary = sync ? remoteState.runSummary : localRunSummary;
-  const blocked = sync ? remoteBlocked : localRunSummary !== null;
+  const blocked =
+    (sync ? remoteBlocked : localRunSummary !== null) || wizardOpen || skillTreeSkill !== null;
   const runCommand = useCallback(
     (command: Command) => {
       if (sync) {
@@ -111,6 +118,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (wizardOpen) {
+          setWizardOpen(false);
+          return;
+        }
+
+        if (skillTreeSkill !== null) {
+          setSkillTreeSkill(null);
+          return;
+        }
+
         if (overmapOpen) {
           setOvermapOpen(false);
           return;
@@ -203,12 +220,29 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [blocked, controller, overmapOpen, remoteState.busy, remoteState.gamesOpen, runCommand, sync]);
+  }, [
+    blocked,
+    controller,
+    overmapOpen,
+    remoteState.busy,
+    remoteState.gamesOpen,
+    runCommand,
+    skillTreeSkill,
+    sync,
+    wizardOpen,
+  ]);
 
-  const startNewGame = () => {
+  const openNewGame = () => {
+    setOvermapOpen(false);
+    setSkillTreeSkill(null);
+    setWizardOpen(true);
+  };
+
+  const createFromWizard = (creation: CharacterCreationInput) => {
+    setWizardOpen(false);
+
     if (sync) {
-      setOvermapOpen(false);
-      void controller.createNewGame();
+      void controller.createNewGame(creation);
       return;
     }
 
@@ -216,7 +250,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     setOvermapOpen(false);
     setLocalRunSummary(null);
     void clearLocalGame();
-    setLocalGame(createGame(createSeed()));
+    setLocalGame(createGame(createSeed(), creation));
   };
 
   const abandonGame = () => {
@@ -249,7 +283,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         name={APP_NAME}
         version={APP_VERSION}
         game={game}
-        onNewGame={startNewGame}
+        onNewGame={openNewGame}
         onOpenOvermap={() => setOvermapOpen(true)}
         onAbandon={abandonGame}
         onOpenGames={
@@ -282,7 +316,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         />
       ) : null}
       <main className="workspace">
-        <CharacterPane game={game} onCommand={runCommand} />
+        <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={setSkillTreeSkill} />
         <MapPane>
           <GameCanvas state={game} />
           {game ? null : (
@@ -308,7 +342,15 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           )}
         </MapPane>
         <TabbedSidebar
-          characterPanel={game ? <CharacterSheet game={game} onCommand={runCommand} /> : undefined}
+          characterPanel={
+            game ? (
+              <CharacterSheet
+                game={game}
+                onCommand={runCommand}
+                onOpenSkillTree={setSkillTreeSkill}
+              />
+            ) : undefined
+          }
           statusPanel={
             game ? (
               <CharacterStatus game={game} onRest={() => runCommand({ type: "rest" })} />
@@ -346,7 +388,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           error={remoteState.error}
           legacyImportAvailable={remoteState.legacyImportAvailable}
           onClose={() => controller.closeGames()}
-          onNewGame={() => void controller.createNewGame()}
+          onNewGame={openNewGame}
           onPlay={(slotId, takeover) => void controller.playSlot(slotId, takeover)}
           onPark={() => void controller.park()}
           onDelete={(slotId) => void controller.deleteSlot(slotId)}
@@ -376,6 +418,17 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           onSaveAsNewSlot={() => void controller.saveTailAsNewSlot()}
           onDiscard={() => void controller.discardTail()}
         />
+      ) : null}
+      {skillTreeSkill && game && !wizardOpen ? (
+        <SkillTreeOverlay
+          game={game}
+          skillId={skillTreeSkill}
+          onCommand={runCommand}
+          onClose={() => setSkillTreeSkill(null)}
+        />
+      ) : null}
+      {wizardOpen ? (
+        <NewGameWizard onCreate={createFromWizard} onCancel={() => setWizardOpen(false)} />
       ) : null}
     </div>
   );

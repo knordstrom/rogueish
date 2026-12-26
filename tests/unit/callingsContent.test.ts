@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { CALLINGS, CALLING_IDS, validateCallings } from "../../src/content/callings";
+
+describe("calling content", () => {
+  it("defines ten callings with favored fields, kits, and two specializations", () => {
+    expect(CALLING_IDS).toHaveLength(10);
+    expect(Object.keys(CALLINGS).sort()).toEqual([...CALLING_IDS].sort());
+    expect(validateCallings()).toEqual([]);
+
+    for (const calling of CALLING_IDS) {
+      const info = CALLINGS[calling];
+      expect(info.favoredSkills.length).toBeGreaterThan(0);
+      expect(info.favoredAbilities.length).toBeGreaterThan(0);
+      expect(info.startingItems.length).toBeGreaterThan(0);
+      expect(info.specializations).toHaveLength(2);
+      expect(new Set(info.specializations.map((entry) => entry.name)).size).toBe(2);
+    }
+  });
+
+  it("detects invalid favored skills, kits, and specialization counts", () => {
+    const broken = {
+      ...CALLINGS,
+      scholar: {
+        ...CALLINGS.scholar,
+        favoredSkills: ["not-a-skill" as never],
+        startingItems: [{ itemId: "not-an-item", count: 1 }],
+        specializations: [CALLINGS.scholar.specializations[0]],
+      },
+    };
+
+    const errors = validateCallings(broken as unknown as typeof CALLINGS);
+
+    expect(errors.some((error) => error.includes("unknown skill"))).toBe(true);
+    expect(errors.some((error) => error.includes("invalid starting item"))).toBe(true);
+    expect(errors.some((error) => error.includes("two specializations"))).toBe(true);
+  });
+});
