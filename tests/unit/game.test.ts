@@ -1,10 +1,123 @@
 import { describe, expect, it } from "vitest";
 import { createGame, moveGame } from "../../src/engine/game";
+import { isWalkable } from "../../src/engine/tiles";
 import type { AreaKind, Position, Tile } from "../../src/engine/tiles";
 import type { AreaMap, Transition } from "../../src/engine/world";
 import type { GameState } from "../../src/engine/game";
 
 const FLOOR_TILES: Tile[] = Array.from({ length: 9 }, () => "floor");
+
+function findPath(state: GameState, target: Position): Position[] | null {
+  const area = state.areas[state.currentArea]!;
+  const start = state.player.y * area.map.width + state.player.x;
+  const goal = target.y * area.map.width + target.x;
+  const parent = new Map<number, number>([[start, -1]]);
+  const queue = [start];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+
+    if (current === goal) {
+      break;
+    }
+
+    const x = current % area.map.width;
+    const y = Math.floor(current / area.map.width);
+
+    for (const [offsetX, offsetY] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nextX = x + offsetX;
+      const nextY = y + offsetY;
+
+      if (nextX < 0 || nextY < 0 || nextX >= area.map.width || nextY >= area.map.height) {
+        continue;
+      }
+
+      const next = nextY * area.map.width + nextX;
+
+      if (parent.has(next) || !isWalkable(area.map.tiles[next]!)) {
+        continue;
+      }
+
+      if (area.map.transitions[next] !== undefined && next !== goal) {
+        continue;
+      }
+
+      parent.set(next, current);
+      queue.push(next);
+    }
+  }
+
+  if (!parent.has(goal)) {
+    return null;
+  }
+
+  const path: Position[] = [];
+  let current = goal;
+
+  while (current !== start) {
+    path.push({ x: current % area.map.width, y: Math.floor(current / area.map.width) });
+    current = parent.get(current)!;
+  }
+
+  return path.reverse();
+}
+
+function walkToTransition(state: GameState, target: Position): GameState {
+  let current = state;
+
+  if (current.player.x === target.x && current.player.y === target.y) {
+    const area = current.areas[current.currentArea]!;
+    const stepOff = (
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const
+    )
+      .map(([offsetX, offsetY]) => ({ x: target.x + offsetX, y: target.y + offsetY }))
+      .find((position) => {
+        const index = position.y * area.map.width + position.x;
+
+        return (
+          position.x >= 0 &&
+          position.y >= 0 &&
+          position.x < area.map.width &&
+          position.y < area.map.height &&
+          isWalkable(area.map.tiles[index]!) &&
+          area.map.transitions[index] === undefined
+        );
+      });
+
+    if (!stepOff) {
+      throw new Error("No step-off tile beside a transition");
+    }
+
+    current = moveGame(current, stepOff.x - current.player.x, stepOff.y - current.player.y);
+  }
+
+  const path = findPath(current, target);
+
+  if (!path) {
+    throw new Error(`No path to ${target.x},${target.y}`);
+  }
+
+  for (const step of path) {
+    current = moveGame(current, step.x - current.player.x, step.y - current.player.y);
+  }
+
+  return current;
+}
+
+function mainEdge(state: GameState, from: string, to: string, tile: string): Position {
+  const spec = state.cavePlan.levels[from]!;
+  return spec.edges.find((edge) => edge.to === to && edge.tile === tile)!.from;
+}
 
 function makeMap(
   id: string,
@@ -48,6 +161,7 @@ function makeState(
     visible: Array.from({ length: 9 }, () => false),
     turns: 0,
     visited: ["a"],
+    cavePlan: { entry: "cave-1", mainCount: 5, levels: {} },
   };
 }
 
@@ -61,7 +175,9 @@ describe("game state and movement", () => {
     expect(first.player).toEqual({ x: 24, y: 48 });
     expect(first.turns).toBe(0);
     expect(first.visited).toEqual(["town"]);
-    expect(Object.keys(first.areas)).toHaveLength(17);
+    expect(Object.keys(first.areas)).toHaveLength(16);
+    expect(Object.keys(first.cavePlan.levels)).toHaveLength(first.cavePlan.mainCount + 4);
+    expect(first.areas["cave-1"]).toBeUndefined();
   });
 
   it("moves, blocks, and counts turns", () => {
@@ -125,24 +241,77 @@ describe("game state and movement", () => {
     expect(state.turns).toBe(5);
   });
 
-  it("enters the cave and returns to the home yard", () => {
+  it("generates the first cave level on entry and returns through the portal", () => {
     let state = createGame(12345);
 
     for (let step = 0; step < 4; step += 1) {
       state = moveGame(state, 0, 1);
     }
 
-    expect(state.currentArea).toBe("cave");
-    expect(state.player).toEqual({ x: 39, y: 40 });
-    expect(state.visited).toEqual(["town", "cave"]);
+    expect(state.currentArea).toBe("cave-1");
+    expect(state.player).toEqual({ x: 7, y: 6 });
+    expect(state.visited).toEqual(["town", "cave-1"]);
     expect(state.turns).toBe(4);
+    expect(state.areas["cave-1"]).toBeDefined();
 
-    state = moveGame(state, 1, 0);
+    state = moveGame(state, -1, 0);
 
     expect(state.currentArea).toBe("town");
     expect(state.player).toEqual({ x: 24, y: 48 });
-    expect(state.visited).toEqual(["town", "cave"]);
+    expect(state.visited).toEqual(["town", "cave-1"]);
     expect(state.turns).toBe(5);
+  });
+
+  it("keeps a generated cave level in state when revisiting it", () => {
+    let state = createGame(12345);
+
+    for (let step = 0; step < 4; step += 1) {
+      state = moveGame(state, 0, 1);
+    }
+
+    const firstMap = state.areas["cave-1"]!.map;
+    state = moveGame(state, -1, 0);
+
+    for (let step = 0; step < 4; step += 1) {
+      state = moveGame(state, 0, 1);
+    }
+
+    expect(state.currentArea).toBe("cave-1");
+    expect(state.areas["cave-1"]!.map).toBe(firstMap);
+    expect(state.visited).toEqual(["town", "cave-1"]);
+  });
+
+  it("descends five main levels through stairs and returns along the explored path", () => {
+    let state = createGame(12345);
+
+    for (let step = 0; step < 4; step += 1) {
+      state = moveGame(state, 0, 1);
+    }
+
+    expect(state.currentArea).toBe("cave-1");
+
+    for (let depth = 1; depth <= 5; depth += 1) {
+      const target = mainEdge(state, `cave-${depth}`, `cave-${depth + 1}`, "stairsDown");
+      state = walkToTransition(state, target);
+
+      expect(state.currentArea).toBe(`cave-${depth + 1}`);
+    }
+
+    expect(state.currentArea).toBe("cave-6");
+    expect(state.visited).toContain("cave-6");
+
+    for (let depth = 6; depth >= 2; depth -= 1) {
+      const target = mainEdge(state, `cave-${depth}`, `cave-${depth - 1}`, "stairsUp");
+      state = walkToTransition(state, target);
+
+      expect(state.currentArea).toBe(`cave-${depth - 1}`);
+    }
+
+    const portal = mainEdge(state, "cave-1", "town", "portal");
+    state = walkToTransition(state, portal);
+
+    expect(state.currentArea).toBe("town");
+    expect(state.player).toEqual({ x: 24, y: 48 });
   });
 
   it("remembers explored town tiles outside the current view", () => {

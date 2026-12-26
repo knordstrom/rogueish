@@ -1,6 +1,8 @@
 import { computeFov } from "./fov";
 import { isWalkable } from "./tiles";
 import { generateWorld } from "./town";
+import { generateCaveLevel } from "./cave";
+import type { CavePlan } from "./cave";
 import type { AreaId, Position, Tile } from "./tiles";
 import type { AreaMap } from "./world";
 
@@ -17,6 +19,7 @@ export interface GameState {
   visible: boolean[];
   turns: number;
   visited: AreaId[];
+  cavePlan: CavePlan;
 }
 
 function withVision(state: GameState, areaId: AreaId, player: Position): GameState {
@@ -65,6 +68,7 @@ export function createGame(seed: number): GameState {
     visible: [],
     turns: 0,
     visited: [world.startArea],
+    cavePlan: world.cavePlan,
   };
 
   return withVision(state, world.startArea, world.startPlayer);
@@ -96,8 +100,21 @@ export function moveGame(state: GameState, deltaX: number, deltaY: number): Game
     const visited = state.visited.includes(transition.to)
       ? state.visited
       : [...state.visited, transition.to];
+    let areas = state.areas;
 
-    return withVision({ ...state, turns, visited }, transition.to, transition.arrival);
+    if (!areas[transition.to]) {
+      const spec = state.cavePlan.levels[transition.to]!;
+      const map = generateCaveLevel(spec);
+      areas = {
+        ...areas,
+        [transition.to]: {
+          map,
+          remembered: Array.from({ length: map.width * map.height }, () => false),
+        },
+      };
+    }
+
+    return withVision({ ...state, areas, turns, visited }, transition.to, transition.arrival);
   }
 
   return withVision({ ...state, turns }, state.currentArea, { x, y });

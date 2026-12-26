@@ -1,5 +1,6 @@
 import type { GameState } from "../engine/game";
 import type { AreaKind } from "../engine/tiles";
+import type { SpecialSite } from "../engine/cave";
 
 type OvermapProps = {
   game: GameState;
@@ -10,6 +11,13 @@ const KIND_LABELS: Record<AreaKind, string> = {
   town: "Town",
   interior: "Interior",
   cave: "Cave",
+};
+
+const SITE_LABELS: Record<SpecialSite, string> = {
+  settlement: "Settlement",
+  shrine: "Shrine",
+  lake: "Lake",
+  nest: "Nest",
 };
 
 export function Overmap({ game, onClose }: OvermapProps) {
@@ -32,6 +40,12 @@ export function Overmap({ game, onClose }: OvermapProps) {
         </p>
         <ul className="site-list">
           {sites.map(({ id, area }) => {
+            const level = game.cavePlan.levels[id];
+            const description = level
+              ? `Cave · depth ${level.depth} · ${level.band}${
+                  level.site ? ` · ${SITE_LABELS[level.site]}` : ""
+                }`
+              : KIND_LABELS[area.map.kind];
             const connections = new Set<string>();
 
             for (const transition of Object.values(area.map.transitions)) {
@@ -47,7 +61,7 @@ export function Overmap({ game, onClose }: OvermapProps) {
               >
                 <h3>{area.map.name}</h3>
                 <p className="site-kind">
-                  {KIND_LABELS[area.map.kind]}
+                  {description}
                   {id === game.currentArea ? " · Current location" : ""}
                 </p>
                 <p className="site-links">

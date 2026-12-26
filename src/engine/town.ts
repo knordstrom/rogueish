@@ -1,5 +1,7 @@
 import { Rng, deriveSeed } from "./rng";
-import { generateCave, createAreaMap, setTransition } from "./world";
+import { createAreaMap, setTransition } from "./world";
+import { generateCavePlan } from "./cave";
+import type { CavePlan } from "./cave";
 import type { AreaMap } from "./world";
 import type { AreaId, Position, Tile } from "./tiles";
 
@@ -58,6 +60,7 @@ export interface GeneratedWorld {
   areas: Record<AreaId, AreaMap>;
   startArea: AreaId;
   startPlayer: Position;
+  cavePlan: CavePlan;
 }
 
 function setTile(map: AreaMap, x: number, y: number, tile: Tile): void {
@@ -313,18 +316,18 @@ export function generateWorld(seed: number): GeneratedWorld {
     }
   }
 
-  const cave = generateCave(normalizedSeed);
+  const cavePlan = generateCavePlan(normalizedSeed, TOWN_START);
 
   setTransition(town, HOME_FRONT_DOOR, "home", homeFrontInside);
   setTransition(town, HOME_BACK_DOOR, "home", homeBackInside);
   setTransition(home, { x: FRONT_DOOR_X, y: 0 }, "town", HOME_FRONT_OUTSIDE);
   setTransition(home, { x: home.width - 5, y: home.height - 1 }, "town", HOME_BACK_OUTSIDE);
-  setTransition(town, TOWN_PORTAL, "cave", cave.arrival);
-  setTransition(cave, cave.portal!, "town", TOWN_START);
+  const entry = cavePlan.levels[cavePlan.entry]!;
+
+  setTransition(town, TOWN_PORTAL, cavePlan.entry, entry.arrival);
 
   areas.town = town;
   areas.home = home;
-  areas.cave = cave;
 
-  return { areas, startArea: "town", startPlayer: TOWN_START };
+  return { areas, startArea: "town", startPlayer: TOWN_START, cavePlan };
 }

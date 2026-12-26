@@ -38,6 +38,7 @@ function makeState(
     visible,
     turns: 0,
     visited: ["test"],
+    cavePlan: { entry: "cave-1", mainCount: 5, levels: {} },
   };
 }
 
@@ -101,7 +102,7 @@ describe("display grid", () => {
       rows: 1,
     });
 
-    expect(cave[0]![2]).toEqual({ glyph: "<", tone: "visible", kind: "portal" });
-    expect(town[0]![2]).toEqual({ glyph: ">", tone: "visible", kind: "portal" });
+    expect(cave[0]![2]).toEqual({ glyph: "O", tone: "visible", kind: "portal" });
+    expect(town[0]![2]).toEqual({ glyph: "O", tone: "visible", kind: "portal" });
   });
 });

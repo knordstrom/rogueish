@@ -42,9 +42,9 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
       const tile = area.map.tiles[index]!;
 
       if (state.visible[index]) {
-        cells.push({ glyph: tileGlyph(tile, area.map.kind), tone: "visible", kind: tile });
+        cells.push({ glyph: tileGlyph(tile), tone: "visible", kind: tile });
       } else if (area.remembered[index]) {
-        cells.push({ glyph: tileGlyph(tile, area.map.kind), tone: "remembered", kind: tile });
+        cells.push({ glyph: tileGlyph(tile), tone: "remembered", kind: tile });
       } else {
         cells.push({ glyph: " ", tone: "hidden", kind: "void" });
       }

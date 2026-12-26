@@ -121,7 +121,7 @@ function fingerprintWorld(world: GeneratedWorld): string {
 }
 
 function interiorsOf(world: GeneratedWorld): Array<[string, AreaMap]> {
-  return Object.entries(world.areas).filter(([id]) => id !== "town" && id !== "cave");
+  return Object.entries(world.areas).filter(([id]) => id !== "town");
 }
 
 describe("town generation", () => {
@@ -146,11 +146,12 @@ describe("town generation", () => {
     expect(findTiles(town, "tree").length).toBeGreaterThan(0);
 
     const ids = Object.keys(world.areas);
-    expect(ids).toHaveLength(17);
+    expect(ids).toHaveLength(16);
     expect(ids.filter((id) => id.startsWith("house-"))).toHaveLength(14);
     expect(world.areas.home?.name).toBe("Your home");
-    expect(world.areas.cave?.name).toBe("The Under");
+    expect(world.areas.cave).toBeUndefined();
     expect(interiorsOf(world)).toHaveLength(15);
+    expect(Object.keys(world.cavePlan.levels)).toHaveLength(world.cavePlan.mainCount + 4);
   });
 
   it("wires every house door to an enterable interior and an exit", () => {
@@ -184,22 +185,15 @@ describe("town generation", () => {
   it("keeps the portal and the town Reflect site reachable", () => {
     const world = generateWorld(12345);
     const town = world.areas.town!;
-    const cave = world.areas.cave!;
     const portal = town.portal!;
-    const cavePortal = cave.portal!;
+    const entry = world.cavePlan.levels[world.cavePlan.entry]!;
 
     expect(tileAt(town, portal)).toBe("portal");
-    expect(tileAt(cave, cavePortal)).toBe("portal");
     expect(canReach(town, town.arrival, portal)).toBe(true);
     expect(canReach(town, ROAD, portal)).toBe(true);
-    expect(canReach(cave, cave.arrival, cavePortal)).toBe(true);
     expect(town.transitions[portal.y * town.width + portal.x]).toEqual({
-      to: "cave",
-      arrival: cave.arrival,
-    });
-    expect(cave.transitions[cavePortal.y * cave.width + cavePortal.x]).toEqual({
-      to: "town",
-      arrival: town.arrival,
+      to: world.cavePlan.entry,
+      arrival: entry.arrival,
     });
 
     const reflectSites = findTiles(town, "reflect");
@@ -252,8 +246,8 @@ describe("town generation", () => {
   });
 
   it("produces stable golden-seed fingerprints", () => {
-    expect(fingerprintWorld(generateWorld(12345))).toBe("7053657c");
-    expect(fingerprintWorld(generateWorld(7))).toBe("a8331e52");
+    expect(fingerprintWorld(generateWorld(12345))).toBe("6e1dfbb5");
+    expect(fingerprintWorld(generateWorld(7))).toBe("1967be2b");
   });
 
   it("keeps every generated town connected and navigable across many seeds", () => {
@@ -261,7 +255,8 @@ describe("town generation", () => {
       const world = generateWorld(seed);
       const town = world.areas.town!;
 
-      expect(Object.keys(world.areas)).toHaveLength(17);
+      expect(Object.keys(world.areas)).toHaveLength(16);
+      expect(Object.keys(world.cavePlan.levels)).toHaveLength(world.cavePlan.mainCount + 4);
       expect(canReach(town, ROAD, town.portal!)).toBe(true);
       expect(findTiles(town, "reflect").some((site) => canReach(town, ROAD, site))).toBe(true);
 
