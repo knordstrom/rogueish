@@ -107,3 +107,7 @@ export function isOpaque(tile: Tile): boolean {
 export function tileGlyph(tile: Tile): string {
   return GLYPHS[tile];
 }
+
+export function isTile(value: unknown): value is Tile {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(GLYPHS, value);
+}

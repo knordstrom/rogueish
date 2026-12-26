@@ -25,6 +25,9 @@ describe("overmap", () => {
       turns: 0,
       visited: [spec.id],
       cavePlan: plan,
+      inventory: [],
+      equipment: { weapon: null, body: null, light: null, charm: null },
+      groundItems: {},
     };
     const onClose = vi.fn();
 

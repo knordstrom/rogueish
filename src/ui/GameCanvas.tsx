@@ -20,7 +20,7 @@ function cellColor(cell: DisplayCell): string {
     return "#f4d06f";
   }
 
-  if (cell.kind === "portal") {
+  if (cell.kind === "portal" || cell.kind === "item") {
     return "#e6b45d";
   }
 

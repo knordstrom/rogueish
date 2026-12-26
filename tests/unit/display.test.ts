@@ -39,6 +39,9 @@ function makeState(
     turns: 0,
     visited: ["test"],
     cavePlan: { entry: "cave-1", mainCount: 5, levels: {} },
+    inventory: [],
+    equipment: { weapon: null, body: null, light: null, charm: null },
+    groundItems: {},
   };
 }
 
@@ -104,5 +107,20 @@ describe("display grid", () => {
 
     expect(cave[0]![2]).toEqual({ glyph: "O", tone: "visible", kind: "portal" });
     expect(town[0]![2]).toEqual({ glyph: "O", tone: "visible", kind: "portal" });
+  });
+
+  it("marks visible ground items and hides remembered ones", () => {
+    const tiles: Tile[] = Array.from({ length: 9 }, () => "floor");
+    const visible = Array.from({ length: 9 }, () => true);
+    const remembered = Array.from({ length: 9 }, () => true);
+    const state = makeState("town", tiles, visible, remembered);
+    state.groundItems.test = [{ x: 1, y: 0, stack: { id: "candle", count: 1, quality: "plain" } }];
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
+
+    expect(grid[0]![1]).toEqual({ glyph: "!", tone: "visible", kind: "item" });
+
+    state.visible[1] = false;
+    const hidden = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
+    expect(hidden[0]![1]).toEqual({ glyph: ".", tone: "remembered", kind: "floor" });
   });
 });

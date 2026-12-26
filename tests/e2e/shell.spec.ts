@@ -111,3 +111,35 @@ test("the town camera follows across a viewport boundary", async ({ page }) => {
     .poll(async () => Number(await canvas.getAttribute("data-camera-x")))
     .toBeGreaterThan(0);
 });
+
+test("the local cache resumes a run and abandon clears it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New game" }).click();
+  const seed = await page.getByTestId("seed-label").textContent();
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+
+  await page.getByRole("tab", { name: "Pack" }).click();
+  await page.getByRole("button", { name: "Equip Walking staff" }).click();
+  await expect(page.getByRole("button", { name: "Unequip Weapon" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await page.waitForTimeout(600);
+  await page.reload();
+
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("seed-label")).toHaveText(seed ?? "");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 3");
+  await page.getByRole("tab", { name: "Pack" }).click();
+  await expect(page.getByRole("button", { name: "Unequip Weapon" })).toBeVisible();
+  await expect(page.getByText("Walking staff", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Abandon" }).click();
+  await expect(page.getByTestId("area-label")).toHaveText("No run");
+  await page.waitForTimeout(200);
+  await page.reload();
+  await expect(page.getByTestId("area-label")).toHaveText("No run");
+  await expect(page.getByTestId("map-empty")).toBeVisible();
+});

@@ -32,7 +32,9 @@ The browser tests need Chromium once: `pnpm exec playwright install chromium`.
 
 In the current shell, **New game** starts a seeded run in Millbrook, in the home's backyard. Move
 with the arrow keys, WASD, vi keys, or the numpad. The **Overmap** button lists the discovered town,
-home, house, and cave-level sites, and the backyard portal leads into the Under and back.
+home, house, and cave-level sites, and the backyard portal leads into the Under and back. The **Pack**
+tab shows equipment, carried items, and anything underfoot; press **G** or use the Pack tab to pick
+items up. Runs autosave to a local IndexedDB cache, and **Abandon** clears that cache.
 
 ## Engineering team
 
@@ -95,9 +97,9 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. **I0 — Foundation** through **I3 —
-The caves** are delivered: the workspace and responsive shell; the seeded engine, portal loop,
-Millbrook's large generated town, enterable houses and home, the Reflect sites, and the following
-camera; then the Under's lazy ten-level cave network with stairs, one-way shafts, depth bands, the
-Emberfall settlement, shrine, lake, and nest sites, Study and Reflect objects, and the discovered
-overmap. The next step is **I4 — Pack and provisions** in [`docs/PLAN.md`](docs/PLAN.md).
+The engineering team, process, and development plan are in place. **I0 — Foundation** through **I4 —
+Pack and provisions** are delivered: the workspace and responsive shell; the seeded engine, portal
+loop, Millbrook, the Under's cave network, and the discovered overmap; then items with tags, weight,
+stacks, and quality; pack and equipment slots; pickup, drop, use, and light-changing FOV; deterministic
+loot placement; and a versioned, migratable local IndexedDB save cache with autosave and an explicit
+Abandon action. The next step is **I5 — The save service** in [`docs/PLAN.md`](docs/PLAN.md).

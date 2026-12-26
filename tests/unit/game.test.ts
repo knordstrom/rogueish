@@ -162,6 +162,9 @@ function makeState(
     turns: 0,
     visited: ["a"],
     cavePlan: { entry: "cave-1", mainCount: 5, levels: {} },
+    inventory: [],
+    equipment: { weapon: null, body: null, light: null, charm: null },
+    groundItems: {},
   };
 }
 
