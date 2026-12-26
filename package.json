@@ -1,0 +1,51 @@
+{
+  "name": "rogueish",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "pnpm --filter @rogueish/shared build && vite",
+    "build": "pnpm --filter @rogueish/shared build && vite build",
+    "build:all": "pnpm --filter @rogueish/shared build && vite build && pnpm --filter @rogueish/server build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @rogueish/shared build && tsc --noEmit && pnpm --filter @rogueish/shared typecheck && pnpm --filter @rogueish/server typecheck",
+    "test": "pnpm --filter @rogueish/shared build && vitest run && pnpm --filter @rogueish/shared test && pnpm --filter @rogueish/server test",
+    "test:coverage": "pnpm --filter @rogueish/shared build && vitest run --coverage && pnpm --filter @rogueish/shared test:coverage && pnpm --filter @rogueish/server test:coverage",
+    "test:e2e": "pnpm build:all && playwright test",
+    "server:dev": "pnpm --filter @rogueish/server dev"
+  },
+  "dependencies": {
+    "@rogueish/shared": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.1",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
