@@ -2,6 +2,7 @@ import { DEFAULT_LEASE_TTL_MS } from "@rogueish/shared";
 import type { GameLimits, LeaseInfo, ListGamesResponse, SlotSummary } from "@rogueish/shared";
 import { createGame } from "../engine/game";
 import type { GameState } from "../engine/game";
+import type { CharacterCreationInput } from "../engine/creation";
 import { createRunSummary } from "../engine/runSummary";
 import type { RunSummary } from "../engine/runSummary";
 import { isSaveApiError } from "./api";
@@ -848,15 +849,15 @@ export class RemoteSaveController {
     await this.flushSave();
   }
 
-  async createNewGame(): Promise<void> {
+  async createNewGame(creation?: CharacterCreationInput): Promise<void> {
     if (!(await this.beginAction())) {
       return;
     }
 
     try {
-      const nextGame = createGame(this.createSeed());
+      const nextGame = createGame(this.createSeed(), creation);
       const nextSave = createSave(nextGame);
-      const label = `Run ${this.state.slots.length + 1}`;
+      const label = creation ? creation.name : `Run ${this.state.slots.length + 1}`;
       const created = await this.api.createGame(label, nextSave);
       let lease: LeaseInfo;
       let savedSource: SlotSummary | null = null;

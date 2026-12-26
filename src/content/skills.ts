@@ -1,0 +1,312 @@
+export const SKILL_IDS = [
+  "cooking",
+  "alchemy",
+  "electronics",
+  "enchanting",
+  "weaponsmithing",
+  "projectile_crafting",
+  "melee",
+  "ranged",
+  "defense",
+  "athletics",
+  "stealth",
+  "lore",
+  "persuasion",
+  "performance",
+  "survival",
+] as const;
+
+export type SkillId = (typeof SKILL_IDS)[number];
+
+export type SkillCategory = "crafting" | "combat" | "field";
+
+export interface SkillNode {
+  id: string;
+  skill: SkillId;
+  tier: number;
+  name: string;
+  description: string;
+  prerequisites: string[];
+  effect: "skillCheck";
+}
+
+export interface SkillInfo {
+  id: SkillId;
+  name: string;
+  category: SkillCategory;
+  hint: string;
+  tree: SkillNode[];
+  exclusiveTiers: number[];
+}
+
+const NODE_TITLES: ReadonlyArray<readonly [string, string]> = [
+  ["Basics", "Drills"],
+  ["Method", "Instinct"],
+  ["Dedication", "Improvisation"],
+  ["Mastery", "Fluency"],
+  ["Signature", "Innovation"],
+];
+
+const ACTION_NODE_TITLES: Partial<Record<SkillId, ReadonlyArray<readonly [string, string]>>> = {
+  melee: [
+    ["Footwork", "Grip"],
+    ["Flurry", "Counter"],
+    ["Duelist's Poise", "Dirty Fighting"],
+    ["Steel Mastery", "Battle Rhythm"],
+    ["Thousand Cuts", "Unbroken Chain"],
+  ],
+  ranged: [
+    ["Steady Hand", "Wind Reading"],
+    ["Ammunition Sense", "Quick Draw"],
+    ["Deadeye", "Trick Shot"],
+    ["Long Shot", "Ricochet"],
+    ["Perfect Aim", "Storm of Stones"],
+  ],
+  defense: [
+    ["Guard Stance", "Bracing"],
+    ["Parry", "Roll With It"],
+    ["Shield Wall", "Second Wind"],
+    ["Immovable", "Deflection"],
+    ["Bulwark", "Last Stand"],
+  ],
+  athletics: [
+    ["Strong Back", "Split Step"],
+    ["Spring", "Grip"],
+    ["Heavy Lift", "Vault"],
+    ["Endurance", "Sprint"],
+    ["Titan's Grip", "Unstoppable"],
+  ],
+  stealth: [
+    ["Soft Step", "Shadow"],
+    ["Crouch", "Misdirection"],
+    ["Silent Passage", "Vanishing"],
+    ["Ghost Step", "Ambush"],
+    ["Umbral", "No Trace"],
+  ],
+  lore: [
+    ["Keen Eye", "Notes"],
+    ["Cross-Reference", "Recall"],
+    ["Archivist", "Intuition"],
+    ["Deep Reading", "Synthesis"],
+    ["Master Scholar", "Epiphany"],
+  ],
+};
+
+function makeTree(
+  skill: SkillId,
+  name: string,
+  titles: ReadonlyArray<readonly [string, string]> = NODE_TITLES,
+): SkillNode[] {
+  const nodes: SkillNode[] = [];
+
+  for (let tier = 1; tier <= titles.length; tier += 1) {
+    const nodeTitles = titles[tier - 1]!;
+
+    for (let branch = 0; branch < 2; branch += 1) {
+      const suffix = branch === 0 ? "a" : "b";
+      const previous = tier === 1 ? null : `${skill}-t${tier - 1}${suffix}`;
+      nodes.push({
+        id: `${skill}-t${tier}${suffix}`,
+        skill,
+        tier,
+        name: `${name}: ${nodeTitles[branch]}`,
+        description: `A practiced approach to ${name.toLowerCase()} that sharpens its checks.`,
+        prerequisites: previous === null ? [] : [previous],
+        effect: "skillCheck",
+      });
+    }
+  }
+
+  return nodes;
+}
+
+function skill(
+  id: SkillId,
+  name: string,
+  category: SkillCategory,
+  hint: string,
+  nodeTitles?: ReadonlyArray<readonly [string, string]>,
+): SkillInfo {
+  return {
+    id,
+    name,
+    category,
+    hint,
+    tree: makeTree(id, name, nodeTitles ?? ACTION_NODE_TITLES[id] ?? NODE_TITLES),
+    exclusiveTiers: [3, 5],
+  };
+}
+
+export const SKILLS: Record<SkillId, SkillInfo> = {
+  cooking: skill("cooking", "Cooking", "crafting", "Cooking actions arrive in I10."),
+  alchemy: skill("alchemy", "Alchemy", "crafting", "Alchemy actions arrive in I11."),
+  electronics: skill(
+    "electronics",
+    "Electronics",
+    "crafting",
+    "Electronics actions arrive in I12.",
+  ),
+  enchanting: skill("enchanting", "Enchanting", "crafting", "Enchanting actions arrive in I12."),
+  weaponsmithing: skill(
+    "weaponsmithing",
+    "Weaponsmithing",
+    "crafting",
+    "Weaponsmithing actions arrive in I10.",
+  ),
+  projectile_crafting: skill(
+    "projectile_crafting",
+    "Projectile Crafting",
+    "crafting",
+    "Projectile Crafting actions arrive in I11.",
+  ),
+  melee: skill("melee", "Melee", "combat", "Land or attempt melee attacks in real fights."),
+  ranged: skill("ranged", "Ranged", "combat", "Make thrown attacks in real fights."),
+  defense: skill("defense", "Defense", "combat", "Face monster attacks in real fights."),
+  athletics: skill(
+    "athletics",
+    "Athletics",
+    "field",
+    "Lift, force, climb, vault, sprint, or carry over capacity.",
+  ),
+  stealth: skill("stealth", "Stealth", "field", "Take Sneak actions while creatures could notice."),
+  lore: skill("lore", "Lore", "field", "Study desks, books, and notes."),
+  persuasion: skill("persuasion", "Persuasion", "field", "Dialogue and trade arrive in I9."),
+  performance: skill("performance", "Performance", "field", "Playing and singing arrive in I9."),
+  survival: skill("survival", "Survival", "field", "Foraging and wilderness travel arrive in I10."),
+};
+
+export function getSkillInfo(id: string): SkillInfo | undefined {
+  return (SKILLS as Record<string, SkillInfo>)[id];
+}
+
+export function getSkillNode(id: string): SkillNode | undefined {
+  for (const info of Object.values(SKILLS)) {
+    const found = info.tree.find((node) => node.id === id);
+
+    if (found) {
+      return found;
+    }
+  }
+
+  return undefined;
+}
+
+export function validateSkillTrees(skills: Record<string, SkillInfo> = SKILLS): string[] {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+
+  for (const info of Object.values(skills)) {
+    const tierCount = info.tree.length / 2;
+
+    if (info.tree.length !== 10 || tierCount !== 5) {
+      errors.push(`${info.id} must have five tiers of two nodes`);
+    }
+
+    for (let tier = 1; tier <= 5; tier += 1) {
+      const nodes = info.tree.filter((node) => node.tier === tier);
+
+      if (nodes.length !== 2) {
+        errors.push(`${info.id} tier ${tier} must have exactly two nodes`);
+      }
+    }
+
+    for (const node of info.tree) {
+      if (seen.has(node.id)) {
+        errors.push(`duplicate skill node id ${node.id}`);
+      }
+      seen.add(node.id);
+
+      if (node.skill !== info.id) {
+        errors.push(`${node.id} belongs to the wrong skill`);
+      }
+
+      if (node.tier < 1 || node.tier > 5) {
+        errors.push(`${node.id} has an invalid tier`);
+      }
+
+      if (node.tier > 1 && node.prerequisites.length === 0) {
+        errors.push(`${node.id} needs a prerequisite`);
+      }
+
+      for (const prerequisite of node.prerequisites) {
+        const source = info.tree.find((candidate) => candidate.id === prerequisite);
+
+        if (!source) {
+          errors.push(`${node.id} references missing prerequisite ${prerequisite}`);
+        } else if (source.tier >= node.tier) {
+          errors.push(`${node.id} must follow a lower-tier prerequisite`);
+        }
+      }
+
+      if (node.tier < 5) {
+        const hasSuccessor = info.tree.some(
+          (candidate) =>
+            candidate.tier === node.tier + 1 && candidate.prerequisites.includes(node.id),
+        );
+
+        if (!hasSuccessor) {
+          errors.push(`${node.id} is a dead end`);
+        }
+      }
+    }
+
+    const visited = new Set<string>();
+    const visit = (nodeId: string, trail: Set<string>): void => {
+      if (visited.has(nodeId)) {
+        return;
+      }
+      if (trail.has(nodeId)) {
+        errors.push(`${nodeId} is part of a prerequisite cycle`);
+        return;
+      }
+
+      const node = info.tree.find((candidate) => candidate.id === nodeId);
+
+      if (!node) {
+        return;
+      }
+
+      const nextTrail = new Set(trail);
+      nextTrail.add(nodeId);
+
+      for (const prerequisite of node.prerequisites) {
+        visit(prerequisite, nextTrail);
+      }
+
+      visited.add(nodeId);
+    };
+
+    for (const node of info.tree) {
+      visit(node.id, new Set());
+    }
+
+    const reachable = new Set<string>();
+    const roots = info.tree.filter((node) => node.prerequisites.length === 0);
+    const queue = roots.map((node) => node.id);
+    for (const root of queue) {
+      reachable.add(root);
+    }
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      for (const child of info.tree) {
+        if (child.prerequisites.includes(current) && !reachable.has(child.id)) {
+          reachable.add(child.id);
+          queue.push(child.id);
+        }
+      }
+    }
+
+    for (const node of info.tree) {
+      if (!reachable.has(node.id)) {
+        errors.push(`${node.id} is unreachable`);
+      }
+    }
+
+    if (info.exclusiveTiers.length === 0) {
+      errors.push(`${info.id} has no exclusive tier`);
+    }
+  }
+
+  return errors;
+}

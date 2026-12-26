@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
+import { completeNewGameWizard } from "./newGameWizardHelpers";
 
 vi.mock("../../src/ui/GameCanvas", () => ({
   GameCanvas: () => (
@@ -33,7 +34,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);
 
-    await user.click(screen.getByRole("button", { name: "New game" }));
+    await completeNewGameWizard({ name: "Tester" });
 
     expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook");
     expect(screen.getByTestId("seed-label")).toHaveTextContent("12345");
@@ -65,7 +66,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);
 
-    await user.click(screen.getByRole("button", { name: "New game" }));
+    await completeNewGameWizard({ name: "Tester" });
     fireEvent.keyDown(window, { key: "ArrowUp" });
 
     const overmapButton = screen.getByRole("button", { name: "Overmap" });
@@ -98,10 +99,9 @@ describe("App shell", () => {
   });
 
   it("ignores unbound and modified keys", async () => {
-    const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);
 
-    await user.click(screen.getByRole("button", { name: "New game" }));
+    await completeNewGameWizard({ name: "Tester" });
     fireEvent.keyDown(window, { key: "x" });
     fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true });
     fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true });
@@ -136,7 +136,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);
 
-    await user.click(screen.getByRole("button", { name: "New game" }));
+    await completeNewGameWizard({ name: "Tester" });
 
     expect(screen.getByTestId("character-status")).toBeInTheDocument();
     expect(screen.getByTestId("hp-label")).toHaveTextContent("20 / 20");
@@ -164,9 +164,8 @@ describe("App shell", () => {
   });
 
   it("handles sneak, interact, and shift-sprint input", async () => {
-    const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);
-    await user.click(screen.getByRole("button", { name: "New game" }));
+    await completeNewGameWizard({ name: "Tester" });
 
     fireEvent.keyDown(window, { key: "z" });
     const sidebar = screen.getByTestId("tabbed-sidebar");

@@ -41,6 +41,59 @@ describe("character sheet", () => {
     expect(screen.getByTestId("character-pane")).toHaveTextContent("Start a run to see abilities");
   });
 
+  it("shows the calling, class, all fifteen skills, and routes tree buttons", async () => {
+    const user = userEvent.setup();
+    const onOpenSkillTree = vi.fn();
+    render(
+      <CharacterSheet game={makeArena()} onCommand={vi.fn()} onOpenSkillTree={onOpenSkillTree} />,
+    );
+
+    expect(screen.getByTestId("class-summary")).toHaveTextContent("Scholar");
+    expect(screen.getByTestId("class-summary")).toHaveTextContent("Novice stage 1");
+    expect(screen.getByTestId("class-summary")).toHaveTextContent("class XP");
+
+    for (const skill of [
+      "cooking",
+      "alchemy",
+      "electronics",
+      "enchanting",
+      "weaponsmithing",
+      "projectile_crafting",
+      "melee",
+      "ranged",
+      "defense",
+      "athletics",
+      "stealth",
+      "lore",
+      "persuasion",
+      "performance",
+      "survival",
+    ]) {
+      expect(screen.getByTestId(`skill-${skill}`)).toBeInTheDocument();
+    }
+
+    expect(screen.getByTestId("skill-melee")).toHaveTextContent("L1 · +0");
+    await user.click(screen.getByRole("button", { name: "Open Melee tree" }));
+    expect(onOpenSkillTree).toHaveBeenCalledWith("melee");
+  });
+
+  it("offers the Adept specialization choice on the sheet", async () => {
+    const user = userEvent.setup();
+    const onCommand = vi.fn();
+    const base = makeArena();
+    const adept = {
+      ...base,
+      character: { ...base.character, classRank: 3, classStage: 1 },
+    };
+    render(<CharacterSheet game={adept} onCommand={onCommand} />);
+
+    await user.click(screen.getByRole("button", { name: "Choose specialization Naturalist" }));
+    expect(onCommand).toHaveBeenCalledWith({
+      type: "chooseSpecialization",
+      specializationId: "scholar_naturalist",
+    });
+  });
+
   it("shows sneak and over-capacity state on the sheet", () => {
     const base = makeArena();
     const heavy = {

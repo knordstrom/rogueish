@@ -104,6 +104,7 @@ describe("bump melee", () => {
     expect(result?.log.some((entry) => entry.message.includes("cave rat"))).toBe(true);
     expect(result?.log.some((entry) => entry.tone === "reward")).toBe(true);
     expect(result?.character.abilities.dexterity.practice).toBeGreaterThan(0);
+    expect(result?.character.skills.melee.practice).toBeGreaterThan(0);
   });
 
   it("uses a weapon attack and clears the rest lock when a monster is hit", () => {
@@ -126,6 +127,7 @@ describe("bump melee", () => {
     expect(result).not.toBeNull();
     expect(result?.restLocked).toBe(false);
     expect(result?.log.some((entry) => entry.message.includes("You hit"))).toBe(true);
+    expect(result?.character.skills.melee.practice).toBeGreaterThan(0);
   });
 });
 
@@ -158,6 +160,7 @@ describe("thrown attacks", () => {
       { id: "throwing_stone", count: 1, quality: "plain" },
     ]);
     expect(result?.monsters.arena).toEqual([]);
+    expect(result?.character.skills.ranged.practice).toBeGreaterThan(0);
   });
 
   it("refuses a throw without a target and keeps a visible-target list", () => {
@@ -240,6 +243,7 @@ describe("monster AI", () => {
     expect(hit?.character.hp).toBeLessThan(20);
     expect(hit?.restLocked).toBe(false);
     expect(hit?.character.abilities.healthiness.practice).toBeGreaterThan(0);
+    expect(hit?.character.skills.defense.practice).toBeGreaterThan(0);
 
     let dead: GameState | null = null;
 
@@ -297,6 +301,7 @@ describe("monster AI", () => {
     }
 
     expect(missed?.character.abilities.agility.practice).toBeGreaterThan(0);
+    expect(missed?.character.skills.defense.practice).toBeGreaterThan(0);
 
     const speedCharacter = {
       ...createCharacter(),

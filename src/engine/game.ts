@@ -1,5 +1,7 @@
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
 import { getItemDefinition } from "../content/items";
+import { CALLINGS } from "../content/callings";
+import type { CharacterCreationInput } from "./creation";
 import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
 import type { SpawnedMonster } from "../content/monsters";
 import { computeFov } from "./fov";
@@ -23,7 +25,10 @@ import {
 import type { PursuitContext, RestBlocker } from "./combat";
 import { abilityCheck, baseChallenge, monsterChallenge } from "./abilities";
 import type { AbilityId } from "../content/abilities";
-import { awardAbilityPractice, awardCheckLuck } from "./training";
+import type { SkillId } from "../content/skills";
+import { selectSkillNode, skillBonus } from "./skills";
+import { awardAbilityPractice, awardCheckLuck, awardSkillPractice } from "./training";
+import { chooseSpecialization } from "./classes";
 import { encumbranceChallenge, isOverCapacity, movementAllowanceFor } from "./encumbrance";
 
 export interface AreaState {
@@ -101,13 +106,24 @@ function spawnForArea(
   return spawnMonsters(map, seed, areaId, depth, site);
 }
 
-export function createGame(seed: number): GameState {
+export function createGame(seed: number, creation?: CharacterCreationInput): GameState {
   const normalizedSeed = seed >>> 0;
   const world = generateWorld(normalizedSeed);
   const areas: Record<AreaId, AreaState> = {};
   const groundItems: Record<AreaId, GroundItem[]> = {};
   const monsters: Record<AreaId, SpawnedMonster[]> = {};
   const starterKit = createStarterKit();
+  let inventory = starterKit.inventory;
+
+  if (creation) {
+    for (const extra of CALLINGS[creation.calling]?.startingItems ?? []) {
+      inventory = addStack(inventory, {
+        id: extra.itemId,
+        count: extra.count,
+        quality: "plain",
+      });
+    }
+  }
 
   for (const [id, map] of Object.entries(world.areas)) {
     areas[id] = {
@@ -133,11 +149,11 @@ export function createGame(seed: number): GameState {
     turns: 0,
     visited: [world.startArea],
     cavePlan: world.cavePlan,
-    inventory: starterKit.inventory,
+    inventory,
     equipment: starterKit.equipment,
     groundItems,
     advancementVersion: ADVANCEMENT_VERSION,
-    character: createCharacter(),
+    character: createCharacter(creation),
     clock: createClock(),
     monsters,
     restLocked: false,
@@ -367,6 +383,7 @@ function climbAttempt(
     `interaction:${state.currentArea}:${state.turns}:climb:${target.x},${target.y}`,
     abilityValue,
     challenge,
+    skillBonus(state.character.skills.athletics),
   );
   const name = tile === "fence" ? "fence" : tile === "ledge" ? "ledge" : "rubble";
   let next = addCombatLog(
@@ -376,6 +393,7 @@ function climbAttempt(
     turn,
   );
   next = awardAbilityPractice(next, "agility", challenge, { turn });
+  next = awardSkillPractice(next, "athletics", challenge, { turn });
   next = awardCheckLuck(next, check, abilityValue, { turn });
 
   if (check.success) {
@@ -532,25 +550,24 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
 
     if (challenge !== null) {
       next = awardAbilityPractice(next, "agility", challenge, { turn });
+      next = awardSkillPractice(next, "stealth", challenge, { turn });
     }
   }
 
   if (sprinted) {
-    next = awardAbilityPractice(
-      next,
-      "speed",
-      state.character.abilities.speed.value + ADVANCEMENT.abilities.challenges.sprint.abilityOffset,
-      { turn },
-    );
+    const sprintChallenge =
+      state.character.abilities.speed.value + ADVANCEMENT.abilities.challenges.sprint.abilityOffset;
+    next = awardAbilityPractice(next, "speed", sprintChallenge, { turn });
+    next = awardSkillPractice(next, "athletics", sprintChallenge, { turn });
     next = { ...next, sprintRecovery: true, sneaking: false };
   } else if (mode === "sprint") {
     next = { ...next, sneaking: false };
   }
 
   if (isOverCapacity(state)) {
-    next = awardAbilityPractice(next, "strength", encumbranceChallenge(state), {
-      turn,
-    });
+    const challenge = encumbranceChallenge(state);
+    next = awardAbilityPractice(next, "strength", challenge, { turn });
+    next = awardSkillPractice(next, "athletics", challenge, { turn });
   }
 
   const awareness = withVision(next, next.currentArea, next.player);
@@ -576,10 +593,17 @@ function actionCheck(
   challenge: number,
   label: string,
   turn: number,
+  skill?: SkillId,
 ): { state: GameState; success: boolean } {
   const value = state.character.abilities[ability].value;
-  const check = abilityCheck(state.seed, label, value, challenge);
+  const bonus = skill ? skillBonus(state.character.skills[skill]) : 0;
+  const check = abilityCheck(state.seed, label, value, challenge, bonus);
   let next = awardAbilityPractice(state, ability, challenge, { turn });
+
+  if (skill) {
+    next = awardSkillPractice(next, skill, challenge, { turn });
+  }
+
   next = awardCheckLuck(next, check, value, { turn });
   return { state: next, success: check.success };
 }
@@ -620,6 +644,7 @@ export function studyGame(state: GameState): GameState {
     challenge,
     `interaction:${state.currentArea}:${state.turns}:study:${target.position.x},${target.position.y}`,
     turn,
+    "lore",
   );
   const next = addCombatLog(
     result.state,
@@ -682,6 +707,7 @@ export function liftGame(state: GameState): GameState {
     challenge,
     `interaction:${state.currentArea}:${state.turns}:lift:${target.position.x},${target.position.y}`,
     turn,
+    "athletics",
   );
   let next = addCombatLog(
     result.state,
@@ -716,6 +742,7 @@ export function forceGame(state: GameState): GameState {
     challenge,
     `interaction:${state.currentArea}:${state.turns}:force:${target.position.x},${target.position.y}`,
     turn,
+    "athletics",
   );
   let next = addCombatLog(
     result.state,
@@ -729,6 +756,81 @@ export function forceGame(state: GameState): GameState {
   }
 
   return endPlayerTurn(next);
+}
+
+export function chooseSkillNodeGame(
+  state: GameState,
+  skillId: SkillId,
+  nodeId: string,
+  mode: "regular" | "insight",
+): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const skill = state.character.skills[skillId];
+
+  if (!skill) {
+    return state;
+  }
+
+  const choice = selectSkillNode(skill, skillId, nodeId, mode, state.character.insight);
+
+  if (!choice) {
+    return state;
+  }
+
+  let next: GameState = {
+    ...state,
+    character: {
+      ...state.character,
+      insight: state.character.insight - choice.insightSpent,
+      skills: {
+        ...state.character.skills,
+        [skillId]: choice.skill,
+      },
+    },
+  };
+
+  for (const message of choice.messages) {
+    next = {
+      ...next,
+      log: appendLog(next.log, {
+        turn: state.turns,
+        message,
+        tone: "training",
+      }),
+    };
+  }
+
+  return next;
+}
+
+export function chooseSpecializationGame(state: GameState, specializationId: string): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const result = chooseSpecialization(state.character, specializationId);
+
+  if (result.error) {
+    return state;
+  }
+
+  let next: GameState = { ...state, character: result.character };
+
+  for (const message of result.messages) {
+    next = {
+      ...next,
+      log: appendLog(next.log, {
+        turn: state.turns,
+        message,
+        tone: "training",
+      }),
+    };
+  }
+
+  return next;
 }
 
 export function toggleSneakGame(state: GameState): GameState {

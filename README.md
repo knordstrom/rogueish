@@ -45,9 +45,10 @@ bed or campfire to restore HP and advance the day; a rest is refused next to hos
 repeated until a meaningful action. The **Pack** tab shows equipment, carried items, anything
 underfoot, and Throw actions; press **G** or use the Pack tab to pick items up. The **Log** tab
 records combat, XP, rest, and travel events. Death ends the run, shows a summary, and clears the
-active slot while leaving the player's other slots untouched. The **Character** panel shows all
-eleven abilities, their uncapped values, practice progress, training hints, and the derived stats
-used by play.
+active slot while leaving the player's other slots untouched. The **Character** panel shows the calling, class rank and stage, class XP to the next stage,
+insight, all fifteen skills with their levels and tree buttons, all eleven abilities and their
+uncapped values, practice progress, training hints, and the derived stats used by play. Skill
+levels, skill-tree picks, class stages and ranks, insight, and specialization choices survive saves.
 
 Press **E** to interact with a neighbouring Study object, Reflect site, heavy furniture, forceable
 door, or climbable obstacle; **Z** toggles sneaking. Hold **Shift** while moving to sprint, which
@@ -60,13 +61,14 @@ practice. Ability baselines, practice curves, check modifiers, derived-stat coef
 soft caps, challenge ratings, encumbrance, character-level thresholds, kill XP, combat constants,
 and the day length live in `config/advancement.json`.
 
-**Games** lists the player's slots and provides park, play, delete, import, and recovery-code controls.
+**Games** lists the player's slots with each character's calling, class rank and stage, level, act,
+seed, and last-played time, and provides park, play, delete, import, and recovery-code controls.
 **Save now** confirms the current snapshot or pauses if the service cannot answer; failed saves pause
 input until the lease and save are confirmed. The save service keeps the server-confirmed snapshot and
 a separate unconfirmed local tail, so a refresh loads only the confirmed state and offers an
 interrupted tail as a new slot. **Abandon** deletes the current server slot conditionally on the
-active lease and revision. I5 and I6 snapshots are read by the service and migrated by the client to
-the current I7 schema when loaded.
+active lease and revision. I5, I6, and I7 snapshots are read by the service and migrated by the
+client to the current I8 schema when loaded.
 
 ## Engineering team
 
@@ -129,8 +131,8 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. **I0 — Foundation** through **I7 —
-Abilities that grow** are delivered: the workspace and responsive shell; the seeded engine, portal
+The engineering team, process, and development plan are in place. **I0 — Foundation** through **I8 —
+Initial screens, skills, classes, and trees** are delivered: the workspace and responsive shell; the seeded engine, portal
 loop, Millbrook, the Under's cave network, and the discovered overmap; items, pack, equipment, and
 light; the SQLite-backed save service with hashed player recovery codes, sessions, isolated slots,
 revisions, leases and fencing, idempotent mutations, quotas, atomic switch/delete, server-confirmed
@@ -138,5 +140,8 @@ and unconfirmed local snapshots, pause/reconnect, Save now, the Games screen, an
 local save; monsters, AI, combat, HP, kill XP, character levels and insight, the day clock, beds and
 campfires, the combat log, and the run-end summary that clears only the active slot; then eleven
 uncapped abilities with challenge-scaled practice, Study, Reflect, Lift, Force, Sneak, Sprint,
-Climb/Vault, encumbrance, ability checks and derived stats, and the character sheet. The next step
-is **I8 — Initial screens, skills, classes, and trees** in [`docs/PLAN.md`](docs/PLAN.md).
+Climb/Vault, encumbrance, ability checks and derived stats, and the character sheet; then the
+new-game wizard, ten callings, fifteen skills with five-tier trees, insight picks, five-rank and
+five-stage class progression with favored-ability/skill XP, and the Adept specialization choice.
+The next step is **I9 — Quests, dialogue, and the social and field callings** in
+[`docs/PLAN.md`](docs/PLAN.md).

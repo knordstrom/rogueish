@@ -1,9 +1,10 @@
-export const SAVE_SCHEMA_VERSION = 4;
-export const PREVIOUS_SAVE_SCHEMA_VERSION = 3;
+export const SAVE_SCHEMA_VERSION = 5;
+export const PREVIOUS_SAVE_SCHEMA_VERSION = 4;
+export const I6_SAVE_SCHEMA_VERSION = 3;
 export const I5_SAVE_SCHEMA_VERSION = 2;
 export const LEGACY_SAVE_SCHEMA_VERSION = 1;
 export const GENERATOR_VERSION = 6;
-export const CONTENT_VERSION = 6;
+export const CONTENT_VERSION = 7;
 
 export interface SaveEnvelope<TGame = unknown> {
   schemaVersion: number;
@@ -42,9 +43,12 @@ export function validateSaveEnvelope(
     ((value.schemaVersion === I5_SAVE_SCHEMA_VERSION &&
       value.generatorVersion === 4 &&
       value.contentVersion === 4) ||
-      (value.schemaVersion === PREVIOUS_SAVE_SCHEMA_VERSION &&
+      (value.schemaVersion === I6_SAVE_SCHEMA_VERSION &&
         value.generatorVersion === 5 &&
-        value.contentVersion === 5));
+        value.contentVersion === 5) ||
+      (value.schemaVersion === PREVIOUS_SAVE_SCHEMA_VERSION &&
+        value.generatorVersion === 6 &&
+        value.contentVersion === 6));
 
   if ((!current && !legacy) || typeof value.savedAt !== "string") {
     return { ok: false, error: "save envelope versions are unsupported" };
@@ -101,6 +105,28 @@ export function validateSaveEnvelope(
     (character.insight as number) >= 0 &&
     Number.isInteger(character.kills) &&
     (character.kills as number) >= 0 &&
+    typeof character.name === "string" &&
+    character.name.length > 0 &&
+    typeof character.calling === "string" &&
+    Number.isInteger(character.classRank) &&
+    (character.classRank as number) >= 1 &&
+    Number.isInteger(character.classStage) &&
+    (character.classStage as number) >= 1 &&
+    Number.isInteger(character.classXp) &&
+    (character.classXp as number) >= 0 &&
+    (character.specialization === null || typeof character.specialization === "string") &&
+    record(character.skills) &&
+    Object.values(character.skills).every(
+      (skill) =>
+        record(skill) &&
+        Number.isInteger(skill.level) &&
+        (skill.level as number) >= 1 &&
+        Number.isInteger(skill.practice) &&
+        (skill.practice as number) >= 0 &&
+        record(skill.picks) &&
+        record(skill.picks.regular) &&
+        Array.isArray(skill.picks.insight),
+    ) &&
     record(character.abilities) &&
     Object.values(character.abilities).every(
       (ability) =>

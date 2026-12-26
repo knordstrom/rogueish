@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { GameLimits, LeaseInfo, SlotSummary } from "@rogueish/shared";
+import { ADVANCEMENT } from "../content/advancement";
+import { CALLINGS } from "../content/callings";
 import type { RemoteSaveStatus } from "../platform/RemoteSaveController";
 
 type GamesScreenProps = {
@@ -183,6 +185,26 @@ export function GamesScreen({
               const leasedByOther =
                 lease?.slotId === slot.id && lease.clientInstanceId !== currentClientInstanceId;
 
+              const calling =
+                slot.calling && slot.calling in CALLINGS
+                  ? CALLINGS[slot.calling as keyof typeof CALLINGS]
+                  : null;
+              const rank =
+                slot.classRank !== undefined
+                  ? ADVANCEMENT.classes.ranks[slot.classRank - 1]
+                  : undefined;
+              const classParts = [
+                slot.characterName && slot.characterName !== slot.label
+                  ? slot.characterName
+                  : undefined,
+                calling?.name,
+                rank && slot.classStage !== undefined
+                  ? `${rank} stage ${slot.classStage}`
+                  : undefined,
+                slot.level !== undefined ? `Level ${slot.level}` : undefined,
+                slot.act !== undefined ? `Act ${slot.act}` : undefined,
+              ].filter((part): part is string => Boolean(part));
+
               return (
                 <li
                   key={slot.id}
@@ -192,6 +214,9 @@ export function GamesScreen({
                   <div className="games-card-main">
                     <div>
                       <h3>{slot.label}</h3>
+                      {classParts.length > 0 ? (
+                        <p className="site-kind game-class-line">{classParts.join(" · ")}</p>
+                      ) : null}
                       <p className="site-kind">
                         {slot.area} · Turn {slot.turn} · Seed {slot.seed}
                       </p>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ABILITY_IDS } from "../../src/content/abilities";
 import { ADVANCEMENT } from "../../src/content/advancement";
-import { maxHpForAbilityScores } from "../../src/engine/abilities";
+import { maxHpForCharacter } from "../../src/engine/classes";
+import { SKILL_IDS } from "../../src/content/skills";
 import { getMonsterDefinition } from "../../src/content/monsters";
 import { dispatch } from "../../src/engine/commands";
 import { createGame, equipInventoryItem, isPlayerAlive, moveGame } from "../../src/engine/game";
@@ -30,9 +31,20 @@ function assertInvariants(state: GameState, previous: GameState): void {
   expect(state.character.xp).toBeGreaterThanOrEqual(0);
   expect(state.character.hp).toBeGreaterThanOrEqual(0);
   expect(state.character.hp).toBeLessThanOrEqual(state.character.maxHp);
-  expect(state.character.maxHp).toBe(
-    maxHpForAbilityScores(state.character.level, state.character.abilities),
-  );
+  expect(state.character.maxHp).toBe(maxHpForCharacter(state.character));
+  expect(state.character.classRank).toBeGreaterThanOrEqual(1);
+  expect(state.character.classRank).toBeLessThanOrEqual(ADVANCEMENT.classes.ranks.length);
+  expect(state.character.classStage).toBeGreaterThanOrEqual(1);
+  expect(state.character.classStage).toBeLessThanOrEqual(ADVANCEMENT.classes.stagesPerRank);
+  expect(state.character.classXp).toBeGreaterThanOrEqual(0);
+  for (const skill of SKILL_IDS) {
+    const progress = state.character.skills[skill];
+    expect(progress.level).toBeGreaterThanOrEqual(1);
+    expect(progress.level).toBeLessThanOrEqual(ADVANCEMENT.skills.maxLevel);
+    expect(progress.practice).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(progress.level)).toBe(true);
+    expect(Number.isInteger(progress.practice)).toBe(true);
+  }
   for (const ability of ABILITY_IDS) {
     const progress = state.character.abilities[ability];
     expect(Number.isInteger(progress.value)).toBe(true);

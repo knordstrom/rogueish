@@ -2,6 +2,7 @@ import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
+  I6_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -9,11 +10,17 @@ import {
 import type { SaveEnvelope as SharedSaveEnvelope } from "@rogueish/shared";
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
 import { ABILITY_IDS } from "../content/abilities";
+import { getSkillInfo, getSkillNode, SKILL_IDS } from "../content/skills";
+import { CALLINGS } from "../content/callings";
+import { validateCharacterName } from "../engine/creation";
 import { getItemDefinition, QUALITY_NAMES } from "../content/items";
 import type { EquipSlot, ItemQuality } from "../content/items";
 import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
 import type { SpawnedMonster } from "../content/monsters";
 import { createAbilityScores, maxHpForAbilityScores } from "../engine/abilities";
+import { isCallingId } from "../engine/creation";
+import { maxHpForCharacter } from "../engine/classes";
+import { createSkillStates } from "../engine/skills";
 import type { AbilityScores } from "../engine/abilities";
 import { createCharacter, createClock } from "../engine/character";
 import type { CharacterState, ClockState, LogEntry } from "../engine/character";
@@ -226,10 +233,129 @@ function isAbilityScores(value: unknown): value is AbilityScores {
   });
 }
 
-function isCharacterState(value: unknown): value is CharacterState {
-  if (!isRecord(value) || !isAbilityScores(value.abilities)) {
+function isSkillState(skillId: (typeof SKILL_IDS)[number], value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.picks)) {
     return false;
   }
+
+  const info = getSkillInfo(skillId);
+
+  if (
+    !info ||
+    !isInteger(value.level) ||
+    value.level < 1 ||
+    value.level > ADVANCEMENT.skills.maxLevel ||
+    !isInteger(value.practice) ||
+    value.practice < 0 ||
+    !isRecord(value.picks.regular) ||
+    !Array.isArray(value.picks.insight) ||
+    !value.picks.insight.every((entry) => typeof entry === "string")
+  ) {
+    return false;
+  }
+
+  if (
+    value.level < ADVANCEMENT.skills.maxLevel &&
+    value.practice >= (ADVANCEMENT.skills.levelCosts[value.level - 1] ?? Number.POSITIVE_INFINITY)
+  ) {
+    return false;
+  }
+
+  const regular = value.picks.regular;
+  const regularIds = Object.values(regular).filter(
+    (entry): entry is string => typeof entry === "string",
+  );
+  const insightIds = value.picks.insight as string[];
+  const allPicked = [...regularIds, ...insightIds];
+
+  if (new Set(allPicked).size !== allPicked.length) {
+    return false;
+  }
+
+  for (const [tierKey, nodeId] of Object.entries(regular)) {
+    if (typeof nodeId !== "string") {
+      return false;
+    }
+
+    const node = getSkillNode(nodeId);
+
+    if (
+      !node ||
+      node.skill !== skillId ||
+      node.tier !== Number(tierKey) ||
+      value.level < ADVANCEMENT.skills.tierLevels[node.tier - 1]!
+    ) {
+      return false;
+    }
+  }
+
+  for (const nodeId of insightIds) {
+    const node = getSkillNode(nodeId);
+
+    if (
+      !node ||
+      node.skill !== skillId ||
+      value.level < ADVANCEMENT.skills.tierLevels[node.tier - 1]! ||
+      info.exclusiveTiers.includes(node.tier)
+    ) {
+      return false;
+    }
+
+    if (regular[String(node.tier)] === undefined) {
+      const insightInTier = insightIds.filter((id) => getSkillNode(id)?.tier === node.tier);
+
+      if (insightInTier.length >= 2) {
+        return false;
+      }
+    }
+  }
+
+  return allPicked.every((nodeId) => {
+    const node = getSkillNode(nodeId);
+    return node?.prerequisites.every((prerequisite) => allPicked.includes(prerequisite));
+  });
+}
+
+function isSkillStates(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return SKILL_IDS.every((skillId) => isSkillState(skillId, value[skillId]));
+}
+
+function isCharacterState(value: unknown): value is CharacterState {
+  if (
+    !isRecord(value) ||
+    !isAbilityScores(value.abilities) ||
+    !isSkillStates(value.skills) ||
+    typeof value.name !== "string" ||
+    !validateCharacterName(value.name).ok ||
+    !isCallingId(value.calling) ||
+    !isInteger(value.classRank) ||
+    value.classRank < 1 ||
+    value.classRank > ADVANCEMENT.classes.ranks.length ||
+    !isInteger(value.classStage) ||
+    value.classStage < 1 ||
+    value.classStage > ADVANCEMENT.classes.stagesPerRank ||
+    !isInteger(value.classXp) ||
+    value.classXp < 0 ||
+    !(value.specialization === null || typeof value.specialization === "string")
+  ) {
+    return false;
+  }
+
+  if (value.specialization !== null) {
+    const specialization = CALLINGS[value.calling].specializations.find(
+      (entry) => entry.id === value.specialization,
+    );
+
+    if (!specialization || value.classRank < ADVANCEMENT.classes.specializationRankIndex + 1) {
+      return false;
+    }
+  }
+
+  const maxHp = maxHpForCharacter(value as unknown as CharacterState);
 
   return (
     isInteger(value.level) &&
@@ -240,7 +366,7 @@ function isCharacterState(value: unknown): value is CharacterState {
     isInteger(value.hp) &&
     value.hp >= 0 &&
     isInteger(value.maxHp) &&
-    value.maxHp === maxHpForAbilityScores(value.level, value.abilities) &&
+    value.maxHp === maxHp &&
     value.hp <= value.maxHp &&
     isInteger(value.insight) &&
     value.insight >= 0 &&
@@ -522,6 +648,33 @@ function migrateToI7Game(game: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+function migrateToI8Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.character)) {
+    return null;
+  }
+
+  const source = game.character;
+  const nameValidation = validateCharacterName(source.name);
+  const name = nameValidation.ok ? nameValidation.value : "Wanderer";
+  const calling = isCallingId(source.calling) ? source.calling : "scholar";
+  const skills = isSkillStates(source.skills) ? source.skills : createSkillStates();
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    character: {
+      ...source,
+      name,
+      calling,
+      classRank: isInteger(source.classRank) ? source.classRank : 1,
+      classStage: isInteger(source.classStage) ? source.classStage : 1,
+      classXp: isInteger(source.classXp) ? source.classXp : 0,
+      specialization: typeof source.specialization === "string" ? source.specialization : null,
+      skills,
+    },
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -554,6 +707,7 @@ export function parseSave(value: unknown): SaveParseResult {
     if (
       value.schemaVersion !== LEGACY_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I5_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I6_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
@@ -586,12 +740,26 @@ export function parseSave(value: unknown): SaveParseResult {
       game = migrated;
     }
 
-    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+    if (value.schemaVersion <= I6_SAVE_SCHEMA_VERSION) {
       if (!isRecord(game)) {
         return reject("legacy save cannot be migrated");
       }
 
       const migrated = migrateToI7Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI8Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

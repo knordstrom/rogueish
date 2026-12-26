@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITY_IDS } from "../../src/content/abilities";
+import { CALLING_IDS } from "../../src/content/callings";
 import {
   ADVANCEMENT,
   ADVANCEMENT_VERSION,
@@ -22,7 +23,7 @@ import {
 describe("advancement configuration", () => {
   it("is valid, covers every level, and exposes the level curve", () => {
     expect(validateAdvancementConfig(ADVANCEMENT)).toEqual([]);
-    expect(ADVANCEMENT_VERSION).toBe(2);
+    expect(ADVANCEMENT_VERSION).toBe(3);
 
     const { startingLevel, maxLevel, levelThresholds } = ADVANCEMENT.character;
     expect(levelThresholds).toHaveLength(maxLevel - startingLevel + 1);
@@ -72,6 +73,47 @@ describe("advancement configuration", () => {
       expect(abilities.baseline[ability]).toBeLessThanOrEqual(abilities.creationCap);
     }
   });
+
+  it("declares the I8 skill and class invariants", () => {
+    const skills = ADVANCEMENT.skills;
+    expect(skills.maxLevel).toBe(10);
+    expect(skills.levelCosts).toHaveLength(skills.maxLevel - 1);
+    expect(skills.tierLevels).toEqual([2, 4, 6, 8, 10]);
+    expect(skills.bonusPerLevel).toBeGreaterThan(0);
+    expect(skills.nodeCheckBonuses).toHaveLength(5);
+    expect(skills.training.maxPracticePerAction).toBeGreaterThan(0);
+
+    const classes = ADVANCEMENT.classes;
+    expect(classes.stagesPerRank).toBe(5);
+    expect(classes.ranks).toEqual(["Novice", "Initiate", "Adept", "Master", "Grandmaster"]);
+    expect(classes.specializationRankIndex).toBe(2);
+    expect(classes.stageXpMultiplier).toBe(1.5);
+    expect(classes.stageBenefit.maxHp).toBeGreaterThanOrEqual(0);
+    expect(classes.rankBenefit.maxHp).toBeGreaterThanOrEqual(0);
+    expect(classes.specializationBenefit.maxHp).toBeGreaterThanOrEqual(0);
+    expect(classes.classXp.rankMultipliers).toHaveLength(5);
+    expect(classes.classXp.contentTierMultipliers.length).toBeGreaterThan(0);
+
+    expect(Object.keys(classes.callings).sort()).toEqual([...CALLING_IDS].sort());
+
+    for (const calling of CALLING_IDS) {
+      const config = classes.callings[calling]!;
+      let headroom = 0;
+
+      for (const ability of ABILITY_IDS) {
+        const baseline = config.baseline[ability];
+        expect(baseline).toBeGreaterThanOrEqual(1);
+        expect(baseline).toBeLessThanOrEqual(ADVANCEMENT.abilities.creationCap);
+        headroom += ADVANCEMENT.abilities.creationCap - baseline;
+      }
+
+      expect(config.creationPool).toBeGreaterThanOrEqual(0);
+      expect(config.creationPool).toBeLessThanOrEqual(headroom);
+      expect(config.stageXpBase).toBeGreaterThan(0);
+      expect(config.classXpMultiplier).toBeGreaterThan(0);
+    }
+  });
+
   it("rejects malformed configuration fields", () => {
     expect(validateAdvancementConfig(null)).toEqual(["advancement config must be an object"]);
     expect(validateAdvancementConfig([])).toEqual(["advancement config must be an object"]);
@@ -214,6 +256,117 @@ describe("advancement configuration", () => {
         abilities: {
           ...base.abilities,
           challenges: { ...base.abilities.challenges, explore: { perDepth: -1 } },
+        },
+      },
+      { ...base, skills: undefined },
+      { ...base, skills: { ...base.skills, maxLevel: 0 } },
+      { ...base, skills: { ...base.skills, levelCosts: [20] } },
+      { ...base, skills: { ...base.skills, tierLevels: [2, 4, 6, 8] } },
+      { ...base, skills: { ...base.skills, tierLevels: [2, 4, 6, 8, 6] } },
+      { ...base, skills: { ...base.skills, bonusPerLevel: -1 } },
+      { ...base, skills: { ...base.skills, bonusPerLevel: 0 } },
+      { ...base, skills: { ...base.skills, nodeCheckBonuses: [1, 1, 1, 1] } },
+      {
+        ...base,
+        skills: {
+          ...base.skills,
+          training: { ...base.skills.training, practicePerPoint: 0 },
+        },
+      },
+      { ...base, classes: undefined },
+      { ...base, classes: { ...base.classes, stagesPerRank: 4 } },
+      { ...base, classes: { ...base.classes, ranks: ["Novice"] } },
+      { ...base, classes: { ...base.classes, specializationRankIndex: 5 } },
+      { ...base, classes: { ...base.classes, stageXpMultiplier: 1 } },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          stageBenefit: { maxHp: -1 },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          classXp: { ...base.classes.classXp, favoredSkill: 0 },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          classXp: { ...base.classes.classXp, rankMultipliers: [1, 1, 1, 1] },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          classXp: { ...base.classes.classXp, contentTierMultipliers: [] },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          callings: {
+            ...base.classes.callings,
+            unknown: base.classes.callings.tinkerer!,
+          },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          callings: {
+            ...base.classes.callings,
+            tinkerer: { ...base.classes.callings.tinkerer!, stageXpBase: 0 },
+          },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          callings: {
+            ...base.classes.callings,
+            tinkerer: { ...base.classes.callings.tinkerer!, creationPool: -1 },
+          },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          callings: {
+            ...base.classes.callings,
+            tinkerer: { ...base.classes.callings.tinkerer!, creationPool: 1000 },
+          },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          callings: {
+            ...base.classes.callings,
+            tinkerer: {
+              ...base.classes.callings.tinkerer!,
+              baseline: { ...base.classes.callings.tinkerer!.baseline, strength: 0 },
+            },
+          },
+        },
+      },
+      {
+        ...base,
+        classes: {
+          ...base.classes,
+          callings: {
+            ...base.classes.callings,
+            tinkerer: { ...base.classes.callings.tinkerer!, classXpMultiplier: 0 },
+          },
         },
       },
     ];

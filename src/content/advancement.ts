@@ -1,5 +1,6 @@
 import raw from "../../config/advancement.json";
 import { ABILITY_IDS } from "./abilities";
+import { CALLING_IDS } from "./callings";
 import type { AbilityId } from "./abilities";
 
 export type XpTier = "vermin" | "beast" | "brute" | "horror";
@@ -68,6 +69,52 @@ export interface AbilityChallengeConfig {
   explore: { perDepth: number };
 }
 
+export interface SkillTrainingConfig {
+  challengeBase: number;
+  challengePerLevel: number;
+  challengeWindow: number;
+  practicePerPoint: number;
+  maxPracticePerAction: number;
+}
+
+export interface SkillsConfig {
+  maxLevel: number;
+  levelCosts: number[];
+  tierLevels: number[];
+  bonusPerLevel: number;
+  nodeCheckBonuses: number[];
+  training: SkillTrainingConfig;
+}
+
+export interface ClassBenefitConfig {
+  maxHp: number;
+}
+
+export interface CallingProgressConfig {
+  stageXpBase: number;
+  creationPool: number;
+  classXpMultiplier: number;
+  baseline: Record<AbilityId, number>;
+}
+
+export interface ClassesConfig {
+  stagesPerRank: number;
+  ranks: string[];
+  specializationRankIndex: number;
+  stageXpMultiplier: number;
+  stageBenefit: ClassBenefitConfig;
+  rankBenefit: ClassBenefitConfig;
+  specializationBenefit: ClassBenefitConfig;
+  classXp: {
+    favoredAbility: number;
+    favoredSkill: number;
+    signatureAction: number;
+    rankMultipliers: number[];
+    contentTierMultipliers: number[];
+  };
+  callings: Record<string, CallingProgressConfig>;
+}
+
 export interface AdvancementConfig {
   version: number;
   character: {
@@ -103,6 +150,8 @@ export interface AdvancementConfig {
     encumbrance: EncumbranceConfig;
     challenges: AbilityChallengeConfig;
   };
+  skills: SkillsConfig;
+  classes: ClassesConfig;
 }
 
 export const ADVANCEMENT = raw as unknown as AdvancementConfig;
@@ -404,6 +453,220 @@ function validateAbilities(value: unknown, errors: string[]): void {
   }
 }
 
+function validateSkills(value: unknown, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push("skills config is required");
+    return;
+  }
+
+  const skills = value as Partial<SkillsConfig>;
+
+  if (!Number.isInteger(skills.maxLevel) || (skills.maxLevel ?? 0) < 1) {
+    errors.push("skills.maxLevel must be a positive integer");
+  }
+
+  if (
+    !Array.isArray(skills.levelCosts) ||
+    skills.levelCosts.length !== (skills.maxLevel ?? 0) - 1
+  ) {
+    errors.push("skills.levelCosts must cover every level-up");
+  } else {
+    for (const cost of skills.levelCosts) {
+      if (!isFiniteNumber(cost) || cost <= 0) {
+        errors.push("skills.levelCosts must be positive");
+        break;
+      }
+    }
+  }
+
+  if (
+    !Array.isArray(skills.tierLevels) ||
+    skills.tierLevels.length !== 5 ||
+    !skills.tierLevels.every(
+      (level) => Number.isInteger(level) && level >= 1 && level <= (skills.maxLevel ?? 0),
+    ) ||
+    skills.tierLevels.some(
+      (level, index) => index > 0 && level <= (skills.tierLevels ?? [])[index - 1]!,
+    )
+  ) {
+    errors.push("skills.tierLevels must list five increasing levels within maxLevel");
+  }
+
+  if (!isFiniteNumber(skills.bonusPerLevel) || skills.bonusPerLevel <= 0) {
+    errors.push("skills.bonusPerLevel must be positive");
+  }
+
+  if (
+    !Array.isArray(skills.nodeCheckBonuses) ||
+    skills.nodeCheckBonuses.length !== 5 ||
+    !skills.nodeCheckBonuses.every((bonus) => isFiniteNumber(bonus) && bonus >= 0)
+  ) {
+    errors.push("skills.nodeCheckBonuses must list five non-negative tier bonuses");
+  }
+
+  if (!isRecord(skills.training)) {
+    errors.push("skills.training is required");
+  } else {
+    const training = skills.training;
+    const nonNegative = ["challengeBase", "challengePerLevel", "challengeWindow"] as const;
+    const positive = ["practicePerPoint", "maxPracticePerAction"] as const;
+
+    for (const key of nonNegative) {
+      if (!isFiniteNumber(training[key]) || training[key] < 0) {
+        errors.push(`skills.training.${key} must be non-negative`);
+      }
+    }
+
+    for (const key of positive) {
+      if (!isFiniteNumber(training[key]) || training[key] <= 0) {
+        errors.push(`skills.training.${key} must be positive`);
+      }
+    }
+  }
+}
+
+function validateClassBenefits(value: unknown, label: string, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push(`${label} is required`);
+    return;
+  }
+
+  if (!Number.isInteger(value.maxHp) || (value.maxHp as number) < 0) {
+    errors.push(`${label}.maxHp must be a non-negative integer`);
+  }
+}
+
+function validateClasses(value: unknown, errors: string[], creationCap: number | undefined): void {
+  if (!isRecord(value)) {
+    errors.push("classes config is required");
+    return;
+  }
+
+  const classes = value as Partial<ClassesConfig>;
+
+  if (classes.stagesPerRank !== 5) {
+    errors.push("classes.stagesPerRank must be 5");
+  }
+
+  if (
+    !Array.isArray(classes.ranks) ||
+    classes.ranks.length !== 5 ||
+    !classes.ranks.every((rank) => typeof rank === "string" && rank.length > 0)
+  ) {
+    errors.push("classes.ranks must list five named ranks");
+  }
+
+  if (
+    !Number.isInteger(classes.specializationRankIndex) ||
+    (classes.specializationRankIndex ?? -1) < 0 ||
+    (classes.specializationRankIndex ?? 99) >= (classes.ranks?.length ?? 0)
+  ) {
+    errors.push("classes.specializationRankIndex must identify a rank");
+  }
+
+  if (!isFiniteNumber(classes.stageXpMultiplier) || classes.stageXpMultiplier <= 1) {
+    errors.push("classes.stageXpMultiplier must be greater than 1");
+  }
+
+  validateClassBenefits(classes.stageBenefit, "classes.stageBenefit", errors);
+  validateClassBenefits(classes.rankBenefit, "classes.rankBenefit", errors);
+  validateClassBenefits(classes.specializationBenefit, "classes.specializationBenefit", errors);
+
+  if (!isRecord(classes.classXp)) {
+    errors.push("classes.classXp is required");
+  } else {
+    const awards = classes.classXp;
+
+    for (const key of ["favoredAbility", "favoredSkill", "signatureAction"] as const) {
+      if (!isFiniteNumber(awards[key]) || awards[key] <= 0) {
+        errors.push(`classes.classXp.${key} must be positive`);
+      }
+    }
+
+    if (
+      !Array.isArray(awards.rankMultipliers) ||
+      awards.rankMultipliers.length !== (classes.ranks?.length ?? 0) ||
+      !awards.rankMultipliers.every((multiplier) => isFiniteNumber(multiplier) && multiplier > 0)
+    ) {
+      errors.push("classes.classXp.rankMultipliers must cover every rank");
+    }
+
+    if (
+      !Array.isArray(awards.contentTierMultipliers) ||
+      awards.contentTierMultipliers.length === 0 ||
+      !awards.contentTierMultipliers.every(
+        (multiplier) => isFiniteNumber(multiplier) && multiplier > 0,
+      )
+    ) {
+      errors.push("classes.classXp.contentTierMultipliers must be positive");
+    }
+  }
+
+  if (!isRecord(classes.callings)) {
+    errors.push("classes.callings is required");
+  } else {
+    const callings = classes.callings as Record<string, unknown>;
+
+    for (const calling of Object.keys(callings)) {
+      if (!(CALLING_IDS as readonly string[]).includes(calling)) {
+        errors.push(`classes.callings.${calling} is not a known calling`);
+      }
+    }
+
+    for (const calling of CALLING_IDS) {
+      const entry = callings[calling];
+
+      if (!isRecord(entry)) {
+        errors.push(`classes.callings.${calling} is required`);
+        continue;
+      }
+
+      if (!Number.isInteger(entry.stageXpBase) || (entry.stageXpBase as number) <= 0) {
+        errors.push(`classes.callings.${calling}.stageXpBase must be positive`);
+      }
+
+      if (!Number.isInteger(entry.creationPool) || (entry.creationPool as number) < 0) {
+        errors.push(`classes.callings.${calling}.creationPool must be non-negative`);
+      }
+
+      if (!isFiniteNumber(entry.classXpMultiplier) || (entry.classXpMultiplier as number) <= 0) {
+        errors.push(`classes.callings.${calling}.classXpMultiplier must be positive`);
+      }
+
+      if (!isRecord(entry.baseline)) {
+        errors.push(`classes.callings.${calling}.baseline is required`);
+        continue;
+      }
+
+      let headroom = 0;
+      let baselineValid = true;
+
+      for (const ability of ABILITY_IDS) {
+        const baseline = entry.baseline[ability];
+
+        if (
+          !Number.isInteger(baseline) ||
+          (baseline as number) < 1 ||
+          (creationCap !== undefined && (baseline as number) > creationCap)
+        ) {
+          errors.push(`classes.callings.${calling}.baseline.${ability} is invalid`);
+          baselineValid = false;
+        } else {
+          headroom += (creationCap ?? 20) - (baseline as number);
+        }
+      }
+
+      if (
+        baselineValid &&
+        Number.isInteger(entry.creationPool) &&
+        (entry.creationPool as number) > headroom
+      ) {
+        errors.push(`classes.callings.${calling}.creationPool exceeds available headroom`);
+      }
+    }
+  }
+}
+
 export function validateAdvancementConfig(value: unknown): string[] {
   const errors: string[] = [];
 
@@ -416,6 +679,7 @@ export function validateAdvancementConfig(value: unknown): string[] {
   const xp = config.xp;
   const combat = config.combat;
   const time = config.time;
+  const creationCap = config.abilities?.creationCap;
 
   if (
     typeof config.version !== "number" ||
@@ -519,6 +783,8 @@ export function validateAdvancementConfig(value: unknown): string[] {
   }
 
   validateAbilities(config.abilities, errors);
+  validateSkills(config.skills, errors);
+  validateClasses(config.classes, errors, creationCap);
 
   return errors;
 }

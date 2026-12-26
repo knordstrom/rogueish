@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "character": {
     "startingLevel": 1,
     "maxLevel": 20,
@@ -142,6 +142,224 @@
       },
       "explore": {
         "perDepth": 1
+      }
+    }
+  },
+  "skills": {
+    "maxLevel": 10,
+    "levelCosts": [20, 40, 70, 110, 160, 220, 290, 370, 460],
+    "tierLevels": [2, 4, 6, 8, 10],
+    "bonusPerLevel": 1,
+    "nodeCheckBonuses": [1, 1, 2, 2, 3],
+    "training": {
+      "challengeBase": 10,
+      "challengePerLevel": 1,
+      "challengeWindow": 4,
+      "practicePerPoint": 2,
+      "maxPracticePerAction": 12
+    }
+  },
+  "classes": {
+    "stagesPerRank": 5,
+    "ranks": ["Novice", "Initiate", "Adept", "Master", "Grandmaster"],
+    "specializationRankIndex": 2,
+    "stageXpMultiplier": 1.5,
+    "stageBenefit": {
+      "maxHp": 1
+    },
+    "rankBenefit": {
+      "maxHp": 2
+    },
+    "specializationBenefit": {
+      "maxHp": 2
+    },
+    "classXp": {
+      "favoredAbility": 4,
+      "favoredSkill": 6,
+      "signatureAction": 12,
+      "rankMultipliers": [1, 1.25, 1.5, 1.75, 2],
+      "contentTierMultipliers": [1, 1.25, 1.5, 1.75, 2]
+    },
+    "callings": {
+      "tinkerer": {
+        "stageXpBase": 8,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 8,
+          "dexterity": 12,
+          "agility": 9,
+          "speed": 10,
+          "healthiness": 9,
+          "musicality": 8,
+          "intelligence": 13,
+          "wisdom": 10,
+          "luck": 10,
+          "charisma": 9,
+          "looks": 8
+        }
+      },
+      "hearth_cook": {
+        "stageXpBase": 9,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 10,
+          "dexterity": 9,
+          "agility": 9,
+          "speed": 10,
+          "healthiness": 13,
+          "musicality": 9,
+          "intelligence": 10,
+          "wisdom": 12,
+          "luck": 9,
+          "charisma": 10,
+          "looks": 10
+        }
+      },
+      "hobby_alchemist": {
+        "stageXpBase": 10,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 8,
+          "dexterity": 11,
+          "agility": 9,
+          "speed": 9,
+          "healthiness": 9,
+          "musicality": 8,
+          "intelligence": 13,
+          "wisdom": 13,
+          "luck": 10,
+          "charisma": 9,
+          "looks": 9
+        }
+      },
+      "curio_keeper": {
+        "stageXpBase": 11,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 8,
+          "dexterity": 10,
+          "agility": 9,
+          "speed": 9,
+          "healthiness": 9,
+          "musicality": 12,
+          "intelligence": 10,
+          "wisdom": 13,
+          "luck": 10,
+          "charisma": 10,
+          "looks": 11
+        }
+      },
+      "garage_smith": {
+        "stageXpBase": 9,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 13,
+          "dexterity": 11,
+          "agility": 9,
+          "speed": 9,
+          "healthiness": 12,
+          "musicality": 8,
+          "intelligence": 9,
+          "wisdom": 9,
+          "luck": 9,
+          "charisma": 9,
+          "looks": 9
+        }
+      },
+      "basement_fletcher": {
+        "stageXpBase": 10,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 10,
+          "dexterity": 13,
+          "agility": 11,
+          "speed": 10,
+          "healthiness": 9,
+          "musicality": 8,
+          "intelligence": 10,
+          "wisdom": 9,
+          "luck": 12,
+          "charisma": 8,
+          "looks": 9
+        }
+      },
+      "street_musician": {
+        "stageXpBase": 9,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 9,
+          "dexterity": 10,
+          "agility": 10,
+          "speed": 9,
+          "healthiness": 9,
+          "musicality": 13,
+          "intelligence": 9,
+          "wisdom": 9,
+          "luck": 10,
+          "charisma": 13,
+          "looks": 12
+        }
+      },
+      "scholar": {
+        "stageXpBase": 10,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 8,
+          "dexterity": 9,
+          "agility": 9,
+          "speed": 9,
+          "healthiness": 9,
+          "musicality": 9,
+          "intelligence": 13,
+          "wisdom": 13,
+          "luck": 9,
+          "charisma": 9,
+          "looks": 8
+        }
+      },
+      "athlete": {
+        "stageXpBase": 9,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 13,
+          "dexterity": 10,
+          "agility": 13,
+          "speed": 13,
+          "healthiness": 12,
+          "musicality": 8,
+          "intelligence": 8,
+          "wisdom": 8,
+          "luck": 9,
+          "charisma": 9,
+          "looks": 9
+        }
+      },
+      "scrounger": {
+        "stageXpBase": 10,
+        "creationPool": 8,
+        "classXpMultiplier": 1,
+        "baseline": {
+          "strength": 9,
+          "dexterity": 11,
+          "agility": 12,
+          "speed": 11,
+          "healthiness": 9,
+          "musicality": 8,
+          "intelligence": 10,
+          "wisdom": 9,
+          "luck": 12,
+          "charisma": 11,
+          "looks": 10
+        }
       }
     }
   }

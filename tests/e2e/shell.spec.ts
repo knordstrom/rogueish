@@ -5,9 +5,21 @@ async function waitForSaved(page: Page) {
   await expect(page.getByTestId("sync-status")).toHaveText("Saved");
 }
 
-async function startNewRun(page: Page) {
+async function completeNewGameWizard(page: Page, name: string, calling = "Hearth Cook") {
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  await dialog.getByRole("textbox", { name: "Character name" }).fill(name);
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: calling }).click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: "Spend remaining" }).click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: "Start run" }).click();
+}
+
+async function startNewRun(page: Page, name = "Run 1", calling = "Hearth Cook") {
   await expect(page.getByRole("button", { name: "New game" })).toBeEnabled();
   await page.getByRole("button", { name: "New game" }).click();
+  await completeNewGameWizard(page, name, calling);
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
   await expect(page.getByTestId("games-button")).toBeEnabled();
 }
@@ -161,9 +173,7 @@ test("a player can keep two slots and switch between them", async ({ page }) => 
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
   await waitForSaved(page);
 
-  await page.getByRole("button", { name: "New game" }).click();
-  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
-  await expect(page.getByTestId("games-button")).toBeEnabled();
+  await startNewRun(page, "Run 2");
   await waitForSaved(page);
 
   await page.getByTestId("games-button").click();
@@ -279,17 +289,16 @@ test("same-browser tabs cannot use a live lease", async ({ page }) => {
 
 test("slot quota is reported and the current run stays playable", async ({ page }) => {
   await page.goto("/");
-  await startNewRun(page);
-  await page.getByRole("button", { name: "New game" }).click();
-  await expect(page.getByTestId("games-button")).toBeEnabled();
-  await page.getByRole("button", { name: "New game" }).click();
-  await expect(page.getByTestId("games-button")).toBeEnabled();
+  await startNewRun(page, "Run 1");
+  await startNewRun(page, "Run 2");
+  await startNewRun(page, "Run 3");
   await waitForSaved(page);
 
   await page.getByTestId("games-button").click();
   const games = page.getByRole("dialog", { name: "Games" });
   await expect(games.getByTestId("game-slot")).toHaveCount(3);
   await games.getByRole("button", { name: "New game" }).click();
+  await completeNewGameWizard(page, "Run 4");
   await expect(games.getByText(/maximum number of slots/)).toBeVisible();
   await expect(games.getByTestId("game-slot")).toHaveCount(3);
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
@@ -376,8 +385,17 @@ test("studying at home raises Intelligence on the character sheet", async ({ pag
   const sidebar = page.getByTestId("tabbed-sidebar");
   await expect(sidebar.getByTestId("ability-intelligence")).toContainText("11");
   await expect(sidebar.getByTestId("character-sheet")).toContainText("no upgrade cap");
+  await expect(sidebar.getByTestId("skill-cooking")).toBeVisible();
+  await expect(sidebar.getByTestId("skill-lore")).toContainText("L2 · +1");
+  await sidebar.getByTestId("skill-lore").getByRole("button", { name: "Open Lore tree" }).click();
+
+  const tree = page.getByRole("dialog", { name: "Lore" });
+  await expect(tree).toBeVisible();
+  await tree.getByRole("button", { name: "Choose Lore: Keen Eye" }).click();
+  await tree.getByRole("button", { name: "Close" }).click();
+  await expect(sidebar.getByTestId("skill-lore")).toContainText("L2 · +2");
   await expectNoHorizontalOverflow(page);
 
   await page.getByRole("tab", { name: "Log" }).click();
-  await expect(sidebar.getByTestId("log-panel")).toContainText("You study the books.");
+  await expect(sidebar.getByTestId("log-panel")).toContainText(/study the books\./);
 });

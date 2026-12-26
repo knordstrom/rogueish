@@ -1,8 +1,23 @@
 import { ADVANCEMENT, levelForXp } from "../content/advancement";
 import { ABILITY_INFO } from "../content/abilities";
 import type { AbilityId } from "../content/abilities";
-import { createAbilityScores, maxHpForAbilityScores, trainAbilityScores } from "./abilities";
+import type { CallingId } from "../content/callings";
+import {
+  createAbilityScores,
+  createAbilityScoresFromValues,
+  maxHpForAbilityScores,
+  trainAbilityScores,
+} from "./abilities";
 import type { AbilityScores } from "./abilities";
+import { classHpBonus } from "./classes";
+import { createSkillStates } from "./skills";
+import type { SkillStates } from "./skills";
+
+export interface CharacterCreation {
+  name: string;
+  calling: CallingId;
+  abilities: Record<AbilityId, number>;
+}
 
 export interface CharacterState {
   level: number;
@@ -12,6 +27,13 @@ export interface CharacterState {
   insight: number;
   kills: number;
   abilities: AbilityScores;
+  name: string;
+  calling: CallingId;
+  classRank: number;
+  classStage: number;
+  classXp: number;
+  specialization: string | null;
+  skills: SkillStates;
 }
 
 export interface ClockState {
@@ -34,9 +56,11 @@ export interface ExperienceResult {
 
 const MAX_LOG_ENTRIES = 200;
 
-export function createCharacter(): CharacterState {
+export function createCharacter(creation?: CharacterCreation): CharacterState {
   const level = ADVANCEMENT.character.startingLevel;
-  const abilities = createAbilityScores();
+  const abilities = creation
+    ? createAbilityScoresFromValues(creation.abilities)
+    : createAbilityScores();
   const maxHp = maxHpForAbilityScores(level, abilities);
 
   return {
@@ -47,6 +71,13 @@ export function createCharacter(): CharacterState {
     insight: ADVANCEMENT.character.startingInsight,
     kills: 0,
     abilities,
+    name: creation?.name ?? "Wanderer",
+    calling: creation?.calling ?? "scholar",
+    classRank: 1,
+    classStage: 1,
+    classXp: 0,
+    specialization: null,
+    skills: createSkillStates(),
   };
 }
 
@@ -66,7 +97,7 @@ export function trainCharacterAbility(
     return { character, messages: [] };
   }
 
-  const maxHp = maxHpForAbilityScores(character.level, result.scores);
+  const maxHp = maxHpForAbilityScores(character.level, result.scores, classHpBonus(character));
   const gainedMaxHp = Math.max(0, maxHp - character.maxHp);
   const messages: string[] = [];
   const oldValue = character.abilities[ability].value;
@@ -124,7 +155,7 @@ export function gainExperience(character: CharacterState, amount: number): Exper
     return { character: { ...character, xp }, messages };
   }
 
-  const maxHp = maxHpForAbilityScores(level, character.abilities);
+  const maxHp = maxHpForAbilityScores(level, character.abilities, classHpBonus(character));
   const gainedMaxHp = Math.max(0, maxHp - character.maxHp);
   const insight =
     character.insight + (level - character.level) * ADVANCEMENT.character.insightPerLevel;

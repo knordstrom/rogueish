@@ -15,8 +15,11 @@ import {
   toggleSneakGame,
   unequipInventorySlot,
   activateInventoryItem,
+  chooseSkillNodeGame,
+  chooseSpecializationGame,
 } from "./game";
 import type { GameState } from "./game";
+import type { SkillId } from "../content/skills";
 import type { Equipment } from "./items";
 
 export type Command =
@@ -35,7 +38,14 @@ export type Command =
   | { type: "lift" }
   | { type: "force" }
   | { type: "sprint"; dx: number; dy: number }
-  | { type: "toggleSneak" };
+  | { type: "toggleSneak" }
+  | {
+      type: "chooseSkillNode";
+      skillId: SkillId;
+      nodeId: string;
+      mode: "regular" | "insight";
+    }
+  | { type: "chooseSpecialization"; specializationId: string };
 
 export function dispatch(state: GameState, command: Command): GameState {
   switch (command.type) {
@@ -71,5 +81,9 @@ export function dispatch(state: GameState, command: Command): GameState {
       return sprintGame(state, command.dx, command.dy);
     case "toggleSneak":
       return toggleSneakGame(state);
+    case "chooseSkillNode":
+      return chooseSkillNodeGame(state, command.skillId, command.nodeId, command.mode);
+    case "chooseSpecialization":
+      return chooseSpecializationGame(state, command.specializationId);
   }
 }
