@@ -1,0 +1,147 @@
+import { useEffect, useRef } from "react";
+import { buildDisplayGrid } from "../engine/display";
+import type { DisplayCell } from "../engine/display";
+import type { GameState } from "../engine/game";
+import { cameraTarget, CELL_SIZE, easeCamera } from "./camera";
+
+const FONT =
+  'bold 11px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+
+type GameCanvasProps = {
+  state: GameState | null;
+};
+
+function cellColor(cell: DisplayCell): string {
+  if (cell.tone === "remembered") {
+    return "#425567";
+  }
+
+  if (cell.kind === "player") {
+    return "#f4d06f";
+  }
+
+  if (cell.kind === "portal") {
+    return "#e6b45d";
+  }
+
+  return "#cfe0ef";
+}
+
+export function GameCanvas({ state }: GameCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+
+    if (!canvas || !context) {
+      return;
+    }
+
+    let viewportWidth = 0;
+    let viewportHeight = 0;
+    let frame = 0;
+    let lastTime = 0;
+    let cameraKey = "";
+    let camera = { x: 0, y: 0 };
+
+    const resize = () => {
+      const bounds = canvas.getBoundingClientRect();
+      const devicePixelRatio = window.devicePixelRatio || 1;
+      viewportWidth = bounds.width;
+      viewportHeight = bounds.height;
+      canvas.width = Math.max(1, Math.round(bounds.width * devicePixelRatio));
+      canvas.height = Math.max(1, Math.round(bounds.height * devicePixelRatio));
+      context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    };
+
+    const draw = (time: number) => {
+      const deltaSeconds = lastTime === 0 ? 0 : Math.min(0.05, (time - lastTime) / 1000);
+      const current = stateRef.current;
+      const devicePixelRatio = window.devicePixelRatio || 1;
+
+      lastTime = time;
+      context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+
+      if (!current || viewportWidth <= 0 || viewportHeight <= 0) {
+        context.clearRect(0, 0, viewportWidth, viewportHeight);
+        cameraKey = "";
+        camera = { x: 0, y: 0 };
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+
+      const area = current.areas[current.currentArea];
+      const target = cameraTarget(
+        current.player,
+        area.map.width,
+        area.map.height,
+        viewportWidth,
+        viewportHeight,
+        CELL_SIZE,
+      );
+      const nextCameraKey = `${current.seed}:${current.currentArea}`;
+
+      if (nextCameraKey !== cameraKey) {
+        cameraKey = nextCameraKey;
+        camera = target;
+      } else {
+        camera = easeCamera(camera, target, deltaSeconds);
+      }
+
+      context.fillStyle = "#070c11";
+      context.fillRect(0, 0, viewportWidth, viewportHeight);
+
+      const left = Math.floor(camera.x / CELL_SIZE);
+      const top = Math.floor(camera.y / CELL_SIZE);
+      const cols = Math.ceil(viewportWidth / CELL_SIZE) + 1;
+      const rows = Math.ceil(viewportHeight / CELL_SIZE) + 1;
+      const grid = buildDisplayGrid(current, { x: left, y: top, cols, rows });
+      const offsetX = left * CELL_SIZE - camera.x;
+      const offsetY = top * CELL_SIZE - camera.y;
+
+      context.font = FONT;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+
+      for (let row = 0; row < grid.length; row += 1) {
+        const cells = grid[row]!;
+
+        for (let column = 0; column < cells.length; column += 1) {
+          const cell = cells[column]!;
+
+          if (cell.tone === "hidden") {
+            continue;
+          }
+
+          context.fillStyle = cellColor(cell);
+          context.fillText(
+            cell.glyph,
+            offsetX + column * CELL_SIZE + CELL_SIZE / 2,
+            offsetY + row * CELL_SIZE + CELL_SIZE / 2,
+          );
+        }
+      }
+
+      frame = requestAnimationFrame(draw);
+    };
+
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    frame = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+
+  return (
+    <canvas ref={canvasRef} className="map-canvas" role="img" aria-label="Map viewport">
+      Map viewport
+    </canvas>
+  );
+}

@@ -1,22 +1,77 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 
+vi.mock("../../src/ui/GameCanvas", () => ({
+  GameCanvas: () => (
+    <canvas role="img" aria-label="Map viewport" data-testid="game-canvas">
+      Map viewport
+    </canvas>
+  ),
+}));
+
 describe("App shell", () => {
-  it("renders the header, map pane, and side panels", () => {
-    render(<App />);
+  it("renders the header, map pane, and side panels before a run", () => {
+    render(<App createSeed={() => 12345} />);
 
     expect(screen.getByRole("heading", { name: "rogueish" })).toBeInTheDocument();
     expect(screen.getByTestId("character-pane")).toBeInTheDocument();
     expect(screen.getByTestId("map-pane")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Map viewport" })).toBeInTheDocument();
     expect(screen.getByTestId("tabbed-sidebar")).toBeInTheDocument();
+    expect(screen.getByTestId("area-label")).toHaveTextContent("No run");
+    expect(screen.getByTestId("map-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("seed-label")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("area-label")).toHaveTextContent("No run");
+  });
+
+  it("starts a run, walks through the portal, and returns", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} />);
+
+    await user.click(screen.getByRole("button", { name: "New game" }));
+
+    expect(screen.getByTestId("area-label")).toHaveTextContent("Backyard");
+    expect(screen.getByTestId("seed-label")).toHaveTextContent("12345");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+    expect(screen.queryByTestId("map-empty")).not.toBeInTheDocument();
+
+    for (let step = 0; step < 38; step += 1) {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+    }
+
+    expect(screen.getByTestId("area-label")).toHaveTextContent("The Under");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 38");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+
+    expect(screen.getByTestId("area-label")).toHaveTextContent("Backyard");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 39");
+  });
+
+  it("ignores unbound and modified keys", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} />);
+
+    await user.click(screen.getByRole("button", { name: "New game" }));
+    fireEvent.keyDown(window, { key: "x" });
+    fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true });
+    fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });
+
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
   });
 
   it("switches between the sidebar panels", async () => {
     const user = userEvent.setup();
-    render(<App />);
+    render(<App createSeed={() => 12345} />);
 
     const panels = [
       ["Pack", "Inventory and equipment will appear here."],
