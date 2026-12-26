@@ -29,7 +29,10 @@ export type Tile =
   | "water"
   | "lantern"
   | "nest"
-  | "campfire";
+  | "campfire"
+  | "ledge"
+  | "rubble"
+  | "forceDoor";
 
 export interface Position {
   x: number;
@@ -64,6 +67,9 @@ const GLYPHS: Record<Tile, string> = {
   lantern: "L",
   nest: "N",
   campfire: "*",
+  ledge: "_",
+  rubble: "%",
+  forceDoor: "D",
 };
 
 const WALKABLE = new Set<Tile>([
@@ -96,6 +102,9 @@ const OPAQUE = new Set<Tile>([
   "water",
   "lantern",
   "nest",
+  "ledge",
+  "rubble",
+  "forceDoor",
 ]);
 
 export function isWalkable(tile: Tile): boolean {
@@ -104,6 +113,12 @@ export function isWalkable(tile: Tile): boolean {
 
 export function isOpaque(tile: Tile): boolean {
   return OPAQUE.has(tile);
+}
+
+const CLIMBABLE = new Set<Tile>(["fence", "ledge", "rubble"]);
+
+export function isClimbable(tile: Tile): boolean {
+  return CLIMBABLE.has(tile);
 }
 
 export function tileGlyph(tile: Tile): string {

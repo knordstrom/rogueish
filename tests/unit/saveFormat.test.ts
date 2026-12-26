@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
+  I5_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -54,7 +55,7 @@ function legacyV2Save() {
   delete legacyGame.log;
 
   return {
-    schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+    schemaVersion: I5_SAVE_SCHEMA_VERSION,
     generatorVersion: 4,
     contentVersion: 4,
     savedAt: "2026-12-26T00:00:00.000Z",
@@ -101,7 +102,10 @@ describe("save format", () => {
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.clock.day).toBe(1);
       expect(result.save.game.monsters.town).toEqual([]);
-      expect(result.save.game.advancementVersion).toBe(1);
+      expect(result.save.game.advancementVersion).toBe(2);
+      expect(result.save.game.sneaking).toBe(false);
+      expect(result.save.game.sprintRecovery).toBe(false);
+      expect(result.save.game.character.abilities.strength.value).toBe(10);
     }
   });
 
@@ -113,11 +117,62 @@ describe("save format", () => {
       expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(result.save.generatorVersion).toBe(GENERATOR_VERSION);
       expect(result.save.contentVersion).toBe(CONTENT_VERSION);
-      expect(result.save.game.advancementVersion).toBe(1);
+      expect(result.save.game.advancementVersion).toBe(2);
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.monsters["cave-1"]?.length).toBeGreaterThan(0);
       expect(result.save.game.monsters.town).toEqual([]);
       expect(result.save.game.log).toEqual([]);
+      expect(result.save.game.character.abilities.strength.value).toBe(10);
+    }
+  });
+
+  it("migrates an I6 save, preserves progress, and injects ability scores", () => {
+    let game = createGame(12345);
+
+    for (let step = 0; step < 4; step += 1) {
+      game = moveGame(game, 0, 1);
+    }
+
+    game.character = {
+      ...game.character,
+      level: 2,
+      xp: 100,
+      hp: 25,
+      maxHp: 25,
+    };
+    const legacyGame = { ...game } as Record<string, unknown>;
+    const character = { ...game.character } as Record<string, unknown>;
+    delete character.abilities;
+    legacyGame.character = character;
+    delete legacyGame.sneaking;
+    delete legacyGame.sprintRecovery;
+    legacyGame.advancementVersion = 1;
+    const caveMonsters = game.monsters["cave-1"];
+
+    const result = parseSave({
+      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      generatorVersion: 5,
+      contentVersion: 5,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.character).toMatchObject({
+        level: 2,
+        xp: 100,
+        hp: 25,
+        maxHp: 25,
+      });
+      expect(result.save.game.character.abilities.strength).toEqual({
+        value: 10,
+        practice: 0,
+      });
+      expect(result.save.game.advancementVersion).toBe(2);
+      expect(result.save.game.sneaking).toBe(false);
+      expect(result.save.game.sprintRecovery).toBe(false);
+      expect(result.save.game.monsters["cave-1"]).toEqual(caveMonsters);
     }
   });
 
@@ -131,6 +186,15 @@ describe("save format", () => {
       { ...save, schemaVersion: SAVE_SCHEMA_VERSION + 1 },
       { ...save, generatorVersion: "4" },
       { ...save, savedAt: 123 },
+      { ...save, game: { ...save.game, sneaking: "yes" } },
+      { ...save, game: { ...save.game, sprintRecovery: "yes" } },
+      {
+        ...save,
+        game: {
+          ...save.game,
+          character: { ...save.game.character, abilities: null },
+        },
+      },
       { ...save, game: null },
       { ...save, game: { ...save.game, inventory: [{ id: "storm_lantern" }] } },
       { ...save, game: { ...save.game, areas: {} } },

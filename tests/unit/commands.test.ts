@@ -63,4 +63,25 @@ describe("command dispatch", () => {
     const start = createGame(12345);
     expect(dispatch(start, { type: "rest" })).toBe(start);
   });
+
+  it("routes I7 interaction, sprint, and sneak commands", () => {
+    const study = makeArena({ tiles: [{ x: 4, y: 3, tile: "books" }] });
+    expect(dispatch(study, { type: "interact" }).turns).toBe(1);
+    expect(dispatch(study, { type: "study" }).turns).toBe(1);
+
+    const reflect = makeArena({ tiles: [{ x: 4, y: 4, tile: "reflect" }] });
+    expect(dispatch(reflect, { type: "reflect" }).turns).toBe(1);
+
+    const furniture = makeArena({ tiles: [{ x: 5, y: 4, tile: "furniture" }] });
+    expect(dispatch(furniture, { type: "lift" }).turns).toBe(1);
+
+    const door = makeArena({ tiles: [{ x: 5, y: 4, tile: "forceDoor" }] });
+    expect(dispatch(door, { type: "force" }).turns).toBe(1);
+
+    const sprint = dispatch(makeArena(), { type: "sprint", dx: 1, dy: 0 });
+    expect(sprint.player).toEqual({ x: 6, y: 4 });
+
+    const sneak = dispatch(makeArena(), { type: "toggleSneak" });
+    expect(sneak.sneaking).toBe(true);
+  });
 });

@@ -350,3 +350,34 @@ test("the first cave encounter can be attacked with a thrown stone", async ({ pa
   await expect(page.getByTestId("character-status")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test("studying at home raises Intelligence on the character sheet", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  // Walk around the house to its front door, then enter the Study.
+  for (let step = 0; step < 7; step += 1) {
+    await page.keyboard.press("ArrowLeft");
+  }
+  for (let step = 0; step < 12; step += 1) {
+    await page.keyboard.press("ArrowUp");
+  }
+  for (let step = 0; step < 7; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("area-label")).toHaveText("Your home");
+  await page.keyboard.press("ArrowDown");
+
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("e");
+  }
+
+  const sidebar = page.getByTestId("tabbed-sidebar");
+  await expect(sidebar.getByTestId("ability-intelligence")).toContainText("11");
+  await expect(sidebar.getByTestId("character-sheet")).toContainText("no upgrade cap");
+  await expectNoHorizontalOverflow(page);
+
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(sidebar.getByTestId("log-panel")).toContainText("You study the books.");
+});

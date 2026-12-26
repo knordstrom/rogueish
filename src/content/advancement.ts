@@ -1,6 +1,72 @@
 import raw from "../../config/advancement.json";
+import { ABILITY_IDS } from "./abilities";
+import type { AbilityId } from "./abilities";
 
 export type XpTier = "vermin" | "beast" | "brute" | "horror";
+
+export interface AbilityTrainingConfig {
+  challengeWindow: number;
+  practicePerPoint: number;
+  maxPracticePerAction: number;
+  baseCost: number;
+  costPerPoint: number;
+  luckGambleMargin: number;
+}
+
+export interface AbilityCheckConfig {
+  modifierOrigin: number;
+  modifierDivisor: number;
+  dcBase: number;
+  criticalSuccess: number;
+  criticalFailure: number;
+}
+
+export interface AbilityDerivedConfig {
+  softCap: number;
+  postSoftCapFactor: number;
+  hitPoints: { ability: AbilityId; coefficient: number; reference: number };
+  carrying: {
+    ability: AbilityId;
+    base: number;
+    coefficient: number;
+    minimum: number;
+    reference: number;
+  };
+  movement: {
+    ability: AbilityId;
+    base: number;
+    stepsPerPoint: number;
+    reference: number;
+    sprintBonus: number;
+    sneakAllowance: number;
+  };
+  accuracy: { ability: AbilityId };
+  evasion: { ability: AbilityId };
+  damage: { ability: AbilityId };
+  social: { abilities: AbilityId[] };
+  lore: { abilities: AbilityId[] };
+  magic: { abilities: AbilityId[] };
+  crit: { ability: AbilityId };
+  loot: { ability: AbilityId };
+}
+
+export interface EncumbranceConfig {
+  challengeOffset: number;
+  movementPenalty: number;
+  evasionPenalty: number;
+}
+
+export interface AbilityChallengeConfig {
+  monster: { hpDivisor: number; attackBonusMultiplier: number };
+  study: Record<"desk" | "books" | "notes", number>;
+  reflect: number;
+  lift: number;
+  force: number;
+  climb: Record<"fence" | "ledge" | "rubble", number>;
+  sprint: { abilityOffset: number };
+  eat: Record<string, number>;
+  explore: { perDepth: number };
+}
 
 export interface AdvancementConfig {
   version: number;
@@ -27,10 +93,316 @@ export interface AdvancementConfig {
   time: {
     turnsPerDay: number;
   };
+  abilities: {
+    baseline: Record<AbilityId, number>;
+    creationCap: number;
+    upgradeCap: null;
+    training: AbilityTrainingConfig;
+    check: AbilityCheckConfig;
+    derived: AbilityDerivedConfig;
+    encumbrance: EncumbranceConfig;
+    challenges: AbilityChallengeConfig;
+  };
 }
 
 export const ADVANCEMENT = raw as unknown as AdvancementConfig;
 export const ADVANCEMENT_VERSION = ADVANCEMENT.version;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isAbilityId(value: unknown): value is AbilityId {
+  return typeof value === "string" && (ABILITY_IDS as readonly string[]).includes(value);
+}
+
+function requireAbility(errors: string[], value: unknown, label: string): value is AbilityId {
+  if (!isAbilityId(value)) {
+    errors.push(`${label} must be an ability id`);
+    return false;
+  }
+
+  return true;
+}
+
+function validateAbilityList(errors: string[], value: unknown, label: string): void {
+  if (!Array.isArray(value) || value.length === 0 || !value.every((entry) => isAbilityId(entry))) {
+    errors.push(`${label} must be a non-empty list of ability ids`);
+  }
+}
+
+function validateChallengeMap(
+  errors: string[],
+  value: unknown,
+  requiredKeys: readonly string[],
+  label: string,
+): void {
+  if (!isRecord(value)) {
+    errors.push(`${label} must be an object`);
+    return;
+  }
+
+  for (const key of requiredKeys) {
+    if (!isFiniteNumber(value[key])) {
+      errors.push(`${label}.${key} must be a number`);
+    }
+  }
+}
+
+function validateAbilities(value: unknown, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push("abilities config is required");
+    return;
+  }
+
+  const config = value as Partial<AdvancementConfig["abilities"]>;
+  const creationCap = config.creationCap;
+
+  if (
+    !Number.isInteger(creationCap) ||
+    creationCap === undefined ||
+    creationCap < 1 ||
+    creationCap > 20
+  ) {
+    errors.push("abilities.creationCap must be an integer between 1 and 20");
+  }
+
+  if (config.upgradeCap !== null) {
+    errors.push("abilities.upgradeCap must be null: upgrades are uncapped");
+  }
+
+  if (!isRecord(config.baseline)) {
+    errors.push("abilities.baseline is required");
+  } else {
+    for (const ability of ABILITY_IDS) {
+      const baseline = config.baseline[ability];
+
+      if (
+        !Number.isInteger(baseline) ||
+        baseline < 1 ||
+        (creationCap !== undefined && baseline > creationCap)
+      ) {
+        errors.push(`abilities.baseline.${ability} must be within 1 and creationCap`);
+      }
+    }
+  }
+
+  if (!isRecord(config.training)) {
+    errors.push("abilities.training is required");
+  } else {
+    const training = config.training;
+    const nonNegative = ["challengeWindow", "costPerPoint", "luckGambleMargin"] as const;
+    const positive = ["practicePerPoint", "maxPracticePerAction", "baseCost"] as const;
+
+    for (const key of nonNegative) {
+      if (!isFiniteNumber(training[key]) || training[key] < 0) {
+        errors.push(`abilities.training.${key} must be a non-negative number`);
+      }
+    }
+
+    for (const key of positive) {
+      if (!isFiniteNumber(training[key]) || training[key] <= 0) {
+        errors.push(`abilities.training.${key} must be positive`);
+      }
+    }
+  }
+
+  if (!isRecord(config.check)) {
+    errors.push("abilities.check is required");
+  } else {
+    const check = config.check;
+
+    if (!isFiniteNumber(check.modifierOrigin)) {
+      errors.push("abilities.check.modifierOrigin must be a number");
+    }
+
+    if (!isFiniteNumber(check.modifierDivisor) || check.modifierDivisor <= 0) {
+      errors.push("abilities.check.modifierDivisor must be positive");
+    }
+
+    if (!isFiniteNumber(check.dcBase) || check.dcBase <= 0) {
+      errors.push("abilities.check.dcBase must be positive");
+    }
+
+    for (const key of ["criticalSuccess", "criticalFailure"] as const) {
+      if (!Number.isInteger(check[key]) || check[key] < 1 || check[key] > 20) {
+        errors.push(`abilities.check.${key} must be an integer die result`);
+      }
+    }
+  }
+
+  if (!isRecord(config.derived)) {
+    errors.push("abilities.derived is required");
+  } else {
+    const derived = config.derived;
+
+    if (!isFiniteNumber(derived.softCap) || derived.softCap < 1) {
+      errors.push("abilities.derived.softCap must be positive");
+    }
+
+    if (
+      !isFiniteNumber(derived.postSoftCapFactor) ||
+      derived.postSoftCapFactor < 0 ||
+      derived.postSoftCapFactor > 1
+    ) {
+      errors.push("abilities.derived.postSoftCapFactor must be between 0 and 1");
+    }
+
+    for (const key of ["hitPoints", "carrying", "movement"] as const) {
+      if (!isRecord(derived[key])) {
+        errors.push(`abilities.derived.${key} is required`);
+      }
+    }
+
+    if (isRecord(derived.hitPoints)) {
+      requireAbility(errors, derived.hitPoints.ability, "derived.hitPoints.ability");
+
+      if (!isFiniteNumber(derived.hitPoints.coefficient) || derived.hitPoints.coefficient < 0) {
+        errors.push("derived.hitPoints.coefficient must be non-negative");
+      }
+
+      if (!isFiniteNumber(derived.hitPoints.reference)) {
+        errors.push("derived.hitPoints.reference must be a number");
+      }
+    }
+
+    if (isRecord(derived.carrying)) {
+      requireAbility(errors, derived.carrying.ability, "derived.carrying.ability");
+
+      if (!isFiniteNumber(derived.carrying.base) || derived.carrying.base < 0) {
+        errors.push("derived.carrying.base must be non-negative");
+      }
+
+      if (!isFiniteNumber(derived.carrying.coefficient) || derived.carrying.coefficient < 0) {
+        errors.push("derived.carrying.coefficient must be non-negative");
+      }
+
+      if (!isFiniteNumber(derived.carrying.minimum) || derived.carrying.minimum < 0) {
+        errors.push("derived.carrying.minimum must be non-negative");
+      }
+
+      if (!isFiniteNumber(derived.carrying.reference)) {
+        errors.push("derived.carrying.reference must be a number");
+      }
+    }
+
+    if (isRecord(derived.movement)) {
+      requireAbility(errors, derived.movement.ability, "derived.movement.ability");
+
+      if (!isFiniteNumber(derived.movement.base) || derived.movement.base < 1) {
+        errors.push("derived.movement.base must be at least 1");
+      }
+
+      if (!isFiniteNumber(derived.movement.stepsPerPoint) || derived.movement.stepsPerPoint <= 0) {
+        errors.push("derived.movement.stepsPerPoint must be positive");
+      }
+
+      if (!isFiniteNumber(derived.movement.reference)) {
+        errors.push("derived.movement.reference must be a number");
+      }
+
+      if (!isFiniteNumber(derived.movement.sprintBonus) || derived.movement.sprintBonus < 0) {
+        errors.push("derived.movement.sprintBonus must be non-negative");
+      }
+
+      if (!isFiniteNumber(derived.movement.sneakAllowance) || derived.movement.sneakAllowance < 1) {
+        errors.push("derived.movement.sneakAllowance must be at least 1");
+      }
+    }
+
+    for (const key of ["accuracy", "evasion", "damage", "crit", "loot"] as const) {
+      if (!isRecord(derived[key])) {
+        errors.push(`abilities.derived.${key} is required`);
+      } else {
+        requireAbility(errors, derived[key].ability, `derived.${key}.ability`);
+      }
+    }
+
+    for (const key of ["social", "lore", "magic"] as const) {
+      if (!isRecord(derived[key])) {
+        errors.push(`abilities.derived.${key} is required`);
+      } else {
+        validateAbilityList(errors, derived[key].abilities, `derived.${key}.abilities`);
+      }
+    }
+  }
+
+  if (!isRecord(config.encumbrance)) {
+    errors.push("abilities.encumbrance is required");
+  } else {
+    const encumbrance = config.encumbrance;
+
+    if (!isFiniteNumber(encumbrance.challengeOffset) || encumbrance.challengeOffset < 0) {
+      errors.push("abilities.encumbrance.challengeOffset must be non-negative");
+    }
+
+    if (!isFiniteNumber(encumbrance.movementPenalty) || encumbrance.movementPenalty < 0) {
+      errors.push("abilities.encumbrance.movementPenalty must be non-negative");
+    }
+
+    if (!isFiniteNumber(encumbrance.evasionPenalty) || encumbrance.evasionPenalty < 0) {
+      errors.push("abilities.encumbrance.evasionPenalty must be non-negative");
+    }
+  }
+
+  if (!isRecord(config.challenges)) {
+    errors.push("abilities.challenges is required");
+  } else {
+    const challenges = config.challenges;
+
+    if (!isRecord(challenges.monster)) {
+      errors.push("abilities.challenges.monster is required");
+    } else {
+      if (!isFiniteNumber(challenges.monster.hpDivisor) || challenges.monster.hpDivisor <= 0) {
+        errors.push("abilities.challenges.monster.hpDivisor must be positive");
+      }
+
+      if (
+        !isFiniteNumber(challenges.monster.attackBonusMultiplier) ||
+        challenges.monster.attackBonusMultiplier < 0
+      ) {
+        errors.push("abilities.challenges.monster.attackBonusMultiplier must be non-negative");
+      }
+    }
+
+    validateChallengeMap(errors, challenges.study, ["desk", "books", "notes"], "challenges.study");
+    validateChallengeMap(
+      errors,
+      challenges.climb,
+      ["fence", "ledge", "rubble"],
+      "challenges.climb",
+    );
+
+    for (const key of ["reflect", "lift", "force"] as const) {
+      if (!isFiniteNumber(challenges[key])) {
+        errors.push(`abilities.challenges.${key} must be a number`);
+      }
+    }
+
+    if (!isRecord(challenges.sprint)) {
+      errors.push("abilities.challenges.sprint is required");
+    } else if (!isFiniteNumber(challenges.sprint.abilityOffset)) {
+      errors.push("abilities.challenges.sprint.abilityOffset must be a number");
+    }
+
+    validateChallengeMap(
+      errors,
+      challenges.eat,
+      ["field_ration", "cave_mushroom"],
+      "challenges.eat",
+    );
+
+    if (!isRecord(challenges.explore)) {
+      errors.push("abilities.challenges.explore is required");
+    } else if (!isFiniteNumber(challenges.explore.perDepth) || challenges.explore.perDepth < 0) {
+      errors.push("abilities.challenges.explore.perDepth must be non-negative");
+    }
+  }
+}
 
 export function validateAdvancementConfig(value: unknown): string[] {
   const errors: string[] = [];
@@ -145,6 +517,8 @@ export function validateAdvancementConfig(value: unknown): string[] {
   if (!time || !Number.isFinite(time.turnsPerDay) || time.turnsPerDay < 1) {
     errors.push("time.turnsPerDay must be at least 1");
   }
+
+  validateAbilities(config.abilities, errors);
 
   return errors;
 }

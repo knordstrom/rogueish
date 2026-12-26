@@ -1,0 +1,50 @@
+import { ADVANCEMENT } from "../content/advancement";
+import { derivedStats } from "./abilities";
+import type { GameState } from "./game";
+import { totalWeight } from "./items";
+
+export type MoveMode = "walk" | "sprint" | "sneak";
+
+export function carriedWeight(state: GameState): number {
+  const inventoryWeight = totalWeight(state.inventory);
+  const equipmentWeight = Object.values(state.equipment).reduce(
+    (sum, stack) => sum + (stack ? totalWeight([stack]) : 0),
+    0,
+  );
+
+  return Number((inventoryWeight + equipmentWeight).toFixed(3));
+}
+
+export function carryCapacity(state: GameState): number {
+  return derivedStats(state.character.abilities).carryingCapacity;
+}
+
+export function isOverCapacity(state: GameState): boolean {
+  return carriedWeight(state) > carryCapacity(state);
+}
+
+export function movementAllowanceFor(state: GameState, mode: MoveMode): number {
+  const stats = derivedStats(state.character.abilities);
+  const config = ADVANCEMENT.abilities.encumbrance;
+  let allowance = mode === "sprint" ? stats.sprintAllowance : stats.movementAllowance;
+
+  if (isOverCapacity(state)) {
+    allowance = Math.max(1, allowance - config.movementPenalty);
+  }
+
+  if (mode === "sneak") {
+    allowance = Math.min(allowance, stats.sneakAllowance);
+  }
+
+  return Math.max(1, allowance);
+}
+
+export function encumbranceChallenge(state: GameState): number {
+  return (
+    state.character.abilities.strength.value + ADVANCEMENT.abilities.encumbrance.challengeOffset
+  );
+}
+
+export function encumbranceEvasionPenalty(state: GameState): number {
+  return isOverCapacity(state) ? ADVANCEMENT.abilities.encumbrance.evasionPenalty : 0;
+}

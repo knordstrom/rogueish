@@ -1,16 +1,20 @@
 import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
+  I5_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
 import type { SaveEnvelope as SharedSaveEnvelope } from "@rogueish/shared";
-import { ADVANCEMENT, ADVANCEMENT_VERSION, maxHpForLevel } from "../content/advancement";
+import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
+import { ABILITY_IDS } from "../content/abilities";
 import { getItemDefinition, QUALITY_NAMES } from "../content/items";
 import type { EquipSlot, ItemQuality } from "../content/items";
 import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
 import type { SpawnedMonster } from "../content/monsters";
+import { createAbilityScores, maxHpForAbilityScores } from "../engine/abilities";
+import type { AbilityScores } from "../engine/abilities";
 import { createCharacter, createClock } from "../engine/character";
 import type { CharacterState, ClockState, LogEntry } from "../engine/character";
 import type { CaveEdge, CaveLevelSpec, CavePlan, SpecialSite } from "../engine/cave";
@@ -32,7 +36,14 @@ const SPECIAL_SITES = new Set<SpecialSite>(["settlement", "shrine", "lake", "nes
 const EDGE_TILES = new Set<CaveEdge["tile"]>(["portal", "stairsUp", "stairsDown", "shaft"]);
 const LEVEL_ROLES = new Set<CaveLevelSpec["role"]>(["main", "site"]);
 const MONSTER_MODES = new Set<SpawnedMonster["mode"]>(["wander", "chase", "attack", "flee"]);
-const LOG_TONES = new Set<LogEntry["tone"]>(["info", "combat", "reward", "danger", "rest"]);
+const LOG_TONES = new Set<LogEntry["tone"]>([
+  "info",
+  "combat",
+  "reward",
+  "danger",
+  "rest",
+  "training",
+]);
 
 function reject(reason: string): SaveParseResult {
   return { ok: false, reason };
@@ -197,8 +208,26 @@ function isCavePlan(value: unknown): value is CavePlan {
   );
 }
 
-function isCharacterState(value: unknown): value is CharacterState {
+function isAbilityScores(value: unknown): value is AbilityScores {
   if (!isRecord(value)) {
+    return false;
+  }
+
+  return ABILITY_IDS.every((ability) => {
+    const entry = value[ability];
+
+    return (
+      isRecord(entry) &&
+      isInteger(entry.value) &&
+      entry.value >= 1 &&
+      isInteger(entry.practice) &&
+      entry.practice >= 0
+    );
+  });
+}
+
+function isCharacterState(value: unknown): value is CharacterState {
+  if (!isRecord(value) || !isAbilityScores(value.abilities)) {
     return false;
   }
 
@@ -211,7 +240,7 @@ function isCharacterState(value: unknown): value is CharacterState {
     isInteger(value.hp) &&
     value.hp >= 0 &&
     isInteger(value.maxHp) &&
-    value.maxHp === maxHpForLevel(value.level) &&
+    value.maxHp === maxHpForAbilityScores(value.level, value.abilities) &&
     value.hp <= value.maxHp &&
     isInteger(value.insight) &&
     value.insight >= 0 &&
@@ -298,6 +327,8 @@ function isGameState(value: unknown): value is GameState {
     !isClockState(value.clock) ||
     !isRecord(value.monsters) ||
     typeof value.restLocked !== "boolean" ||
+    typeof value.sneaking !== "boolean" ||
+    typeof value.sprintRecovery !== "boolean" ||
     !(value.deathCause === null || typeof value.deathCause === "string") ||
     !Array.isArray(value.log) ||
     !value.log.every(isLogEntry)
@@ -466,6 +497,31 @@ function migrateToI6Game(game: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+function migrateToI7Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.character)) {
+    return null;
+  }
+
+  const source = game.character;
+  const abilities = createAbilityScores();
+  const level = isInteger(source.level) ? source.level : 1;
+  const maxHp = maxHpForAbilityScores(level, abilities);
+  const hp = isInteger(source.hp) ? Math.min(maxHp, source.hp) : maxHp;
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    character: {
+      ...source,
+      hp,
+      maxHp,
+      abilities,
+    },
+    sneaking: false,
+    sprintRecovery: false,
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -497,6 +553,7 @@ export function parseSave(value: unknown): SaveParseResult {
 
     if (
       value.schemaVersion !== LEGACY_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I5_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
@@ -515,12 +572,26 @@ export function parseSave(value: unknown): SaveParseResult {
       game = migrated;
     }
 
-    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+    if (value.schemaVersion <= I5_SAVE_SCHEMA_VERSION) {
       if (!isRecord(game)) {
         return reject("legacy save cannot be migrated");
       }
 
       const migrated = migrateToI6Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI7Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

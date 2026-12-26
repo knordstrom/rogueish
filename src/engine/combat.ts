@@ -1,17 +1,25 @@
 import { ADVANCEMENT, killXp } from "../content/advancement";
 import { getItemDefinition } from "../content/items";
 import type { ItemQuality } from "../content/items";
+import { abilityCheck, derivedStats, monsterChallenge, rollCheck } from "./abilities";
 import { getMonsterDefinition, MONSTERS } from "../content/monsters";
 import type { SpawnedMonster } from "../content/monsters";
 import type { GameState } from "./game";
 import type { LogTone } from "./character";
 import { appendLog, gainExperience } from "./character";
+import { encumbranceEvasionPenalty } from "./encumbrance";
 import { Rng, deriveSeed } from "./rng";
 import { isWalkable } from "./tiles";
 import type { Position } from "./tiles";
 import { removeOne } from "./items";
+import { awardAbilityPractice, awardCheckLuck } from "./training";
 
 export type RestBlocker = "dead" | "not-resting" | "hostile" | "rested";
+
+export interface PursuitContext {
+  fleeingFrom?: ReadonlySet<string>;
+  chasing?: ReadonlySet<string>;
+}
 
 const DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
   [-1, -1],
@@ -52,17 +60,19 @@ export function playerWeaponDamage(state: GameState): number {
   const definition = weapon ? getItemDefinition(weapon.id) : undefined;
   const base = definition?.damage ?? ADVANCEMENT.combat.unarmedDamage;
   const quality = weapon ? qualityDamageBonus(weapon.quality) : 0;
-  return base + quality;
+  const strength = derivedStats(state.character.abilities).damage;
+  return Math.max(1, base + quality + strength);
 }
 
 export function playerDefense(state: GameState): number {
   const body = state.equipment.body;
   const definition = body ? getItemDefinition(body.id) : undefined;
-  return ADVANCEMENT.combat.baseDefense + (definition?.defense ?? 0);
+  const evasion = derivedStats(state.character.abilities).evasion;
+  return Math.max(0, evasion + (definition?.defense ?? 0) - encumbranceEvasionPenalty(state));
 }
 
-export function playerAttackBonus(): number {
-  return ADVANCEMENT.combat.baseAttackBonus;
+export function playerAttackBonus(state: GameState): number {
+  return derivedStats(state.character.abilities).accuracy;
 }
 
 export function visibleMonsters(state: GameState): SpawnedMonster[] {
@@ -121,7 +131,7 @@ function replaceMonsters(state: GameState, monsters: SpawnedMonster[]): GameStat
 }
 
 function attackMessage(state: GameState, message: string, tone: LogTone): GameState {
-  return addLog({ ...state, restLocked: false }, message, tone, state.turns + 1);
+  return addLog({ ...state, restLocked: false, sneaking: false }, message, tone, state.turns + 1);
 }
 
 /**
@@ -143,15 +153,21 @@ export function attackMonster(state: GameState, targetId: string): GameState {
     return state;
   }
 
-  const rng = new Rng(
-    deriveSeed(state.seed, `combat:${state.currentArea}:${state.turns}:melee:${target.id}`),
+  const turn = state.turns + 1;
+  const challenge = monsterChallenge(definition);
+  const checkedValue = state.character.abilities.dexterity.value;
+  const check = rollCheck(
+    state.seed,
+    `combat:${state.currentArea}:${state.turns}:melee:${target.id}`,
+    playerAttackBonus(state),
+    definition.defense,
   );
-  const roll = rng.nextInt(20) + 1;
   const damage = playerWeaponDamage(state);
 
-  if (roll + playerAttackBonus() < definition.defense) {
-    const next = attackMessage(state, `You miss the ${definition.name.toLowerCase()}.`, "combat");
-    return replaceMonsters(next, monsters);
+  if (!check.success) {
+    let missed = attackMessage(state, `You miss the ${definition.name.toLowerCase()}.`, "combat");
+    missed = replaceMonsters(missed, monsters);
+    return awardCheckLuck(missed, check, checkedValue, { turn });
   }
 
   const nextHp = target.hp - damage;
@@ -164,23 +180,20 @@ export function attackMonster(state: GameState, targetId: string): GameState {
   if (nextHp <= 0) {
     const remaining = monsters.filter((monster) => monster.id !== target.id);
     next = replaceMonsters(next, remaining);
-    next = addLog(
-      next,
-      `You kill the ${definition.name.toLowerCase()}.`,
-      "combat",
-      state.turns + 1,
-    );
-    next = grantKillXp(next, definition.xpTier, definition.name, state.turns + 1);
-    return next;
+    next = addLog(next, `You kill the ${definition.name.toLowerCase()}.`, "combat", turn);
+    next = grantKillXp(next, definition.xpTier, definition.name, turn);
+  } else {
+    const updated = monsters.slice();
+    updated[index] = {
+      ...target,
+      hp: nextHp,
+      mode: nextHp / target.maxHp <= ADVANCEMENT.combat.fleeThreshold ? "flee" : target.mode,
+    };
+    next = replaceMonsters(next, updated);
   }
 
-  const updated = monsters.slice();
-  updated[index] = {
-    ...target,
-    hp: nextHp,
-    mode: nextHp / target.maxHp <= ADVANCEMENT.combat.fleeThreshold ? "flee" : target.mode,
-  };
-  return replaceMonsters(next, updated);
+  next = awardAbilityPractice(next, "dexterity", challenge, { turn });
+  return awardCheckLuck(next, check, checkedValue, { turn });
 }
 
 function grantKillXp(
@@ -244,32 +257,39 @@ export function throwInventoryItem(
   }
 
   const inventory = removeOne(state.inventory, inventoryIndex);
-  const rng = new Rng(
-    deriveSeed(state.seed, `combat:${state.currentArea}:${state.turns}:throw:${target.id}`),
+  const turn = state.turns + 1;
+  const challenge = monsterChallenge(monsterDefinition);
+  const checkedValue = state.character.abilities.dexterity.value;
+  const check = rollCheck(
+    state.seed,
+    `combat:${state.currentArea}:${state.turns}:throw:${target.id}`,
+    playerAttackBonus(state),
+    monsterDefinition.defense,
   );
-  const roll = rng.nextInt(20) + 1;
   const damage = definition.thrownDamage + qualityDamageBonus(stack.quality);
   let next = {
     ...state,
     inventory,
     restLocked: false,
+    sneaking: false,
   };
   const label = definition.name;
 
-  if (roll + playerAttackBonus() < monsterDefinition.defense) {
-    return addLog(
+  if (!check.success) {
+    const missed = addLog(
       next,
       `You throw the ${label} at the ${monsterDefinition.name.toLowerCase()} and miss.`,
       "combat",
-      state.turns + 1,
+      turn,
     );
+    return awardCheckLuck(missed, check, checkedValue, { turn });
   }
 
   next = addLog(
     next,
     `You throw the ${label} at the ${monsterDefinition.name.toLowerCase()} for ${damage}.`,
     "combat",
-    state.turns + 1,
+    turn,
   );
 
   const monsters = state.monsters[state.currentArea] ?? [];
@@ -286,22 +306,20 @@ export function throwInventoryItem(
       next,
       monsters.filter((monster) => monster.id !== target.id),
     );
-    next = addLog(
-      next,
-      `You kill the ${monsterDefinition.name.toLowerCase()}.`,
-      "combat",
-      state.turns + 1,
-    );
-    return grantKillXp(next, monsterDefinition.xpTier, monsterDefinition.name, state.turns + 1);
+    next = addLog(next, `You kill the ${monsterDefinition.name.toLowerCase()}.`, "combat", turn);
+    next = grantKillXp(next, monsterDefinition.xpTier, monsterDefinition.name, turn);
+  } else {
+    const updated = monsters.slice();
+    updated[targetIndex] = {
+      ...target,
+      hp: nextHp,
+      mode: nextHp / target.maxHp <= ADVANCEMENT.combat.fleeThreshold ? "flee" : target.mode,
+    };
+    next = replaceMonsters(next, updated);
   }
 
-  const updated = monsters.slice();
-  updated[targetIndex] = {
-    ...target,
-    hp: nextHp,
-    mode: nextHp / target.maxHp <= ADVANCEMENT.combat.fleeThreshold ? "flee" : target.mode,
-  };
-  return replaceMonsters(next, updated);
+  next = awardAbilityPractice(next, "dexterity", challenge, { turn });
+  return awardCheckLuck(next, check, checkedValue, { turn });
 }
 
 function monsterStep(
@@ -377,10 +395,12 @@ function monsterAttack(state: GameState, monster: SpawnedMonster): GameState {
     deriveSeed(state.seed, `monster-attack:${state.currentArea}:${state.turns}:${monster.id}`),
   );
   const roll = rng.nextInt(20) + 1;
-  let next = { ...state, restLocked: false };
+  const challenge = monsterChallenge(definition);
+  let next = { ...state, restLocked: false, sneaking: false };
 
   if (roll + definition.attackBonus < playerDefense(state)) {
-    return addLog(next, `The ${definition.name.toLowerCase()} misses you.`, "combat", state.turns);
+    next = addLog(next, `The ${definition.name.toLowerCase()} misses you.`, "combat", state.turns);
+    return awardAbilityPractice(next, "agility", challenge, { turn: state.turns });
   }
 
   const damage =
@@ -402,7 +422,13 @@ function monsterAttack(state: GameState, monster: SpawnedMonster): GameState {
       ...next,
       deathCause: `Slain by a ${definition.name.toLowerCase()}.`,
     };
-    next = addLog(next, "You die.", "danger", state.turns);
+    return addLog(next, "You die.", "danger", state.turns);
+  }
+
+  next = awardAbilityPractice(next, "healthiness", challenge, { turn: state.turns });
+
+  if (hp <= 1) {
+    next = awardAbilityPractice(next, "luck", challenge, { turn: state.turns });
   }
 
   return next;
@@ -413,7 +439,7 @@ function monsterAttack(state: GameState, monster: SpawnedMonster): GameState {
  * attack, and flee according to their health and whether the player is in sight
  * (or adjacent). The player's death stops the rest of the phase.
  */
-export function runMonsterTurn(state: GameState): GameState {
+export function runMonsterTurn(state: GameState, pursuit: PursuitContext = {}): GameState {
   if (state.character.hp <= 0) {
     return state;
   }
@@ -439,7 +465,7 @@ export function runMonsterTurn(state: GameState): GameState {
 
     const adjacent = chebyshev(monster, next.player) <= 1;
     const visible = next.visible[monster.y * map.width + monster.x] === true;
-    const aware = visible || adjacent;
+    const aware = adjacent || (!next.sneaking && visible);
     const lowHealth = monster.hp / monster.maxHp <= ADVANCEMENT.combat.fleeThreshold;
     let mode: SpawnedMonster["mode"];
 
@@ -451,6 +477,28 @@ export function runMonsterTurn(state: GameState): GameState {
       mode = "chase";
     } else {
       mode = "wander";
+    }
+
+    const fleeing = mode === "chase" && pursuit.fleeingFrom?.has(monster.id) === true;
+    const chasing = mode === "flee" && pursuit.chasing?.has(monster.id) === true;
+
+    if (fleeing || chasing) {
+      const challenge = monsterChallenge(definition);
+      const speedValue = next.character.abilities.speed.value;
+      const check = abilityCheck(
+        next.seed,
+        `combat:${next.currentArea}:${next.turns}:speed:${monster.id}:${mode}`,
+        speedValue,
+        challenge,
+      );
+      next = awardAbilityPractice(next, "speed", challenge, { turn: next.turns });
+      next = awardCheckLuck(next, check, speedValue, { turn: next.turns });
+
+      if (check.success) {
+        monsters[index] = { ...monster, mode };
+        next = replaceMonsters(next, monsters);
+        continue;
+      }
     }
 
     if (mode === "attack") {

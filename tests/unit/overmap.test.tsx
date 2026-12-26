@@ -37,6 +37,8 @@ describe("overmap", () => {
       restLocked: false,
       deathCause: null,
       log: [],
+      sneaking: false,
+      sprintRecovery: false,
     };
     const onClose = vi.fn();
 

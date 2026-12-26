@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ADVANCEMENT, maxHpForLevel } from "../../src/content/advancement";
+import { ABILITY_IDS } from "../../src/content/abilities";
+import { ADVANCEMENT } from "../../src/content/advancement";
+import { maxHpForAbilityScores } from "../../src/engine/abilities";
 import { getMonsterDefinition } from "../../src/content/monsters";
 import { dispatch } from "../../src/engine/commands";
 import { createGame, equipInventoryItem, isPlayerAlive, moveGame } from "../../src/engine/game";
@@ -28,7 +30,18 @@ function assertInvariants(state: GameState, previous: GameState): void {
   expect(state.character.xp).toBeGreaterThanOrEqual(0);
   expect(state.character.hp).toBeGreaterThanOrEqual(0);
   expect(state.character.hp).toBeLessThanOrEqual(state.character.maxHp);
-  expect(state.character.maxHp).toBe(maxHpForLevel(state.character.level));
+  expect(state.character.maxHp).toBe(
+    maxHpForAbilityScores(state.character.level, state.character.abilities),
+  );
+  for (const ability of ABILITY_IDS) {
+    const progress = state.character.abilities[ability];
+    expect(Number.isInteger(progress.value)).toBe(true);
+    expect(progress.value).toBeGreaterThanOrEqual(1);
+    expect(Number.isInteger(progress.practice)).toBe(true);
+    expect(progress.practice).toBeGreaterThanOrEqual(0);
+  }
+  expect(typeof state.sneaking).toBe("boolean");
+  expect(typeof state.sprintRecovery).toBe("boolean");
   expect(state.character.insight).toBeGreaterThanOrEqual(0);
   expect(state.character.kills).toBeGreaterThanOrEqual(0);
   expect(state.log.length).toBeLessThanOrEqual(200);

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
+import { CharacterSheet } from "./components/CharacterSheet";
 import { CharacterStatus } from "./components/CharacterStatus";
 import { GamesScreen } from "./components/GamesScreen";
 import { LogPanel } from "./components/LogPanel";
@@ -56,6 +57,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
       remoteState.status === "offline");
   const runSummary = sync ? remoteState.runSummary : localRunSummary;
   const blocked = sync ? remoteBlocked : localRunSummary !== null;
+  const runCommand = useCallback(
+    (command: Command) => {
+      if (sync) {
+        controller.applyGame((current) => dispatch(current, command));
+      } else {
+        setLocalGame((current) => (current ? dispatch(current, command) : current));
+      }
+    },
+    [controller, sync],
+  );
 
   useEffect(() => {
     if (sync) {
@@ -161,13 +172,29 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      if (!directionForKey(event.key)) {
+      if (event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        runCommand({ type: "interact" });
+        return;
+      }
+
+      if (event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        runCommand({ type: "toggleSneak" });
+        return;
+      }
+
+      const direction = directionForKey(event.key);
+
+      if (!direction) {
         return;
       }
 
       event.preventDefault();
 
-      if (sync) {
+      if (event.shiftKey) {
+        runCommand({ type: "sprint", dx: direction[0], dy: direction[1] });
+      } else if (sync) {
         controller.applyGame((current) => applyKey(current, event.key) ?? current);
       } else {
         setLocalGame((current) => applyKey(current, event.key));
@@ -176,15 +203,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [blocked, controller, overmapOpen, remoteState.busy, remoteState.gamesOpen, sync]);
-
-  const runCommand = (command: Command) => {
-    if (sync) {
-      controller.applyGame((current) => dispatch(current, command));
-    } else {
-      setLocalGame((current) => (current ? dispatch(current, command) : current));
-    }
-  };
+  }, [blocked, controller, overmapOpen, remoteState.busy, remoteState.gamesOpen, runCommand, sync]);
 
   const startNewGame = () => {
     if (sync) {
@@ -263,7 +282,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         />
       ) : null}
       <main className="workspace">
-        <CharacterPane />
+        <CharacterPane game={game} onCommand={runCommand} />
         <MapPane>
           <GameCanvas state={game} />
           {game ? null : (
@@ -289,6 +308,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           )}
         </MapPane>
         <TabbedSidebar
+          characterPanel={game ? <CharacterSheet game={game} onCommand={runCommand} /> : undefined}
           statusPanel={
             game ? (
               <CharacterStatus game={game} onRest={() => runCommand({ type: "rest" })} />

@@ -29,12 +29,18 @@ type PanelId = keyof typeof PANELS;
 const PANEL_IDS = Object.keys(PANELS) as PanelId[];
 
 type TabbedSidebarProps = {
+  characterPanel?: ReactNode;
   packPanel?: ReactNode;
   statusPanel?: ReactNode;
   logPanel?: ReactNode;
 };
 
-export function TabbedSidebar({ packPanel, statusPanel, logPanel }: TabbedSidebarProps) {
+export function TabbedSidebar({
+  characterPanel,
+  packPanel,
+  statusPanel,
+  logPanel,
+}: TabbedSidebarProps) {
   const [active, setActive] = useState<PanelId>("character");
   const panel = PANELS[active];
 
@@ -63,7 +69,9 @@ export function TabbedSidebar({ packPanel, statusPanel, logPanel }: TabbedSideba
         role="tabpanel"
         aria-labelledby={`tab-${active}`}
       >
-        {active === "pack" && packPanel ? (
+        {active === "character" && characterPanel ? (
+          characterPanel
+        ) : active === "pack" && packPanel ? (
           packPanel
         ) : active === "log" && logPanel ? (
           logPanel

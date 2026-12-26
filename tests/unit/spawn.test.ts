@@ -79,4 +79,30 @@ describe("monster spawns", () => {
     expect(settlement.tiles).toContain("campfire");
     expect(settlement.tiles).toContain("bed");
   });
+
+  it("places guaranteed Study, Reflect, lift, force, and climb objects in both worlds", () => {
+    const world = generateWorld(12345);
+    const home = world.areas.home!;
+    const plan = generateCavePlan(12345, { x: 24, y: 48 });
+    const settlementSpec = Object.values(plan.levels).find((level) => level.site === "settlement")!;
+    const settlement = generateCaveLevel(settlementSpec);
+    const interiors = Object.values(world.areas).filter((area) => area.kind === "interior");
+
+    expect(world.areas.town!.tiles).toContain("fence");
+    expect(world.areas.town!.tiles).toContain("ledge");
+    expect(home.tiles).toContain("desk");
+    expect(home.tiles).toContain("books");
+    expect(home.tiles).toContain("notes");
+    expect(home.tiles).toContain("reflect");
+    expect(home.tiles).toContain("furniture");
+    expect(home.tiles).toContain("forceDoor");
+    expect(settlement.tiles).toContain("rubble");
+    expect(settlement.tiles).toContain("desk");
+    expect(settlement.tiles).toContain("reflect");
+    expect(settlement.tiles).toContain("furniture");
+
+    for (const interior of interiors) {
+      expect(interior.tiles).toContain("forceDoor");
+    }
+  });
 });

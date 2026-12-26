@@ -28,7 +28,7 @@ describe("combat math and equipment", () => {
     const base = makeArena();
     expect(playerWeaponDamage(base)).toBe(4);
     expect(playerDefense(base)).toBe(11);
-    expect(playerAttackBonus()).toBe(0);
+    expect(playerAttackBonus(base)).toBe(0);
 
     const fine = {
       ...base,
@@ -57,6 +57,18 @@ describe("combat math and equipment", () => {
     expect(playerWeaponDamage(masterwork)).toBe(6);
     expect(playerWeaponDamage(unarmed)).toBe(1);
     expect(playerDefense(unarmed)).toBe(10);
+
+    const strong = {
+      ...base,
+      character: {
+        ...base.character,
+        abilities: {
+          ...base.character.abilities,
+          strength: { value: 20, practice: 0 },
+        },
+      },
+    };
+    expect(playerWeaponDamage(strong)).toBe(9);
   });
 });
 
@@ -91,6 +103,7 @@ describe("bump melee", () => {
     expect(result?.monsters.arena).toEqual([]);
     expect(result?.log.some((entry) => entry.message.includes("cave rat"))).toBe(true);
     expect(result?.log.some((entry) => entry.tone === "reward")).toBe(true);
+    expect(result?.character.abilities.dexterity.practice).toBeGreaterThan(0);
   });
 
   it("uses a weapon attack and clears the rest lock when a monster is hit", () => {
@@ -226,6 +239,7 @@ describe("monster AI", () => {
 
     expect(hit?.character.hp).toBeLessThan(20);
     expect(hit?.restLocked).toBe(false);
+    expect(hit?.character.abilities.healthiness.practice).toBeGreaterThan(0);
 
     let dead: GameState | null = null;
 
@@ -264,5 +278,49 @@ describe("monster AI", () => {
 
     expect(runMonsterTurn(state)).toEqual(runMonsterTurn(state));
     expect(moveGame(state, 0, -1)).toEqual(moveGame(state, 0, -1));
+  });
+
+  it("trains Agility when an attack misses and Speed during chase or flee checks", () => {
+    let missed: GameState | null = null;
+
+    for (let turn = 0; turn < 80; turn += 1) {
+      const state = makeArena({
+        monster: makeMonster("cave_rat", 5, 4),
+        turns: turn,
+      });
+      const next = runMonsterTurn(state);
+
+      if (next.log.some((entry) => entry.message.includes("misses you"))) {
+        missed = next;
+        break;
+      }
+    }
+
+    expect(missed?.character.abilities.agility.practice).toBeGreaterThan(0);
+
+    const speedCharacter = {
+      ...createCharacter(),
+      abilities: {
+        ...createCharacter().abilities,
+        speed: { value: 10, practice: 24 },
+      },
+    };
+    const chased = makeArena({
+      monster: makeMonster("cave_rat", 6, 4),
+      character: speedCharacter,
+    });
+    const escaped = runMonsterTurn(chased, {
+      fleeingFrom: new Set(["monster-1"]),
+    });
+    expect(escaped.character.abilities.speed.value).toBe(11);
+
+    const fleeing = makeArena({
+      monster: makeMonster("cave_rat", 6, 4, { hp: 1 }),
+      character: speedCharacter,
+    });
+    const pursued = runMonsterTurn(fleeing, {
+      chasing: new Set(["monster-1"]),
+    });
+    expect(pursued.character.abilities.speed.value).toBe(11);
   });
 });

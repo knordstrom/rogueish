@@ -67,6 +67,12 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           Rest (R)
         </button>
       </div>
+      {game.sneaking || game.sprintRecovery ? (
+        <div className="status-effects" data-testid="status-effects">
+          {game.sneaking ? <span>Sneaking</span> : null}
+          {game.sprintRecovery ? <span>Recovering</span> : null}
+        </div>
+      ) : null}
       <p className="rest-hint" data-testid="rest-hint">
         {restHint}
       </p>

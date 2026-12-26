@@ -136,6 +136,7 @@ function generateInterior(seed: number, id: AreaId, name: string, isHome: boolea
   }
 
   setTile(map, FRONT_DOOR_X, 0, "door");
+  setTile(map, splitX, 9, "forceDoor");
 
   if (isHome) {
     setTile(map, backDoorX, height - 1, "door");
@@ -294,6 +295,7 @@ export function generateWorld(seed: number): GeneratedWorld {
   paintTownBorder(town);
   paintHomeLot(town);
   setTile(town, 28, 47, "campfire");
+  setTile(town, 28, 55, "ledge");
   paintReflectSite(town);
 
   let houseNumber = 1;

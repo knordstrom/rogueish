@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "character": {
     "startingLevel": 1,
     "maxLevel": 20,
@@ -30,5 +30,119 @@
   },
   "time": {
     "turnsPerDay": 200
+  },
+  "abilities": {
+    "baseline": {
+      "strength": 10,
+      "dexterity": 10,
+      "agility": 10,
+      "speed": 10,
+      "healthiness": 10,
+      "musicality": 10,
+      "intelligence": 10,
+      "wisdom": 10,
+      "luck": 10,
+      "charisma": 10,
+      "looks": 10
+    },
+    "creationCap": 20,
+    "upgradeCap": null,
+    "training": {
+      "challengeWindow": 4,
+      "practicePerPoint": 2,
+      "maxPracticePerAction": 12,
+      "baseCost": 30,
+      "costPerPoint": 6,
+      "luckGambleMargin": 3
+    },
+    "check": {
+      "modifierOrigin": 10,
+      "modifierDivisor": 2,
+      "dcBase": 10,
+      "criticalSuccess": 20,
+      "criticalFailure": 1
+    },
+    "derived": {
+      "softCap": 20,
+      "postSoftCapFactor": 0.5,
+      "hitPoints": {
+        "ability": "healthiness",
+        "coefficient": 1,
+        "reference": 10
+      },
+      "carrying": {
+        "ability": "strength",
+        "base": 20,
+        "coefficient": 2,
+        "minimum": 5,
+        "reference": 10
+      },
+      "movement": {
+        "ability": "speed",
+        "base": 1,
+        "stepsPerPoint": 8,
+        "reference": 10,
+        "sprintBonus": 1,
+        "sneakAllowance": 1
+      },
+      "accuracy": {
+        "ability": "dexterity"
+      },
+      "evasion": {
+        "ability": "agility"
+      },
+      "damage": {
+        "ability": "strength"
+      },
+      "social": {
+        "abilities": ["charisma", "looks"]
+      },
+      "lore": {
+        "abilities": ["intelligence", "wisdom"]
+      },
+      "magic": {
+        "abilities": ["intelligence", "wisdom"]
+      },
+      "crit": {
+        "ability": "luck"
+      },
+      "loot": {
+        "ability": "luck"
+      }
+    },
+    "encumbrance": {
+      "challengeOffset": 2,
+      "movementPenalty": 1,
+      "evasionPenalty": 2
+    },
+    "challenges": {
+      "monster": {
+        "hpDivisor": 3,
+        "attackBonusMultiplier": 1
+      },
+      "study": {
+        "desk": 0,
+        "books": 1,
+        "notes": -1
+      },
+      "reflect": 0,
+      "lift": 2,
+      "force": 2,
+      "climb": {
+        "fence": 1,
+        "ledge": 2,
+        "rubble": 3
+      },
+      "sprint": {
+        "abilityOffset": 2
+      },
+      "eat": {
+        "field_ration": 1,
+        "cave_mushroom": 2
+      },
+      "explore": {
+        "perDepth": 1
+      }
+    }
   }
 }
