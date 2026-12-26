@@ -4,6 +4,8 @@ import type { GameState } from "../../src/engine/game";
 import type { AreaMap } from "../../src/engine/world";
 import type { AreaKind, Tile } from "../../src/engine/tiles";
 import { ADVANCEMENT_VERSION } from "../../src/content/advancement";
+import { ITEM_COLOR, TILE_COLORS, VOID_COLOR, personColor } from "../../src/content/colors";
+import { getMonsterDefinition } from "../../src/content/monsters";
 import { createCharacter, createClock } from "../../src/engine/character";
 import { makeMonster } from "./combatUtils";
 
@@ -75,13 +77,48 @@ describe("display grid", () => {
     const state = makeState("town", tiles, visible, remembered);
     const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 3 });
 
-    expect(grid[0]![0]).toEqual({ glyph: "@", tone: "visible", kind: "player" });
-    expect(grid[0]![1]).toEqual({ glyph: ".", tone: "visible", kind: "path" });
-    expect(grid[0]![2]).toEqual({ glyph: "T", tone: "remembered", kind: "tree" });
-    expect(grid[1]![0]).toEqual({ glyph: " ", tone: "hidden", kind: "void" });
-    expect(grid[1]![1]).toEqual({ glyph: ".", tone: "visible", kind: "floor" });
-    expect(grid[1]![2]).toEqual({ glyph: "#", tone: "remembered", kind: "wall" });
-    expect(grid[2]![0]).toEqual({ glyph: " ", tone: "hidden", kind: "void" });
+    expect(grid[0]![0]).toEqual({
+      glyph: "@",
+      tone: "visible",
+      kind: "player",
+      color: personColor(state.character.name),
+    });
+    expect(grid[0]![1]).toEqual({
+      glyph: ".",
+      tone: "visible",
+      kind: "path",
+      color: TILE_COLORS.path,
+    });
+    expect(grid[0]![2]).toEqual({
+      glyph: "T",
+      tone: "remembered",
+      kind: "tree",
+      color: TILE_COLORS.tree,
+    });
+    expect(grid[1]![0]).toEqual({
+      glyph: " ",
+      tone: "hidden",
+      kind: "void",
+      color: VOID_COLOR,
+    });
+    expect(grid[1]![1]).toEqual({
+      glyph: ".",
+      tone: "visible",
+      kind: "floor",
+      color: TILE_COLORS.floor,
+    });
+    expect(grid[1]![2]).toEqual({
+      glyph: "#",
+      tone: "remembered",
+      kind: "wall",
+      color: TILE_COLORS.wall,
+    });
+    expect(grid[2]![0]).toEqual({
+      glyph: " ",
+      tone: "hidden",
+      kind: "void",
+      color: VOID_COLOR,
+    });
   });
 
   it("renders empty space outside the map", () => {
@@ -93,10 +130,30 @@ describe("display grid", () => {
     );
     const grid = buildDisplayGrid(state, { x: -1, y: -1, cols: 2, rows: 2 });
 
-    expect(grid[0]![0]).toEqual({ glyph: " ", tone: "hidden", kind: "void" });
-    expect(grid[0]![1]).toEqual({ glyph: " ", tone: "hidden", kind: "void" });
-    expect(grid[1]![0]).toEqual({ glyph: " ", tone: "hidden", kind: "void" });
-    expect(grid[1]![1]).toEqual({ glyph: "@", tone: "visible", kind: "player" });
+    expect(grid[0]![0]).toEqual({
+      glyph: " ",
+      tone: "hidden",
+      kind: "void",
+      color: VOID_COLOR,
+    });
+    expect(grid[0]![1]).toEqual({
+      glyph: " ",
+      tone: "hidden",
+      kind: "void",
+      color: VOID_COLOR,
+    });
+    expect(grid[1]![0]).toEqual({
+      glyph: " ",
+      tone: "hidden",
+      kind: "void",
+      color: VOID_COLOR,
+    });
+    expect(grid[1]![1]).toEqual({
+      glyph: "@",
+      tone: "visible",
+      kind: "player",
+      color: personColor(state.character.name),
+    });
   });
 
   it("uses the area-specific portal glyph", () => {
@@ -117,8 +174,18 @@ describe("display grid", () => {
       rows: 1,
     });
 
-    expect(cave[0]![2]).toEqual({ glyph: "O", tone: "visible", kind: "portal" });
-    expect(town[0]![2]).toEqual({ glyph: "O", tone: "visible", kind: "portal" });
+    expect(cave[0]![2]).toEqual({
+      glyph: "O",
+      tone: "visible",
+      kind: "portal",
+      color: TILE_COLORS.portal,
+    });
+    expect(town[0]![2]).toEqual({
+      glyph: "O",
+      tone: "visible",
+      kind: "portal",
+      color: TILE_COLORS.portal,
+    });
   });
 
   it("marks visible ground items and hides remembered ones", () => {
@@ -129,11 +196,21 @@ describe("display grid", () => {
     state.groundItems.test = [{ x: 1, y: 0, stack: { id: "candle", count: 1, quality: "plain" } }];
     const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
 
-    expect(grid[0]![1]).toEqual({ glyph: "!", tone: "visible", kind: "item" });
+    expect(grid[0]![1]).toEqual({
+      glyph: "!",
+      tone: "visible",
+      kind: "item",
+      color: ITEM_COLOR,
+    });
 
     state.visible[1] = false;
     const hidden = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
-    expect(hidden[0]![1]).toEqual({ glyph: ".", tone: "remembered", kind: "floor" });
+    expect(hidden[0]![1]).toEqual({
+      glyph: ".",
+      tone: "remembered",
+      kind: "floor",
+      color: TILE_COLORS.floor,
+    });
   });
 
   it("shows a visible monster with its species glyph", () => {
@@ -144,6 +221,82 @@ describe("display grid", () => {
     state.monsters.test = [makeMonster("cave_rat", 1, 0)];
     const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
 
-    expect(grid[0]![1]).toEqual({ glyph: "r", tone: "visible", kind: "monster" });
+    expect(grid[0]![1]).toEqual({
+      glyph: "r",
+      tone: "visible",
+      kind: "monster",
+      color: getMonsterDefinition("cave_rat")!.color,
+    });
+  });
+
+  it("gives the player the name-derived person color", () => {
+    const state = makeState(
+      "town",
+      Array.from({ length: 9 }, () => "floor"),
+      Array.from({ length: 9 }, () => true),
+      Array.from({ length: 9 }, () => true),
+    );
+    state.character.name = "Kesh";
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 1, rows: 1 });
+
+    expect(grid[0]![0]!.color).toBe(personColor("Kesh"));
+  });
+
+  it("keeps the same hue for visible and remembered tiles", () => {
+    const tiles: Tile[] = Array.from({ length: 9 }, () => "floor");
+    tiles[1] = "tree";
+    tiles[2] = "tree";
+    const state = makeState(
+      "town",
+      tiles,
+      [true, true, false, true, true, true, true, true, true],
+      Array.from({ length: 9 }, () => true),
+    );
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
+
+    expect(grid[0]![1]).toEqual({
+      glyph: "T",
+      tone: "visible",
+      kind: "tree",
+      color: TILE_COLORS.tree,
+    });
+    expect(grid[0]![2]).toEqual({
+      glyph: "T",
+      tone: "remembered",
+      kind: "tree",
+      color: TILE_COLORS.tree,
+    });
+    expect(grid[0]![1]!.color).toBe(grid[0]![2]!.color);
+  });
+
+  it("gives every cell for representative terrain and entities a valid hex color", () => {
+    const tiles: Tile[] = [
+      "floor",
+      "path",
+      "tree",
+      "fence",
+      "grass",
+      "wall",
+      "house",
+      "road",
+      "floor",
+    ];
+    const visible = [true, true, true, true, true, false, false, false, false];
+    const remembered = [true, true, true, true, false, true, true, false, false];
+    const state = makeState("town", tiles, visible, remembered);
+    state.monsters.test = [makeMonster("cave_rat", 1, 0)];
+    state.groundItems.test = [{ x: 2, y: 0, stack: { id: "candle", count: 1, quality: "plain" } }];
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 3 });
+    const cells = grid.flat();
+
+    expect(cells).toHaveLength(9);
+    for (const cell of cells) {
+      expect(cell.color).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+    expect(grid[0]![0]!.kind).toBe("player");
+    expect(grid[0]![1]!.kind).toBe("monster");
+    expect(grid[0]![2]!.kind).toBe("item");
+    expect(grid[1]![2]!.tone).toBe("remembered");
+    expect(grid[2]![1]!.tone).toBe("hidden");
   });
 });

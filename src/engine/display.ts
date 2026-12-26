@@ -1,5 +1,12 @@
 import { tileGlyph } from "./tiles";
 import { getMonsterDefinition } from "../content/monsters";
+import {
+  ITEM_COLOR,
+  MONSTER_FALLBACK_COLOR,
+  TILE_COLORS,
+  VOID_COLOR,
+  personColor,
+} from "../content/colors";
 import type { GameState } from "./game";
 import type { Tile } from "./tiles";
 
@@ -9,6 +16,7 @@ export interface DisplayCell {
   glyph: string;
   tone: Tone;
   kind: Tile | "player" | "item" | "monster" | "void";
+  color: string;
 }
 
 export interface View {
@@ -32,12 +40,17 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
       const y = view.y + row;
 
       if (x < 0 || y < 0 || x >= area.map.width || y >= area.map.height) {
-        cells.push({ glyph: " ", tone: "hidden", kind: "void" });
+        cells.push({ glyph: " ", tone: "hidden", kind: "void", color: VOID_COLOR });
         continue;
       }
 
       if (state.player.x === x && state.player.y === y) {
-        cells.push({ glyph: "@", tone: "visible", kind: "player" });
+        cells.push({
+          glyph: "@",
+          tone: "visible",
+          kind: "player",
+          color: personColor(state.character.name),
+        });
         continue;
       }
 
@@ -56,16 +69,27 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
             glyph: definition?.glyph ?? "?",
             tone: "visible",
             kind: "monster",
+            color: definition?.color ?? MONSTER_FALLBACK_COLOR,
           });
         } else if (hasItem) {
-          cells.push({ glyph: "!", tone: "visible", kind: "item" });
+          cells.push({ glyph: "!", tone: "visible", kind: "item", color: ITEM_COLOR });
         } else {
-          cells.push({ glyph: tileGlyph(tile), tone: "visible", kind: tile });
+          cells.push({
+            glyph: tileGlyph(tile),
+            tone: "visible",
+            kind: tile,
+            color: TILE_COLORS[tile],
+          });
         }
       } else if (area.remembered[index]) {
-        cells.push({ glyph: tileGlyph(tile), tone: "remembered", kind: tile });
+        cells.push({
+          glyph: tileGlyph(tile),
+          tone: "remembered",
+          kind: tile,
+          color: TILE_COLORS[tile],
+        });
       } else {
-        cells.push({ glyph: " ", tone: "hidden", kind: "void" });
+        cells.push({ glyph: " ", tone: "hidden", kind: "void", color: VOID_COLOR });
       }
     }
 

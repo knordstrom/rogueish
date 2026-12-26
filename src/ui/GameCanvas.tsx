@@ -11,25 +11,15 @@ type GameCanvasProps = {
   state: GameState | null;
 };
 
-function cellColor(cell: DisplayCell): string {
-  if (cell.tone === "remembered") {
-    return "#425567";
-  }
-
-  if (cell.kind === "player") {
-    return "#f4d06f";
-  }
-
-  if (cell.kind === "portal" || cell.kind === "item") {
-    return "#e6b45d";
-  }
-
-  if (cell.kind === "monster") {
-    return "#e87979";
-  }
-
-  return "#cfe0ef";
-}
+/**
+ * Per-tone opacity. Remembered cells keep their hue but draw dimmer than
+ * visible ones; hidden cells are skipped entirely.
+ */
+const CELL_OPACITY: Record<DisplayCell["tone"], { glyph: number; background: number }> = {
+  visible: { glyph: 1, background: 0.18 },
+  remembered: { glyph: 0.42, background: 0.08 },
+  hidden: { glyph: 0, background: 0 },
+};
 
 export function GameCanvas({ state }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -122,15 +112,21 @@ export function GameCanvas({ state }: GameCanvasProps) {
             continue;
           }
 
-          context.fillStyle = cellColor(cell);
-          context.fillText(
-            cell.glyph,
-            offsetX + column * CELL_SIZE + CELL_SIZE / 2,
-            offsetY + row * CELL_SIZE + CELL_SIZE / 2,
-          );
+          const opacity = CELL_OPACITY[cell.tone];
+          const cellX = offsetX + column * CELL_SIZE;
+          const cellY = offsetY + row * CELL_SIZE;
+
+          context.fillStyle = cell.color;
+
+          context.globalAlpha = opacity.background;
+          context.fillRect(cellX, cellY, CELL_SIZE, CELL_SIZE);
+
+          context.globalAlpha = opacity.glyph;
+          context.fillText(cell.glyph, cellX + CELL_SIZE / 2, cellY + CELL_SIZE / 2);
         }
       }
 
+      context.globalAlpha = 1;
       frame = requestAnimationFrame(draw);
     };
 

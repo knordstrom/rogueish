@@ -11,6 +11,7 @@ export interface MonsterDefinition {
   id: string;
   name: string;
   glyph: string;
+  color: string;
   maxHp: number;
   attackBonus: number;
   defense: number;
@@ -24,6 +25,7 @@ export const MONSTERS = {
     id: "cave_rat",
     name: "Cave rat",
     glyph: "r",
+    color: "#b07a5a",
     maxHp: 6,
     attackBonus: 0,
     defense: 8,
@@ -35,6 +37,7 @@ export const MONSTERS = {
     id: "cave_bat",
     name: "Cave bat",
     glyph: "b",
+    color: "#9b8cff",
     maxHp: 5,
     attackBonus: 1,
     defense: 9,
@@ -46,6 +49,7 @@ export const MONSTERS = {
     id: "cave_lizard",
     name: "Cave lizard",
     glyph: "l",
+    color: "#58b56b",
     maxHp: 7,
     attackBonus: 1,
     defense: 9,
@@ -57,6 +61,7 @@ export const MONSTERS = {
     id: "goblin_scavenger",
     name: "Goblin scavenger",
     glyph: "g",
+    color: "#a7c957",
     maxHp: 8,
     attackBonus: 1,
     defense: 9,
@@ -68,6 +73,7 @@ export const MONSTERS = {
     id: "bone_walker",
     name: "Bone walker",
     glyph: "B",
+    color: "#e7dfc6",
     maxHp: 10,
     attackBonus: 1,
     defense: 10,
@@ -79,6 +85,7 @@ export const MONSTERS = {
     id: "stone_brute",
     name: "Stone brute",
     glyph: "S",
+    color: "#8b95a3",
     maxHp: 14,
     attackBonus: 1,
     defense: 11,
@@ -90,6 +97,7 @@ export const MONSTERS = {
     id: "deep_horror",
     name: "Deep horror",
     glyph: "H",
+    color: "#d96bb0",
     maxHp: 14,
     attackBonus: 1,
     defense: 11,

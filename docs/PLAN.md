@@ -23,6 +23,7 @@ teaches the character something.
 | Server saves and multiple concurrent games | A player key with a recovery code; several server-stored game slots per player; only one active-play lease at a time; switching, recovery, sync, and conflict handling | I5 |
 | Wide screen, at least 1024 px | Layout is designed and tested at 1024×768 and 1440×900; map plus a visible sidebar at the minimum width | I0, checked every iteration |
 | Real world larger than the viewport, continuous scrolling | The outdoor town is one contiguous generated map at least 168×72 tiles (three minimum map views in both dimensions); the camera follows the character with an eased pan and clamps at the map edges | I2 |
+| All map tiles in color | Every terrain, item, person, and creature cell has a deliberate color; grass is green, streets are gray, people use varied brown tones, and each creature has a species color; glyphs and text still carry meaning without color | I8.5 |
 | Procedurally generated open world, every game unique | One run seed builds a world graph: a large, contiguous outdoor town map (much larger than the viewport) and an interconnected cave network, freely traversable and persistent, with generated interiors, loot, monsters, NPCs, and quest sites | I1, I2, I3 |
 | Story across two worlds | Real-world town (streets, houses, yards, largely outdoors) and fantasy cave world, joined by a backyard portal; four-act story with two endings | I1, I2, I9–I13 |
 | Quests rewarding experience and items | Data-driven quest system; every quest pays XP and at least one item | I9, main chain through I13, side content through I14 |
@@ -410,8 +411,12 @@ critical item or recipe, so a poor run cannot be locked out of the story.
   cap (20), and must spend the pool before starting. Confirming saves/releases the current slot, creates the server slot,
   and starts the first turn. Existing slots resume directly without the wizard.
 - **Rendering:** glyphs on a canvas, a display grid produced by a pure function (so it is testable),
-  with a thin canvas adapter. Color plus glyph plus text; meaning is never carried by color alone.
-  Font sizes are adjustable; the map scales to its pane with device-pixel-ratio awareness.
+  with a thin canvas adapter. Every visible and remembered cell renders in its own deliberate
+  color: all terrain tiles, items, people, and creatures have deterministic colors, with remembered
+  cells dimmed while keeping their hue. Grass is green, streets are gray, people use varied browns,
+  and creatures have species-specific colors. Color is redundant with glyph and text; meaning is
+  never carried by color alone. Font sizes are adjustable; the map scales to its pane with
+  device-pixel-ratio awareness.
 - **Input:** fully playable by keyboard (movement including a diagonal set, pickup, inventory,
   character, journal, craft, help, confirm/cancel). Targeting is keyboard-complete: a target cursor
   moves with the movement keys, Tab/Shift+Tab cycles visible targets, Enter confirms, and Esc cancels.
@@ -883,6 +888,19 @@ validation, config invariants (including baseline/pool feasibility and every new
 server-slot creation after confirmation, save, content validation for content present, property
 tests.
 
+**I8.5 — Full-color map.**
+*Ships:* a central color palette covering every map tile, item, person, and creature; grass green,
+streets gray, varied brown person tones, and species-specific creature colors; a display grid that
+carries a deliberate color with every cell; a canvas that renders visible and remembered cells with
+their colored glyph and a subtle cell-color backdrop; a deterministic name-based person tone used by
+the player (and available to I9 townspeople); and color coverage plus browser-level evidence.
+*Done when:* every rendered terrain tile, item, person, and creature has a deliberate color rather
+than a shared monochrome default; grass, streets, people, and creatures read as specified; remembered
+cells stay colored but dimmed; glyphs still carry all meaning without color; and tests cover every
+tile, every creature, person-tone variation, and the rendered canvas.
+*Evidence:* palette coverage tests, display-grid color tests, canvas color browser test, no color-only
+information in the accessibility checks.
+
 ### Phase C — People, quests, and craft (I9–I12)
 
 **I9 — People, quests, and Act 1.**
@@ -1105,7 +1123,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I8 — Initial screens, skills, classes, and trees** are delivered; the next step is **I9 — Quests, dialogue, and the social and field callings**.
+- **I0 — Foundation** through **I8.5 — Full-color map** are delivered; the next step is **I9 — Quests, dialogue, and the social and field callings**.
 
 ## 10. Revision history
 
@@ -1116,3 +1134,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v3 | 2026-12-24 | Add Agility and Speed abilities, their training actions (Sprint, Climb/Vault), derived movement, and class affinities. |
 | v4 | 2026-12-24 | Require the outdoor real-world town to be one large contiguous map much larger than the viewport, with a continuously following camera. |
 | v5 | 2026-12-24 | Add character name and ability-point creation screens, five-rank/five-stage class XP progression (50% per stage across rank boundaries), uncapped ability upgrades, check/soft-cap curves, and the single advancement configuration. |
+| v6 | 2026-12-26 | Add the I8.5 full-color map requirement: deliberate colors for every tile, item, person, and creature, with grass green, streets gray, varied brown people, and species-specific creature colors, without relying on color alone. |

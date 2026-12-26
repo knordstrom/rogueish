@@ -72,6 +72,8 @@ const GLYPHS: Record<Tile, string> = {
   forceDoor: "D",
 };
 
+export const TILE_IDS = Object.keys(GLYPHS) as Tile[];
+
 const WALKABLE = new Set<Tile>([
   "grass",
   "road",
