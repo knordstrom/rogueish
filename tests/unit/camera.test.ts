@@ -6,7 +6,7 @@ describe("camera", () => {
     expect(cameraTarget({ x: 5, y: 5 }, 20, 20, 100, 100)).toEqual({ x: 16, y: 16 });
     expect(cameraTarget({ x: 0, y: 0 }, 20, 20, 100, 100)).toEqual({ x: 0, y: 0 });
     expect(cameraTarget({ x: 19, y: 19 }, 20, 20, 100, 100)).toEqual({ x: 140, y: 140 });
-    expect(cameraTarget({ x: 2, y: 2 }, 5, 5, 100, 100)).toEqual({ x: 0, y: 0 });
+    expect(cameraTarget({ x: 2, y: 2 }, 5, 5, 100, 100)).toEqual({ x: -20, y: -20 });
   });
 
   it("eases toward the target and clamps clock input", () => {

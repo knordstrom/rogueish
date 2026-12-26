@@ -1,40 +1,58 @@
 import { Rng, deriveSeed } from "./rng";
-import type { AreaId, Position, Tile } from "./tiles";
+import type { AreaId, AreaKind, Position, Tile } from "./tiles";
 
-export const MAP_WIDTH = 80;
-export const MAP_HEIGHT = 80;
+export const CAVE_WIDTH = 80;
+export const CAVE_HEIGHT = 80;
 
-const YARD_CORRIDOR_Y = 40;
-const YARD_START_X = 2;
-const YARD_PORTAL_X = 40;
-const CAVE_PORTAL: Position = { x: 40, y: 40 };
-const CAVE_ARRIVAL: Position = { x: 39, y: 40 };
+export interface Transition {
+  to: AreaId;
+  arrival: Position;
+}
 
 export interface AreaMap {
   id: AreaId;
   name: string;
+  kind: AreaKind;
   width: number;
   height: number;
   tiles: Tile[];
   arrival: Position;
-  portal: Position;
+  portal?: Position;
   fovRadius: number;
+  transitions: Record<number, Transition>;
 }
 
-function createTiles(width: number, height: number, tile: Tile): Tile[] {
-  return Array.from({ length: width * height }, () => tile);
+export function createAreaMap(
+  id: AreaId,
+  name: string,
+  kind: AreaKind,
+  width: number,
+  height: number,
+  fill: Tile,
+  fovRadius: number,
+  arrival: Position,
+  portal?: Position,
+): AreaMap {
+  return {
+    id,
+    name,
+    kind,
+    width,
+    height,
+    tiles: Array.from({ length: width * height }, () => fill),
+    arrival,
+    portal,
+    fovRadius,
+    transitions: {},
+  };
 }
 
-function tileIndex(map: AreaMap, x: number, y: number): number {
-  return y * map.width + x;
+export function setTransition(map: AreaMap, from: Position, to: AreaId, arrival: Position): void {
+  map.transitions[from.y * map.width + from.x] = { to, arrival };
 }
 
 function setTile(map: AreaMap, x: number, y: number, tile: Tile): void {
-  map.tiles[tileIndex(map, x, y)] = tile;
-}
-
-function getTile(map: AreaMap, x: number, y: number): Tile {
-  return map.tiles[tileIndex(map, x, y)]!;
+  map.tiles[y * map.width + x] = tile;
 }
 
 function carveRoom(map: AreaMap, x: number, y: number, width: number, height: number): void {
@@ -61,73 +79,22 @@ function carveCorridor(map: AreaMap, from: Position, to: Position): void {
   }
 }
 
-export function generateYard(seed: number): AreaMap {
-  const rng = new Rng(deriveSeed(seed, "yard"));
-  const map: AreaMap = {
-    id: "yard",
-    name: "Backyard",
-    width: MAP_WIDTH,
-    height: MAP_HEIGHT,
-    tiles: createTiles(MAP_WIDTH, MAP_HEIGHT, "grass"),
-    arrival: { x: YARD_START_X, y: YARD_CORRIDOR_Y },
-    portal: { x: YARD_PORTAL_X, y: YARD_CORRIDOR_Y },
-    fovRadius: 10,
-  };
-
-  for (let x = 0; x < map.width; x += 1) {
-    setTile(map, x, 0, "fence");
-    setTile(map, x, map.height - 1, "fence");
-  }
-
-  for (let y = 0; y < map.height; y += 1) {
-    setTile(map, 0, y, "fence");
-    setTile(map, map.width - 1, y, "fence");
-  }
-
-  const houseWidth = 12;
-  const houseHeight = 8;
-  const houseX = 6 + rng.nextInt(30);
-  const houseY = 4 + rng.nextInt(14);
-
-  for (let y = houseY; y < houseY + houseHeight; y += 1) {
-    for (let x = houseX; x < houseX + houseWidth; x += 1) {
-      setTile(map, x, y, "house");
-    }
-  }
-
-  for (let attempt = 0; attempt < 260; attempt += 1) {
-    const x = 1 + rng.nextInt(map.width - 2);
-    const y = 1 + rng.nextInt(map.height - 2);
-    const tile: Tile = rng.nextInt(2) === 0 ? "tree" : "fence";
-
-    if (getTile(map, x, y) === "grass") {
-      setTile(map, x, y, tile);
-    }
-  }
-
-  for (let x = YARD_START_X; x <= YARD_PORTAL_X; x += 1) {
-    setTile(map, x, YARD_CORRIDOR_Y, "path");
-  }
-
-  setTile(map, YARD_PORTAL_X, YARD_CORRIDOR_Y, "portal");
-  return map;
-}
-
 export function generateCave(seed: number): AreaMap {
   const rng = new Rng(deriveSeed(seed, "cave"));
-  const map: AreaMap = {
-    id: "cave",
-    name: "The Under",
-    width: MAP_WIDTH,
-    height: MAP_HEIGHT,
-    tiles: createTiles(MAP_WIDTH, MAP_HEIGHT, "wall"),
-    arrival: CAVE_ARRIVAL,
-    portal: CAVE_PORTAL,
-    fovRadius: 9,
-  };
+  const map = createAreaMap(
+    "cave",
+    "The Under",
+    "cave",
+    CAVE_WIDTH,
+    CAVE_HEIGHT,
+    "wall",
+    9,
+    { x: 39, y: 40 },
+    { x: 40, y: 40 },
+  );
 
   carveRoom(map, 33, 36, 14, 9);
-  const mainCenter: Position = { x: CAVE_PORTAL.x, y: CAVE_PORTAL.y };
+  const mainCenter: Position = { x: 40, y: 40 };
 
   for (let roomIndex = 0; roomIndex < 3; roomIndex += 1) {
     const roomWidth = 5 + rng.nextInt(5);
@@ -142,7 +109,7 @@ export function generateCave(seed: number): AreaMap {
     });
   }
 
-  setTile(map, CAVE_ARRIVAL.x, CAVE_ARRIVAL.y, "floor");
-  setTile(map, CAVE_PORTAL.x, CAVE_PORTAL.y, "portal");
+  setTile(map, 39, 40, "floor");
+  setTile(map, 40, 40, "portal");
   return map;
 }

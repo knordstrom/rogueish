@@ -5,10 +5,11 @@ type TopbarProps = {
   version: string;
   game: GameState | null;
   onNewGame: () => void;
+  onOpenOvermap: () => void;
 };
 
-export function Topbar({ name, version, game, onNewGame }: TopbarProps) {
-  const areaName = game ? game.areas[game.currentArea].map.name : "No run";
+export function Topbar({ name, version, game, onNewGame, onOpenOvermap }: TopbarProps) {
+  const areaName = game ? game.areas[game.currentArea]!.map.name : "No run";
 
   return (
     <header className="topbar">
@@ -36,9 +37,14 @@ export function Topbar({ name, version, game, onNewGame }: TopbarProps) {
           </>
         ) : null}
       </p>
-      <button type="button" className="new-game" onClick={onNewGame}>
-        New game
-      </button>
+      <div className="topbar-actions">
+        <button type="button" className="overmap-button" onClick={onOpenOvermap} disabled={!game}>
+          Overmap
+        </button>
+        <button type="button" className="new-game" onClick={onNewGame}>
+          New game
+        </button>
+      </div>
     </header>
   );
 }

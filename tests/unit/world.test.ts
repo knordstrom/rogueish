@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isWalkable } from "../../src/engine/tiles";
-import { generateCave, generateYard, MAP_HEIGHT, MAP_WIDTH } from "../../src/engine/world";
+import { CAVE_HEIGHT, CAVE_WIDTH, generateCave } from "../../src/engine/world";
 import type { AreaMap } from "../../src/engine/world";
 import type { Position } from "../../src/engine/tiles";
 
@@ -47,47 +47,29 @@ function canReach(map: AreaMap, from: Position, to: Position): boolean {
   return false;
 }
 
-describe("world generation", () => {
-  it("generates a yard with a reachable portal", () => {
-    const yard = generateYard(12345);
-
-    expect(yard.id).toBe("yard");
-    expect(yard.name).toBe("Backyard");
-    expect(yard.width).toBe(MAP_WIDTH);
-    expect(yard.height).toBe(MAP_HEIGHT);
-    expect(yard.arrival).toEqual({ x: 2, y: 40 });
-    expect(yard.portal).toEqual({ x: 40, y: 40 });
-    expect(isWalkable(yard.tiles[yard.arrival.y * yard.width + yard.arrival.x]!)).toBe(true);
-    expect(isWalkable(yard.tiles[yard.portal.y * yard.width + yard.portal.x]!)).toBe(true);
-    expect(canReach(yard, yard.arrival, yard.portal)).toBe(true);
-  });
-
+describe("cave generation", () => {
   it("generates a cave with a reachable exit portal", () => {
     const cave = generateCave(12345);
 
     expect(cave.id).toBe("cave");
     expect(cave.name).toBe("The Under");
+    expect(cave.kind).toBe("cave");
+    expect(cave.width).toBe(CAVE_WIDTH);
+    expect(cave.height).toBe(CAVE_HEIGHT);
     expect(cave.arrival).toEqual({ x: 39, y: 40 });
     expect(cave.portal).toEqual({ x: 40, y: 40 });
     expect(isWalkable(cave.tiles[cave.arrival.y * cave.width + cave.arrival.x]!)).toBe(true);
-    expect(isWalkable(cave.tiles[cave.portal.y * cave.width + cave.portal.x]!)).toBe(true);
-    expect(canReach(cave, cave.arrival, cave.portal)).toBe(true);
+    expect(isWalkable(cave.tiles[cave.portal!.y * cave.width + cave.portal!.x]!)).toBe(true);
+    expect(canReach(cave, cave.arrival, cave.portal!)).toBe(true);
   });
 
-  it("keeps every generated portal reachable", () => {
+  it("keeps the portal reachable across seeds and varies the cave", () => {
     for (const seed of [0, 1, 2, 3, 4, 5, 99, 12345, 0xffffffff]) {
-      const yard = generateYard(seed);
       const cave = generateCave(seed);
-
-      expect(canReach(yard, yard.arrival, yard.portal)).toBe(true);
-      expect(canReach(cave, cave.arrival, cave.portal)).toBe(true);
+      expect(canReach(cave, cave.arrival, cave.portal!)).toBe(true);
     }
-  });
 
-  it("replays the same seed and varies different seeds", () => {
-    expect(generateYard(7).tiles).toEqual(generateYard(7).tiles);
     expect(generateCave(7).tiles).toEqual(generateCave(7).tiles);
-    expect(generateYard(7).tiles).not.toEqual(generateYard(8).tiles);
     expect(generateCave(7).tiles).not.toEqual(generateCave(8).tiles);
   });
 });

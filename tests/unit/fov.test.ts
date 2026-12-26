@@ -6,6 +6,7 @@ function makeMap(rows: string[], fovRadius = 4): AreaMap {
   return {
     id: "cave",
     name: "Fixture",
+    kind: "cave",
     width: rows[0]!.length,
     height: rows.length,
     tiles: rows
@@ -15,6 +16,7 @@ function makeMap(rows: string[], fovRadius = 4): AreaMap {
     arrival: { x: 0, y: 0 },
     portal: { x: 0, y: 0 },
     fovRadius,
+    transitions: {},
   };
 }
 

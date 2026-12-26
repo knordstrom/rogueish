@@ -1,6 +1,6 @@
 import { computeFov } from "./fov";
 import { isWalkable } from "./tiles";
-import { generateCave, generateYard, MAP_HEIGHT, MAP_WIDTH } from "./world";
+import { generateWorld } from "./town";
 import type { AreaId, Position, Tile } from "./tiles";
 import type { AreaMap } from "./world";
 
@@ -16,10 +16,11 @@ export interface GameState {
   player: Position;
   visible: boolean[];
   turns: number;
+  visited: AreaId[];
 }
 
 function withVision(state: GameState, areaId: AreaId, player: Position): GameState {
-  const area = state.areas[areaId];
+  const area = state.areas[areaId]!;
   const visible = computeFov(area.map, player);
   const remembered = area.remembered.slice();
 
@@ -46,21 +47,27 @@ function withVision(state: GameState, areaId: AreaId, player: Position): GameSta
 
 export function createGame(seed: number): GameState {
   const normalizedSeed = seed >>> 0;
-  const yard = generateYard(normalizedSeed);
-  const cave = generateCave(normalizedSeed);
+  const world = generateWorld(normalizedSeed);
+  const areas: Record<AreaId, AreaState> = {};
+
+  for (const [id, map] of Object.entries(world.areas)) {
+    areas[id] = {
+      map,
+      remembered: Array.from({ length: map.width * map.height }, () => false),
+    };
+  }
+
   const state: GameState = {
     seed: normalizedSeed,
-    areas: {
-      yard: { map: yard, remembered: Array.from({ length: MAP_WIDTH * MAP_HEIGHT }, () => false) },
-      cave: { map: cave, remembered: Array.from({ length: MAP_WIDTH * MAP_HEIGHT }, () => false) },
-    },
-    currentArea: "yard",
-    player: yard.arrival,
-    visible: Array.from({ length: MAP_WIDTH * MAP_HEIGHT }, () => false),
+    areas,
+    currentArea: world.startArea,
+    player: world.startPlayer,
+    visible: [],
     turns: 0,
+    visited: [world.startArea],
   };
 
-  return withVision(state, "yard", yard.arrival);
+  return withVision(state, world.startArea, world.startPlayer);
 }
 
 function tileAt(area: AreaState, x: number, y: number): Tile {
@@ -68,7 +75,7 @@ function tileAt(area: AreaState, x: number, y: number): Tile {
 }
 
 export function moveGame(state: GameState, deltaX: number, deltaY: number): GameState {
-  const area = state.areas[state.currentArea];
+  const area = state.areas[state.currentArea]!;
   const x = state.player.x + deltaX;
   const y = state.player.y + deltaY;
 
@@ -83,12 +90,14 @@ export function moveGame(state: GameState, deltaX: number, deltaY: number): Game
   }
 
   const turns = state.turns + 1;
+  const transition = area.map.transitions[y * area.map.width + x];
 
-  if (tile === "portal") {
-    const destination: AreaId = state.currentArea === "yard" ? "cave" : "yard";
-    const destinationMap = state.areas[destination].map;
+  if (transition) {
+    const visited = state.visited.includes(transition.to)
+      ? state.visited
+      : [...state.visited, transition.to];
 
-    return withVision({ ...state, turns }, destination, destinationMap.arrival);
+    return withVision({ ...state, turns, visited }, transition.to, transition.arrival);
   }
 
   return withVision({ ...state, turns }, state.currentArea, { x, y });

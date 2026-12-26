@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
 import { MapPane } from "./components/MapPane";
+import { Overmap } from "./components/Overmap";
 import { TabbedSidebar } from "./components/TabbedSidebar";
 import { Topbar } from "./components/Topbar";
 import { createGame } from "./engine/game";
@@ -17,9 +18,19 @@ type AppProps = {
 
 export function App({ createSeed = randomSeed }: AppProps = {}) {
   const [game, setGame] = useState<GameState | null>(null);
+  const [overmapOpen, setOvermapOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && overmapOpen) {
+        setOvermapOpen(false);
+        return;
+      }
+
+      if (overmapOpen) {
+        return;
+      }
+
       if (event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
@@ -34,15 +45,22 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [overmapOpen]);
 
   const startNewGame = () => {
+    setOvermapOpen(false);
     setGame(createGame(createSeed()));
   };
 
   return (
     <div className="app-shell">
-      <Topbar name={APP_NAME} version={APP_VERSION} game={game} onNewGame={startNewGame} />
+      <Topbar
+        name={APP_NAME}
+        version={APP_VERSION}
+        game={game}
+        onNewGame={startNewGame}
+        onOpenOvermap={() => setOvermapOpen(true)}
+      />
       <main className="workspace">
         <CharacterPane />
         <MapPane>
@@ -59,6 +77,7 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
         </MapPane>
         <TabbedSidebar />
       </main>
+      {overmapOpen && game ? <Overmap game={game} onClose={() => setOvermapOpen(false)} /> : null}
     </div>
   );
 }

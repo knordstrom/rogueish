@@ -9,6 +9,25 @@ export function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
+function axisTarget(
+  playerCoordinate: number,
+  mapSize: number,
+  viewportSize: number,
+  cellSize: number,
+): number {
+  const mapPixels = mapSize * cellSize;
+
+  if (mapPixels <= viewportSize) {
+    return (mapPixels - viewportSize) / 2;
+  }
+
+  return clamp(
+    playerCoordinate * cellSize + cellSize / 2 - viewportSize / 2,
+    0,
+    mapPixels - viewportSize,
+  );
+}
+
 export function cameraTarget(
   player: Point,
   mapWidth: number,
@@ -17,12 +36,9 @@ export function cameraTarget(
   viewportHeight: number,
   cellSize = CELL_SIZE,
 ): Point {
-  const maxX = Math.max(0, mapWidth * cellSize - viewportWidth);
-  const maxY = Math.max(0, mapHeight * cellSize - viewportHeight);
-
   return {
-    x: clamp(player.x * cellSize + cellSize / 2 - viewportWidth / 2, 0, maxX),
-    y: clamp(player.y * cellSize + cellSize / 2 - viewportHeight / 2, 0, maxY),
+    x: axisTarget(player.x, mapWidth, viewportWidth, cellSize),
+    y: axisTarget(player.y, mapHeight, viewportHeight, cellSize),
   };
 }
 
