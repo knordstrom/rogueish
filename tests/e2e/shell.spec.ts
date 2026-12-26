@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+async function waitForSaved(page: Page) {
+  await expect(page.getByTestId("sync-status")).toHaveText("Saved");
+}
+
+async function startNewRun(page: Page) {
+  await expect(page.getByRole("button", { name: "New game" })).toBeEnabled();
+  await page.getByRole("button", { name: "New game" }).click();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("games-button")).toBeEnabled();
+}
+
 async function expectNoHorizontalOverflow(page: Page) {
   const sizes = await page.evaluate(() => ({
     document: document.documentElement.scrollWidth,
@@ -38,9 +49,8 @@ test("the shell fits the viewport and switches panels", async ({ page }) => {
 
 test("a new run enters the home, shows the overmap, and exits", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New game" }).click();
+  await startNewRun(page);
 
-  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
   await expect(page.getByTestId("seed-label")).toHaveText(/^\d+$/);
   await expectNoHorizontalOverflow(page);
@@ -73,7 +83,7 @@ test("a new run enters the home, shows the overmap, and exits", async ({ page })
 
 test("a new run walks across the portal and back", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New game" }).click();
+  await startNewRun(page);
 
   for (let step = 0; step < 4; step += 1) {
     await page.keyboard.press("ArrowDown");
@@ -96,7 +106,7 @@ test("a new run walks across the portal and back", async ({ page }) => {
 
 test("the town camera follows across a viewport boundary", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New game" }).click();
+  await startNewRun(page);
 
   const canvas = page.locator("canvas");
   await expect(canvas).toBeVisible();
@@ -112,9 +122,9 @@ test("the town camera follows across a viewport boundary", async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
-test("the local cache resumes a run and abandon clears it", async ({ page }) => {
+test("a server save resumes a run and abandon clears it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New game" }).click();
+  await startNewRun(page);
   const seed = await page.getByTestId("seed-label").textContent();
 
   await page.keyboard.press("ArrowRight");
@@ -125,8 +135,7 @@ test("the local cache resumes a run and abandon clears it", async ({ page }) => 
   await page.getByRole("button", { name: "Equip Walking staff" }).click();
   await expect(page.getByRole("button", { name: "Unequip Weapon" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
-
-  await page.waitForTimeout(600);
+  await waitForSaved(page);
   await page.reload();
 
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
@@ -142,4 +151,163 @@ test("the local cache resumes a run and abandon clears it", async ({ page }) => 
   await page.reload();
   await expect(page.getByTestId("area-label")).toHaveText("No run");
   await expect(page.getByTestId("map-empty")).toBeVisible();
+});
+
+test("a player can keep two slots and switch between them", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+  await waitForSaved(page);
+
+  await page.getByRole("button", { name: "New game" }).click();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("games-button")).toBeEnabled();
+  await waitForSaved(page);
+
+  await page.getByTestId("games-button").click();
+  const games = page.getByRole("dialog", { name: "Games" });
+  await expect(games.getByTestId("game-slot")).toHaveCount(2);
+  await expect(games.getByRole("heading", { name: "Run 2" })).toBeVisible();
+  await games.getByRole("button", { name: "Play Run 1" }).click();
+
+  await expect(games).toBeHidden();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("a recovery code moves the player to a new browser and explicit takeover wins the lease", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await waitForSaved(page);
+  await page.getByTestId("games-button").click();
+  const key = (await page.getByTestId("player-key").textContent()) ?? "";
+  expect(key.length).toBeGreaterThan(32);
+
+  const otherContext = await browser.newContext({
+    viewport: page.viewportSize() ?? { width: 1280, height: 720 },
+  });
+  const otherPage = await otherContext.newPage();
+  await otherPage.goto(page.url());
+  await expect(otherPage.getByRole("button", { name: "New game" })).toBeEnabled();
+  await otherPage.getByTestId("games-button").click();
+  const games = otherPage.getByRole("dialog", { name: "Games" });
+  await otherPage.getByLabel("Use a recovery code").fill(key);
+  await otherPage.getByRole("button", { name: "Use code" }).click();
+  await expect(games.getByRole("button", { name: "Take over Run 1" })).toBeVisible();
+  await games.getByRole("button", { name: "Take over Run 1" }).click();
+
+  await expect(otherPage.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(otherPage.getByTestId("turn-label")).toHaveText("Turn 0");
+  await otherContext.close();
+});
+
+test("a failed save pauses input until the lease and save are confirmed", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await waitForSaved(page);
+
+  await page.route("**/v1/games/**", async (route) => {
+    if (route.request().method() === "PUT") {
+      await route.abort();
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("save-paused")).toBeVisible();
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
+
+  await page.unroute("**/v1/games/**");
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByTestId("save-paused")).toBeHidden();
+  await waitForSaved(page);
+  await page.reload();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
+});
+
+test("refresh restores the confirmed snapshot and offers the tail as a new slot", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await waitForSaved(page);
+
+  await page.route("**/v1/games/**", async (route) => {
+    if (route.request().method() === "PUT") {
+      await route.abort();
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("save-paused")).toBeVisible();
+  await page.reload();
+
+  await expect(page.getByRole("heading", { name: "Recover the unsaved tail?" })).toBeVisible();
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+  await page.getByRole("button", { name: "Save as new slot" }).click();
+  await expect(page.getByRole("dialog", { name: "Games" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recovered tail" })).toBeVisible();
+});
+
+test("same-browser tabs cannot use a live lease", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await waitForSaved(page);
+
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(page.url());
+  const games = secondTab.getByRole("dialog", { name: "Games" });
+  await expect(games).toBeVisible();
+  await expect(games.getByText(/already playing in another tab or browser/)).toBeVisible();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await secondTab.close();
+});
+
+test("slot quota is reported and the current run stays playable", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await page.getByRole("button", { name: "New game" }).click();
+  await expect(page.getByTestId("games-button")).toBeEnabled();
+  await page.getByRole("button", { name: "New game" }).click();
+  await expect(page.getByTestId("games-button")).toBeEnabled();
+  await waitForSaved(page);
+
+  await page.getByTestId("games-button").click();
+  const games = page.getByRole("dialog", { name: "Games" });
+  await expect(games.getByTestId("game-slot")).toHaveCount(3);
+  await games.getByRole("button", { name: "New game" }).click();
+  await expect(games.getByText(/maximum number of slots/)).toBeVisible();
+  await expect(games.getByTestId("game-slot")).toHaveCount(3);
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+});
+
+test("a window.open clone cannot share the live play lease", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await waitForSaved(page);
+
+  const popupPromise = page.waitForEvent("popup");
+  await page.evaluate(() => {
+    window.open(window.location.href, "_blank");
+  });
+  const popup = await popupPromise;
+  await popup.waitForLoadState("domcontentloaded");
+  await expect(popup.getByRole("dialog", { name: "Games" })).toBeVisible({ timeout: 15000 });
+  await expect(popup.getByText(/already playing in another tab or browser/)).toBeVisible();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await popup.close();
 });

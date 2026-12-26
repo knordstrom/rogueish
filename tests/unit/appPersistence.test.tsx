@@ -38,7 +38,7 @@ describe("App persistence and pack", () => {
     };
     await saveLocalGame(saved);
 
-    const first = render(<App createSeed={() => 999} />);
+    const first = render(<App createSeed={() => 999} sync={false} />);
     await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
     expect(screen.getByTestId("seed-label")).toHaveTextContent("4242");
 
@@ -72,7 +72,7 @@ describe("App persistence and pack", () => {
     ).toBe(false);
 
     first.unmount();
-    render(<App createSeed={() => 999} />);
+    render(<App createSeed={() => 999} sync={false} />);
     await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
     await user.click(screen.getByRole("tab", { name: "Pack" }));
     expect(screen.getByRole("button", { name: "Unequip Weapon" })).toBeInTheDocument();

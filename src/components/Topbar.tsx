@@ -7,9 +7,28 @@ type TopbarProps = {
   onNewGame: () => void;
   onOpenOvermap: () => void;
   onAbandon: () => void;
+  onOpenGames?: () => void;
+  onSaveNow?: () => void;
+  syncStatus?: string | null;
+  paused?: boolean;
+  busy?: boolean;
+  newGameDisabled?: boolean;
 };
 
-export function Topbar({ name, version, game, onNewGame, onOpenOvermap, onAbandon }: TopbarProps) {
+export function Topbar({
+  name,
+  version,
+  game,
+  onNewGame,
+  onOpenOvermap,
+  onAbandon,
+  onOpenGames,
+  onSaveNow,
+  syncStatus,
+  paused = false,
+  busy = false,
+  newGameDisabled = false,
+}: TopbarProps) {
   const areaName = game ? game.areas[game.currentArea]!.map.name : "No run";
 
   return (
@@ -37,12 +56,47 @@ export function Topbar({ name, version, game, onNewGame, onOpenOvermap, onAbando
             </span>
           </>
         ) : null}
+        {syncStatus ? (
+          <>
+            <span className="status-separator" aria-hidden="true">
+              ·
+            </span>
+            <span
+              className={`sync-status${paused ? " sync-status--paused" : ""}`}
+              data-testid="sync-status"
+            >
+              {syncStatus}
+            </span>
+          </>
+        ) : null}
       </p>
       <div className="topbar-actions">
         <button type="button" className="overmap-button" onClick={onOpenOvermap} disabled={!game}>
           Overmap
         </button>
-        <button type="button" className="new-game" onClick={onNewGame}>
+        {onOpenGames ? (
+          <button
+            type="button"
+            className="overmap-button"
+            onClick={onOpenGames}
+            disabled={busy}
+            data-testid="games-button"
+          >
+            Games
+          </button>
+        ) : null}
+        {onSaveNow ? (
+          <button
+            type="button"
+            className="overmap-button"
+            onClick={onSaveNow}
+            disabled={!game || busy}
+            data-testid="save-now"
+          >
+            Save now
+          </button>
+        ) : null}
+        <button type="button" className="new-game" onClick={onNewGame} disabled={newGameDisabled}>
           New game
         </button>
         <button type="button" className="abandon-button" onClick={onAbandon} disabled={!game}>

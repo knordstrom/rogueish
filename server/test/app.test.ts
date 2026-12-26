@@ -1,11 +1,16 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { buildApp } from "../src/app.js";
 
-const app = buildApp();
+const directory = mkdtempSync(join(tmpdir(), "rogueish-health-"));
+const app = buildApp({ dbPath: join(directory, "health.sqlite") });
 
 afterEach(async () => {
   await app.close();
+  rmSync(directory, { recursive: true, force: true });
 });
 
 describe("server scaffold", () => {

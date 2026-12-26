@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
+import { GamesScreen } from "./components/GamesScreen";
 import { MapPane } from "./components/MapPane";
 import { Overmap } from "./components/Overmap";
 import { PackPanel } from "./components/PackPanel";
+import { SavePaused } from "./components/SavePaused";
 import { TabbedSidebar } from "./components/TabbedSidebar";
+import { TailRecovery } from "./components/TailRecovery";
 import { Topbar } from "./components/Topbar";
 import { dispatch } from "./engine/commands";
 import type { Command } from "./engine/commands";
 import { createGame } from "./engine/game";
 import type { GameState } from "./engine/game";
+import type { RemoteApi } from "./platform/api";
 import { clearLocalGame, loadLocalGame, saveLocalGame } from "./platform/localSave";
+import { useRemoteSave } from "./platform/useRemoteSave";
 import { GameCanvas } from "./ui/GameCanvas";
 import { applyKey, directionForKey } from "./ui/keyboard";
 import { randomSeed } from "./ui/seed";
@@ -18,49 +23,80 @@ import "./styles.css";
 
 type AppProps = {
   createSeed?: () => number;
+  sync?: boolean;
+  api?: RemoteApi;
 };
 
 const AUTOSAVE_DELAY_MS = 300;
 
-export function App({ createSeed = randomSeed }: AppProps = {}) {
-  const [game, setGame] = useState<GameState | null>(null);
+export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}) {
+  const remote = useRemoteSave(sync, createSeed, api);
+  const [localGame, setLocalGame] = useState<GameState | null>(null);
   const [overmapOpen, setOvermapOpen] = useState(false);
   const userAction = useRef(false);
 
+  const remoteState = remote.state;
+  const controller = remote.controller;
+  const game = sync ? remoteState.game : localGame;
+  const remotePaused = sync && remoteState.status === "paused";
+  const remoteBlocked =
+    sync &&
+    (remoteState.gamesOpen ||
+      remoteState.tail !== null ||
+      remoteState.status === "paused" ||
+      remoteState.busy ||
+      remoteState.status === "connecting" ||
+      remoteState.status === "offline");
+
   useEffect(() => {
+    if (sync) {
+      return;
+    }
+
     let cancelled = false;
 
     void loadLocalGame().then((saved) => {
       if (!cancelled && !userAction.current && saved) {
-        setGame(saved);
+        setLocalGame(saved);
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sync]);
 
   useEffect(() => {
-    if (!game) {
+    if (sync || !localGame) {
       return;
     }
 
     const timeout = window.setTimeout(() => {
-      void saveLocalGame(game).catch(() => undefined);
+      void saveLocalGame(localGame).catch(() => undefined);
     }, AUTOSAVE_DELAY_MS);
 
     return () => window.clearTimeout(timeout);
-  }, [game]);
+  }, [localGame, sync]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && overmapOpen) {
-        setOvermapOpen(false);
-        return;
+      if (event.key === "Escape") {
+        if (overmapOpen) {
+          setOvermapOpen(false);
+          return;
+        }
+
+        if (sync && remoteState.gamesOpen && !remoteState.busy) {
+          controller.closeGames();
+          return;
+        }
       }
 
       if (overmapOpen) {
+        return;
+      }
+
+      if (remoteBlocked) {
         return;
       }
 
@@ -70,7 +106,13 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
 
       if (event.key.toLowerCase() === "g") {
         event.preventDefault();
-        setGame((current) => (current ? dispatch(current, { type: "pickup" }) : current));
+
+        if (sync) {
+          controller.applyGame((current) => dispatch(current, { type: "pickup" }));
+        } else {
+          setLocalGame((current) => (current ? dispatch(current, { type: "pickup" }) : current));
+        }
+
         return;
       }
 
@@ -79,30 +121,62 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
       }
 
       event.preventDefault();
-      setGame((current) => applyKey(current, event.key));
+
+      if (sync) {
+        controller.applyGame((current) => applyKey(current, event.key) ?? current);
+      } else {
+        setLocalGame((current) => applyKey(current, event.key));
+      }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [overmapOpen]);
+  }, [controller, overmapOpen, remoteBlocked, remoteState.busy, remoteState.gamesOpen, sync]);
 
   const runCommand = (command: Command) => {
-    setGame((current) => (current ? dispatch(current, command) : current));
+    if (sync) {
+      controller.applyGame((current) => dispatch(current, command));
+    } else {
+      setLocalGame((current) => (current ? dispatch(current, command) : current));
+    }
   };
 
   const startNewGame = () => {
+    if (sync) {
+      setOvermapOpen(false);
+      void controller.createNewGame();
+      return;
+    }
+
     userAction.current = true;
     setOvermapOpen(false);
     void clearLocalGame();
-    setGame(createGame(createSeed()));
+    setLocalGame(createGame(createSeed()));
   };
 
   const abandonGame = () => {
+    if (sync) {
+      void controller.abandonCurrent();
+      return;
+    }
+
     userAction.current = true;
     setOvermapOpen(false);
-    setGame(null);
+    setLocalGame(null);
     void clearLocalGame();
   };
+
+  const syncStatus = !sync
+    ? null
+    : remoteState.status === "paused"
+      ? "Paused"
+      : remoteState.status === "offline"
+        ? "Offline"
+        : remoteState.status === "connecting"
+          ? "Connecting"
+          : remoteState.status === "saving"
+            ? "Saving"
+            : "Saved";
 
   return (
     <div className="app-shell">
@@ -113,7 +187,35 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
         onNewGame={startNewGame}
         onOpenOvermap={() => setOvermapOpen(true)}
         onAbandon={abandonGame}
+        onOpenGames={
+          sync
+            ? () => {
+                setOvermapOpen(false);
+                controller.openGames();
+              }
+            : undefined
+        }
+        onSaveNow={sync ? () => void controller.saveNow() : undefined}
+        syncStatus={syncStatus}
+        paused={remotePaused}
+        busy={sync && (remoteState.busy || remoteState.status === "connecting")}
+        newGameDisabled={
+          sync &&
+          (!remoteState.connected ||
+            remoteState.busy ||
+            remoteState.status === "paused" ||
+            remoteState.status === "connecting" ||
+            remoteState.status === "offline")
+        }
       />
+      {remotePaused && game ? (
+        <SavePaused
+          reason={remoteState.pauseReason ?? "The save service is unavailable."}
+          busy={remoteState.busy}
+          onRetry={() => void controller.resume()}
+          onOpenGames={() => controller.openGames()}
+        />
+      ) : null}
       <main className="workspace">
         <CharacterPane />
         <MapPane>
@@ -121,10 +223,22 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
           {game ? null : (
             <div className="map-empty" data-testid="map-empty">
               <p className="map-empty-title">No run yet.</p>
-              <p>
-                Choose <strong>New game</strong>, then move with the arrow keys, WASD, vi keys, or
-                the numpad.
-              </p>
+              {sync ? (
+                <p>
+                  {remoteState.status === "connecting"
+                    ? "Connecting to the save service..."
+                    : remoteState.status === "offline"
+                      ? "The save service is unreachable. Open Games to reconnect."
+                      : remoteState.gamesOpen
+                        ? "Choose a saved run or start a new game."
+                        : "Choose New game to create a server-backed slot, or open Games to pick one."}
+                </p>
+              ) : (
+                <p>
+                  Choose <strong>New game</strong>, then move with the arrow keys, WASD, vi keys, or
+                  the numpad.
+                </p>
+              )}
             </div>
           )}
         </MapPane>
@@ -143,7 +257,40 @@ export function App({ createSeed = randomSeed }: AppProps = {}) {
           }
         />
       </main>
-      {overmapOpen && game ? <Overmap game={game} onClose={() => setOvermapOpen(false)} /> : null}
+      {overmapOpen && game && !remoteState.gamesOpen && remoteState.tail === null ? (
+        <Overmap game={game} onClose={() => setOvermapOpen(false)} />
+      ) : null}
+      {sync && remoteState.gamesOpen && remoteState.tail === null ? (
+        <GamesScreen
+          slots={remoteState.slots}
+          lease={remoteState.lease}
+          limits={remoteState.limits}
+          activeSlotId={remoteState.activeSlotId}
+          currentClientInstanceId={remoteState.clientInstanceId}
+          playerKey={remoteState.playerKey}
+          status={remoteState.status}
+          busy={remoteState.busy}
+          error={remoteState.error}
+          legacyImportAvailable={remoteState.legacyImportAvailable}
+          onClose={() => controller.closeGames()}
+          onNewGame={() => void controller.createNewGame()}
+          onPlay={(slotId, takeover) => void controller.playSlot(slotId, takeover)}
+          onPark={() => void controller.park()}
+          onDelete={(slotId) => void controller.deleteSlot(slotId)}
+          onUseRecoveryCode={(code) => void controller.useRecoveryCode(code)}
+          onImportLocalSave={() => void controller.importLegacySave()}
+          onReconnect={() => controller.reconnect()}
+        />
+      ) : null}
+      {sync && remoteState.tail ? (
+        <TailRecovery
+          tail={remoteState.tail}
+          busy={remoteState.busy}
+          error={remoteState.error}
+          onSaveAsNewSlot={() => void controller.saveTailAsNewSlot()}
+          onDiscard={() => void controller.discardTail()}
+        />
+      ) : null}
     </div>
   );
 }
