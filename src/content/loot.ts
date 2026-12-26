@@ -1,0 +1,99 @@
+export interface LootEntry {
+  itemId: string;
+  weight: number;
+  minCount?: number;
+  maxCount?: number;
+}
+
+export interface LootTable {
+  dropsMin: number;
+  dropsMax: number;
+  entries: readonly LootEntry[];
+}
+
+export type LootTableKey =
+  "town" | "home" | "house" | "cave" | "settlement" | "shrine" | "lake" | "nest";
+
+export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
+  town: {
+    dropsMin: 4,
+    dropsMax: 6,
+    entries: [
+      { itemId: "scrap_metal", weight: 3, minCount: 1, maxCount: 2 },
+      { itemId: "field_ration", weight: 2 },
+      { itemId: "copper_wire", weight: 2, minCount: 1, maxCount: 2 },
+      { itemId: "candle", weight: 2, minCount: 1, maxCount: 2 },
+      { itemId: "empty_bottle", weight: 1 },
+      { itemId: "pocket_knife", weight: 1 },
+    ],
+  },
+  home: {
+    dropsMin: 2,
+    dropsMax: 3,
+    entries: [
+      { itemId: "field_ration", weight: 3 },
+      { itemId: "candle", weight: 2, minCount: 1, maxCount: 2 },
+      { itemId: "scrap_metal", weight: 1 },
+      { itemId: "pocket_knife", weight: 1 },
+    ],
+  },
+  house: {
+    dropsMin: 1,
+    dropsMax: 2,
+    entries: [
+      { itemId: "field_ration", weight: 2 },
+      { itemId: "empty_bottle", weight: 2 },
+      { itemId: "copper_wire", weight: 1 },
+      { itemId: "candle", weight: 1 },
+      { itemId: "linen_bandage", weight: 1, minCount: 1, maxCount: 2 },
+    ],
+  },
+  cave: {
+    dropsMin: 2,
+    dropsMax: 4,
+    entries: [
+      { itemId: "cave_mushroom", weight: 3, minCount: 1, maxCount: 2 },
+      { itemId: "iron_ore", weight: 2 },
+      { itemId: "candle", weight: 2 },
+      { itemId: "hand_torch", weight: 1 },
+    ],
+  },
+  settlement: {
+    dropsMin: 3,
+    dropsMax: 4,
+    entries: [
+      { itemId: "field_ration", weight: 3 },
+      { itemId: "empty_bottle", weight: 2 },
+      { itemId: "copper_wire", weight: 2 },
+      { itemId: "linen_bandage", weight: 2 },
+      { itemId: "oil_lantern", weight: 1 },
+    ],
+  },
+  shrine: {
+    dropsMin: 2,
+    dropsMax: 3,
+    entries: [
+      { itemId: "candle", weight: 3, minCount: 1, maxCount: 2 },
+      { itemId: "lucky_coin", weight: 1 },
+      { itemId: "oil_lantern", weight: 1 },
+    ],
+  },
+  lake: {
+    dropsMin: 2,
+    dropsMax: 3,
+    entries: [
+      { itemId: "cave_mushroom", weight: 3, minCount: 1, maxCount: 2 },
+      { itemId: "empty_bottle", weight: 2 },
+      { itemId: "copper_wire", weight: 1 },
+    ],
+  },
+  nest: {
+    dropsMin: 2,
+    dropsMax: 3,
+    entries: [
+      { itemId: "iron_ore", weight: 2 },
+      { itemId: "cave_mushroom", weight: 2 },
+      { itemId: "linen_bandage", weight: 1 },
+    ],
+  },
+};

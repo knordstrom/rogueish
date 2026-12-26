@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 const PANELS = {
   character: {
@@ -27,7 +28,11 @@ type PanelId = keyof typeof PANELS;
 
 const PANEL_IDS = Object.keys(PANELS) as PanelId[];
 
-export function TabbedSidebar() {
+type TabbedSidebarProps = {
+  packPanel?: ReactNode;
+};
+
+export function TabbedSidebar({ packPanel }: TabbedSidebarProps) {
   const [active, setActive] = useState<PanelId>("character");
   const panel = PANELS[active];
 
@@ -55,8 +60,14 @@ export function TabbedSidebar() {
         role="tabpanel"
         aria-labelledby={`tab-${active}`}
       >
-        <h2>{panel.title}</h2>
-        <p>{panel.body}</p>
+        {active === "pack" && packPanel ? (
+          packPanel
+        ) : (
+          <>
+            <h2>{panel.title}</h2>
+            <p>{panel.body}</p>
+          </>
+        )}
       </div>
     </aside>
   );

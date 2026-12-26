@@ -137,6 +137,33 @@ button {
   outline-offset: 2px;
 }
 
+.abandon-button {
+  padding: 8px 12px;
+  border: 1px solid #4a3540;
+  border-radius: 6px;
+  background: transparent;
+  color: #e8b9c3;
+  cursor: pointer;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.abandon-button:hover:not(:disabled) {
+  border-color: #76505b;
+  background: rgba(118, 80, 91, 0.18);
+}
+
+.abandon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.abandon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .brand {
   min-width: 0;
   display: flex;
@@ -432,6 +459,111 @@ button {
   font-size: 0.82rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.pack-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pack-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pack-heading h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.pack-weight {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.pack-section h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pack-list li {
+  color: #cfe0ef;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.pack-item,
+.pack-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pack-item {
+  justify-content: space-between;
+}
+
+.pack-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pack-slot-label {
+  color: var(--muted);
+}
+
+.pack-slot-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pack-button {
+  padding: 6px 9px;
+  border: 1px solid #3e5a73;
+  border-radius: 5px;
+  background: rgba(62, 90, 115, 0.18);
+  color: #d9e7f3;
+  cursor: pointer;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+
+.pack-button:hover {
+  background: rgba(62, 90, 115, 0.35);
+}
+
+.pack-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pack-button--small {
+  padding: 4px 7px;
+  font-size: 0.65rem;
+}
+
+.pack-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 @media (min-width: 1280px) {
