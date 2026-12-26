@@ -162,4 +162,25 @@ describe("App shell", () => {
     expect(log).toHaveTextContent("You rest by the campfire until the next day.");
     expect(log).toHaveTextContent("You stand in the backyard.");
   });
+
+  it("handles sneak, interact, and shift-sprint input", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await user.click(screen.getByRole("button", { name: "New game" }));
+
+    fireEvent.keyDown(window, { key: "z" });
+    const sidebar = screen.getByTestId("tabbed-sidebar");
+    expect(within(sidebar).getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByTestId("status-effects")).toHaveTextContent("Sneaking");
+
+    fireEvent.keyDown(window, { key: "e" });
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
+
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    expect(screen.getByTestId("status-effects")).toHaveTextContent("Recovering");
+    expect(within(sidebar).getByTestId("ability-speed")).toHaveTextContent("12 / 30 practice");
+  });
 });

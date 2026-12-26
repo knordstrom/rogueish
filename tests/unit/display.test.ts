@@ -52,6 +52,8 @@ function makeState(
     restLocked: false,
     deathCause: null,
     log: [],
+    sneaking: false,
+    sprintRecovery: false,
   };
 }
 

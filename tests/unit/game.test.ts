@@ -70,7 +70,15 @@ function findPath(state: GameState, target: Position): Position[] | null {
 }
 
 function walkToTransition(state: GameState, target: Position): GameState {
-  let current = state;
+  // This helper exercises navigation, not combat; clear the current area's
+  // hostiles so a blocked step cannot desynchronise the precomputed path.
+  let current: GameState = {
+    ...state,
+    monsters: {
+      ...state.monsters,
+      [state.currentArea]: [],
+    },
+  };
 
   if (current.player.x === target.x && current.player.y === target.y) {
     const area = current.areas[current.currentArea]!;
@@ -174,6 +182,8 @@ function makeState(
     restLocked: false,
     deathCause: null,
     log: [],
+    sneaking: false,
+    sprintRecovery: false,
   };
 }
 

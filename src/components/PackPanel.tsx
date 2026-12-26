@@ -111,14 +111,14 @@ export function PackPanel({
                 <li key={`${stack.id}-${stack.quality}-${index}`} className="pack-item">
                   <span>{stackLabel(stack)}</span>
                   <span className="pack-actions">
-                    {definition?.use === "equip" ? (
+                    {definition?.use ? (
                       <button
                         type="button"
                         className="pack-button pack-button--small"
-                        aria-label={`Use ${stackLabel(stack)}`}
+                        aria-label={`${definition.use === "eat" ? "Eat" : "Use"} ${stackLabel(stack)}`}
                         onClick={() => onUse(index)}
                       >
-                        Use
+                        {definition.use === "eat" ? "Eat" : "Use"}
                       </button>
                     ) : null}
                     {definition?.slot && definition.use !== "equip" ? (

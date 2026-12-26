@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOpaque, isWalkable, tileGlyph } from "../../src/engine/tiles";
+import { isClimbable, isOpaque, isWalkable, tileGlyph } from "../../src/engine/tiles";
 import type { Tile } from "../../src/engine/tiles";
 
 describe("tile rules", () => {
@@ -33,6 +33,9 @@ describe("tile rules", () => {
       "water",
       "lantern",
       "nest",
+      "ledge",
+      "rubble",
+      "forceDoor",
     ];
 
     for (const tile of walkable) {
@@ -46,6 +49,15 @@ describe("tile rules", () => {
     }
   });
 
+  it("marks climbable obstacles separately from solid walls", () => {
+    expect(isClimbable("fence")).toBe(true);
+    expect(isClimbable("ledge")).toBe(true);
+    expect(isClimbable("rubble")).toBe(true);
+    expect(isClimbable("wall")).toBe(false);
+    expect(isClimbable("forceDoor")).toBe(false);
+    expect(isWalkable("fence")).toBe(false);
+  });
+
   it("gives the map features their glyphs", () => {
     expect(tileGlyph("portal")).toBe("O");
     expect(tileGlyph("stairsUp")).toBe("<");
@@ -57,5 +69,8 @@ describe("tile rules", () => {
     expect(tileGlyph("reflect")).toBe("R");
     expect(tileGlyph("water")).toBe("~");
     expect(tileGlyph("campfire")).toBe("*");
+    expect(tileGlyph("ledge")).toBe("_");
+    expect(tileGlyph("rubble")).toBe("%");
+    expect(tileGlyph("forceDoor")).toBe("D");
   });
 });

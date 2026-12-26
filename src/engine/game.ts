@@ -1,14 +1,14 @@
-import { ADVANCEMENT_VERSION } from "../content/advancement";
+import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
 import { getItemDefinition } from "../content/items";
-import { spawnMonsters } from "../content/monsters";
+import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
 import type { SpawnedMonster } from "../content/monsters";
 import { computeFov } from "./fov";
-import { isWalkable } from "./tiles";
+import { isClimbable, isWalkable } from "./tiles";
 import { generateWorld } from "./town";
 import { generateCaveLevel } from "./cave";
 import type { CavePlan } from "./cave";
 import type { AreaId, Position, Tile } from "./tiles";
-import type { AreaMap } from "./world";
+import type { AreaMap, Transition } from "./world";
 import { addStack, createGroundItems, createStarterKit, lightRadiusOf, removeOne } from "./items";
 import type { Equipment, GroundItem, ItemStack } from "./items";
 import { advanceClock, appendLog, createCharacter, createClock, nextDayClock } from "./character";
@@ -20,7 +20,11 @@ import {
   runMonsterTurn,
   throwInventoryItem as throwItem,
 } from "./combat";
-import type { RestBlocker } from "./combat";
+import type { PursuitContext, RestBlocker } from "./combat";
+import { abilityCheck, baseChallenge, monsterChallenge } from "./abilities";
+import type { AbilityId } from "../content/abilities";
+import { awardAbilityPractice, awardCheckLuck } from "./training";
+import { encumbranceChallenge, isOverCapacity, movementAllowanceFor } from "./encumbrance";
 
 export interface AreaState {
   map: AreaMap;
@@ -46,6 +50,8 @@ export interface GameState {
   restLocked: boolean;
   deathCause: string | null;
   log: LogEntry[];
+  sneaking: boolean;
+  sprintRecovery: boolean;
 }
 
 const DARKNESS_SIGHT = 1;
@@ -143,6 +149,8 @@ export function createGame(seed: number): GameState {
         tone: "info",
       },
     ],
+    sneaking: false,
+    sprintRecovery: false,
   };
 
   return withVision(state, world.startArea, world.startPlayer);
@@ -159,6 +167,7 @@ export function isPlayerAlive(state: GameState): boolean {
 interface TurnOptions {
   rest?: boolean;
   skipMonsters?: boolean;
+  pursuit?: PursuitContext;
 }
 
 function endPlayerTurn(state: GameState, options: TurnOptions = {}): GameState {
@@ -174,7 +183,7 @@ function endPlayerTurn(state: GameState, options: TurnOptions = {}): GameState {
     return visible;
   }
 
-  return runMonsterTurn(visible);
+  return runMonsterTurn(visible, options.pursuit);
 }
 
 function addCombatLog(
@@ -189,87 +198,613 @@ function addCombatLog(
   };
 }
 
+function chebyshev(a: Position, b: Position): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+function findAdjacentTile(
+  state: GameState,
+  predicate: (tile: Tile) => boolean,
+): { position: Position; tile: Tile; dx: number; dy: number } | null {
+  const area = state.areas[state.currentArea]!;
+
+  for (const [dx, dy] of [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+  ] as const) {
+    const position = { x: state.player.x + dx, y: state.player.y + dy };
+
+    if (
+      position.x < 0 ||
+      position.y < 0 ||
+      position.x >= area.map.width ||
+      position.y >= area.map.height
+    ) {
+      continue;
+    }
+
+    const tile = tileAt(area, position.x, position.y);
+
+    if (predicate(tile)) {
+      return { position, tile, dx, dy };
+    }
+  }
+
+  return null;
+}
+
+function isStudyTile(tile: Tile): boolean {
+  return tile === "desk" || tile === "books" || tile === "notes";
+}
+
+function studyChallenge(tile: Tile): number {
+  if (tile === "desk" || tile === "books" || tile === "notes") {
+    return baseChallenge(ADVANCEMENT.abilities.challenges.study[tile]);
+  }
+
+  return baseChallenge(0);
+}
+
+function reflectSpot(state: GameState): Position | null {
+  const area = state.areas[state.currentArea]!;
+
+  if (tileAt(area, state.player.x, state.player.y) === "reflect") {
+    return state.player;
+  }
+
+  const adjacent = findAdjacentTile(state, (tile) => tile === "reflect");
+  return adjacent ? adjacent.position : null;
+}
+
+function highestNoticeChallenge(state: GameState): number | null {
+  const area = state.areas[state.currentArea]!;
+  let highest: number | null = null;
+
+  for (const monster of state.monsters[state.currentArea] ?? []) {
+    if (monster.hp <= 0) {
+      continue;
+    }
+
+    const visible = state.visible[monster.y * area.map.width + monster.x] === true;
+    const adjacent = chebyshev(monster, state.player) <= 1;
+
+    if (!visible && !adjacent) {
+      continue;
+    }
+
+    const definition = getMonsterDefinition(monster.species);
+
+    if (!definition) {
+      continue;
+    }
+
+    const challenge = monsterChallenge(definition);
+    highest = highest === null ? challenge : Math.max(highest, challenge);
+  }
+
+  return highest;
+}
+
+function buildPursuit(previous: GameState, current: GameState): PursuitContext {
+  if (previous.currentArea !== current.currentArea) {
+    return {};
+  }
+
+  const map = current.areas[current.currentArea]!.map;
+  const fleeingFrom = new Set<string>();
+  const chasing = new Set<string>();
+
+  for (const monster of current.monsters[current.currentArea] ?? []) {
+    if (monster.hp <= 0) {
+      continue;
+    }
+
+    const visible = current.visible[monster.y * map.width + monster.x] === true;
+    const adjacent = chebyshev(monster, current.player) <= 1;
+    const aware = adjacent || (!current.sneaking && visible);
+
+    if (!aware) {
+      continue;
+    }
+
+    const before = chebyshev(monster, previous.player);
+    const after = chebyshev(monster, current.player);
+
+    if (after > before) {
+      fleeingFrom.add(monster.id);
+    } else if (after < before) {
+      chasing.add(monster.id);
+    }
+  }
+
+  return { fleeingFrom, chasing };
+}
+
+function climbChallenge(tile: Tile): number {
+  if (tile === "fence" || tile === "ledge" || tile === "rubble") {
+    return baseChallenge(ADVANCEMENT.abilities.challenges.climb[tile]);
+  }
+
+  return baseChallenge(0);
+}
+
+function climbAttempt(
+  state: GameState,
+  target: Position,
+  dx: number,
+  dy: number,
+): GameState | null {
+  const area = state.areas[state.currentArea]!;
+  const landing = { x: target.x + dx, y: target.y + dy };
+
+  if (
+    landing.x < 0 ||
+    landing.y < 0 ||
+    landing.x >= area.map.width ||
+    landing.y >= area.map.height ||
+    !isWalkable(tileAt(area, landing.x, landing.y)) ||
+    area.map.transitions[landing.y * area.map.width + landing.x]
+  ) {
+    return null;
+  }
+
+  if (monsterAt(state, landing)) {
+    return null;
+  }
+
+  const tile = tileAt(area, target.x, target.y);
+  const challenge = climbChallenge(tile);
+  const abilityValue = state.character.abilities.agility.value;
+  const turn = state.turns + 1;
+  const check = abilityCheck(
+    state.seed,
+    `interaction:${state.currentArea}:${state.turns}:climb:${target.x},${target.y}`,
+    abilityValue,
+    challenge,
+  );
+  const name = tile === "fence" ? "fence" : tile === "ledge" ? "ledge" : "rubble";
+  let next = addCombatLog(
+    state,
+    check.success ? `You climb over the ${name}.` : `You fail to climb the ${name}.`,
+    "info",
+    turn,
+  );
+  next = awardAbilityPractice(next, "agility", challenge, { turn });
+  next = awardCheckLuck(next, check, abilityValue, { turn });
+
+  if (check.success) {
+    next = { ...next, player: landing };
+  }
+
+  return next;
+}
+
+function enterTransition(state: GameState, transition: Transition): GameState {
+  const isNewArea = !state.visited.includes(transition.to);
+  const visited = isNewArea ? [...state.visited, transition.to] : state.visited;
+  let areas = state.areas;
+  let groundItems = state.groundItems;
+  let monsters = state.monsters;
+  let enteredName: string;
+
+  if (!areas[transition.to]) {
+    const spec = state.cavePlan.levels[transition.to]!;
+    const map = generateCaveLevel(spec);
+    enteredName = map.name;
+    areas = {
+      ...areas,
+      [transition.to]: {
+        map,
+        remembered: Array.from({ length: map.width * map.height }, () => false),
+      },
+    };
+    groundItems = {
+      ...groundItems,
+      [transition.to]: createGroundItems(map, state.seed, transition.to, spec.site),
+    };
+    monsters = {
+      ...monsters,
+      [transition.to]: spawnForArea(map, state.seed, transition.to, spec.depth, spec.site),
+    };
+  } else {
+    enteredName = areas[transition.to]!.map.name;
+  }
+
+  let next: GameState = {
+    ...state,
+    areas,
+    groundItems,
+    monsters,
+    visited,
+    currentArea: transition.to,
+    player: transition.arrival,
+    restLocked: isNewArea ? false : state.restLocked,
+  };
+
+  if (isNewArea) {
+    next = addCombatLog(next, `You enter ${enteredName}.`, "info", state.turns + 1);
+    const depth = state.cavePlan.levels[transition.to]?.depth ?? 0;
+    const challenge = baseChallenge(depth * ADVANCEMENT.abilities.challenges.explore.perDepth);
+    next = awardAbilityPractice(next, "wisdom", challenge, {
+      turn: state.turns + 1,
+    });
+  }
+
+  return next;
+}
+
+type MoveMode = "walk" | "sprint";
+
+function moveAction(state: GameState, deltaX: number, deltaY: number, mode: MoveMode): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  if (state.sprintRecovery) {
+    const recovering = addCombatLog(
+      { ...state, sprintRecovery: false },
+      "You catch your breath.",
+      "info",
+      state.turns + 1,
+    );
+    return endPlayerTurn(recovering);
+  }
+
+  const dx = Math.sign(deltaX);
+  const dy = Math.sign(deltaY);
+
+  if (dx === 0 && dy === 0) {
+    return state;
+  }
+
+  const moveMode = mode === "sprint" ? "sprint" : state.sneaking ? "sneak" : "walk";
+  const allowance = movementAllowanceFor(state, moveMode);
+  let next = state;
+  let steps = 0;
+  let special = false;
+
+  for (let stepIndex = 0; stepIndex < allowance; stepIndex += 1) {
+    const area = next.areas[next.currentArea]!;
+    const x = next.player.x + dx;
+    const y = next.player.y + dy;
+
+    if (x < 0 || y < 0 || x >= area.map.width || y >= area.map.height) {
+      break;
+    }
+
+    const target = monsterAt(next, { x, y });
+
+    if (target) {
+      if (stepIndex === 0) {
+        next = attackMonster(next, target.id);
+        special = true;
+      }
+      break;
+    }
+
+    const tile = tileAt(area, x, y);
+
+    if (isClimbable(tile)) {
+      if (stepIndex === 0) {
+        const climbed = climbAttempt(next, { x, y }, dx, dy);
+
+        if (climbed) {
+          next = climbed;
+          special = true;
+        }
+      }
+      break;
+    }
+
+    if (!isWalkable(tile)) {
+      break;
+    }
+
+    const transition = area.map.transitions[y * area.map.width + x];
+
+    if (transition) {
+      if (stepIndex === 0) {
+        next = enterTransition(next, transition);
+        special = true;
+      }
+      break;
+    }
+
+    next = { ...next, player: { x, y } };
+    steps += 1;
+  }
+
+  if (steps === 0 && !special) {
+    return state;
+  }
+
+  const turn = state.turns + 1;
+  const sprinted = mode === "sprint" && steps > 0;
+
+  if (state.sneaking && mode !== "sprint" && steps > 0) {
+    const challenge = highestNoticeChallenge(state);
+
+    if (challenge !== null) {
+      next = awardAbilityPractice(next, "agility", challenge, { turn });
+    }
+  }
+
+  if (sprinted) {
+    next = awardAbilityPractice(
+      next,
+      "speed",
+      state.character.abilities.speed.value + ADVANCEMENT.abilities.challenges.sprint.abilityOffset,
+      { turn },
+    );
+    next = { ...next, sprintRecovery: true, sneaking: false };
+  } else if (mode === "sprint") {
+    next = { ...next, sneaking: false };
+  }
+
+  if (isOverCapacity(state)) {
+    next = awardAbilityPractice(next, "strength", encumbranceChallenge(state), {
+      turn,
+    });
+  }
+
+  const awareness = withVision(next, next.currentArea, next.player);
+  const pursuit = buildPursuit(state, awareness);
+  return endPlayerTurn(next, { pursuit });
+}
+
 export function moveGame(state: GameState, deltaX: number, deltaY: number): GameState {
+  return moveAction(state, deltaX, deltaY, "walk");
+}
+
+export function sprintGame(state: GameState, deltaX: number, deltaY: number): GameState {
+  return moveAction(state, deltaX, deltaY, "sprint");
+}
+
+function finishItemAction(state: GameState): GameState {
+  return endPlayerTurn(state);
+}
+
+function actionCheck(
+  state: GameState,
+  ability: AbilityId,
+  challenge: number,
+  label: string,
+  turn: number,
+): { state: GameState; success: boolean } {
+  const value = state.character.abilities[ability].value;
+  const check = abilityCheck(state.seed, label, value, challenge);
+  let next = awardAbilityPractice(state, ability, challenge, { turn });
+  next = awardCheckLuck(next, check, value, { turn });
+  return { state: next, success: check.success };
+}
+
+function replaceTile(state: GameState, position: Position, replacement: Tile): GameState {
+  const area = state.areas[state.currentArea]!;
+  const tiles = area.map.tiles.slice();
+  tiles[position.y * area.map.width + position.x] = replacement;
+
+  return {
+    ...state,
+    areas: {
+      ...state.areas,
+      [state.currentArea]: {
+        ...area,
+        map: { ...area.map, tiles },
+      },
+    },
+  };
+}
+
+export function studyGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const target = findAdjacentTile(state, isStudyTile);
+
+  if (!target) {
+    return state;
+  }
+
+  const challenge = studyChallenge(target.tile);
+  const turn = state.turns + 1;
+  const result = actionCheck(
+    state,
+    "intelligence",
+    challenge,
+    `interaction:${state.currentArea}:${state.turns}:study:${target.position.x},${target.position.y}`,
+    turn,
+  );
+  const next = addCombatLog(
+    result.state,
+    result.success ? `You study the ${target.tile}.` : `You struggle to study the ${target.tile}.`,
+    "info",
+    turn,
+  );
+
+  return endPlayerTurn(next);
+}
+
+export function reflectGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const spot = reflectSpot(state);
+
+  if (!spot) {
+    return state;
+  }
+
+  const challenge = baseChallenge(ADVANCEMENT.abilities.challenges.reflect);
+  const turn = state.turns + 1;
+  const result = actionCheck(
+    state,
+    "wisdom",
+    challenge,
+    `interaction:${state.currentArea}:${state.turns}:reflect:${spot.x},${spot.y}`,
+    turn,
+  );
+  const next = addCombatLog(
+    result.state,
+    result.success
+      ? "You reflect quietly on what you have learned."
+      : "Your thoughts drift before you can settle them.",
+    "info",
+    turn,
+  );
+
+  return endPlayerTurn(next);
+}
+
+export function liftGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const target = findAdjacentTile(state, (tile) => tile === "furniture");
+
+  if (!target) {
+    return state;
+  }
+
+  const challenge = baseChallenge(ADVANCEMENT.abilities.challenges.lift);
+  const turn = state.turns + 1;
+  const result = actionCheck(
+    state,
+    "strength",
+    challenge,
+    `interaction:${state.currentArea}:${state.turns}:lift:${target.position.x},${target.position.y}`,
+    turn,
+  );
+  let next = addCombatLog(
+    result.state,
+    result.success ? "You heave the furniture aside." : "The furniture will not budge.",
+    "info",
+    turn,
+  );
+
+  if (result.success) {
+    next = replaceTile(next, target.position, "floor");
+  }
+
+  return endPlayerTurn(next);
+}
+
+export function forceGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const target = findAdjacentTile(state, (tile) => tile === "forceDoor");
+
+  if (!target) {
+    return state;
+  }
+
+  const challenge = baseChallenge(ADVANCEMENT.abilities.challenges.force);
+  const turn = state.turns + 1;
+  const result = actionCheck(
+    state,
+    "strength",
+    challenge,
+    `interaction:${state.currentArea}:${state.turns}:force:${target.position.x},${target.position.y}`,
+    turn,
+  );
+  let next = addCombatLog(
+    result.state,
+    result.success ? "You force the door open." : "The door holds against you.",
+    "info",
+    turn,
+  );
+
+  if (result.success) {
+    next = replaceTile(next, target.position, "floor");
+  }
+
+  return endPlayerTurn(next);
+}
+
+export function toggleSneakGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const sneaking = !state.sneaking;
+
+  return {
+    ...state,
+    sneaking,
+    log: appendLog(state.log, {
+      turn: state.turns,
+      message: sneaking ? "You begin sneaking." : "You stop sneaking.",
+      tone: "info",
+    }),
+  };
+}
+
+export function interactGame(state: GameState): GameState {
   if (!isPlayerAlive(state) || state.deathCause !== null) {
     return state;
   }
 
   const area = state.areas[state.currentArea]!;
-  const x = state.player.x + deltaX;
-  const y = state.player.y + deltaY;
 
-  if (x < 0 || y < 0 || x >= area.map.width || y >= area.map.height) {
-    return state;
+  if (tileAt(area, state.player.x, state.player.y) === "reflect") {
+    return reflectGame(state);
   }
 
-  const target = monsterAt(state, { x, y });
-
-  if (target) {
-    return endPlayerTurn(attackMonster(state, target.id));
+  if (findAdjacentTile(state, isStudyTile)) {
+    return studyGame(state);
   }
 
-  const tile = tileAt(area, x, y);
-
-  if (!isWalkable(tile)) {
-    return state;
+  if (reflectSpot(state)) {
+    return reflectGame(state);
   }
 
-  const transition = area.map.transitions[y * area.map.width + x];
+  if (findAdjacentTile(state, (tile) => tile === "forceDoor")) {
+    return forceGame(state);
+  }
 
-  if (transition) {
-    const isNewArea = !state.visited.includes(transition.to);
-    const visited = isNewArea ? [...state.visited, transition.to] : state.visited;
-    let areas = state.areas;
-    let groundItems = state.groundItems;
-    let monsters = state.monsters;
-    let enteredName: string;
+  if (findAdjacentTile(state, (tile) => tile === "furniture")) {
+    return liftGame(state);
+  }
 
-    if (!areas[transition.to]) {
-      const spec = state.cavePlan.levels[transition.to]!;
-      const map = generateCaveLevel(spec);
-      enteredName = map.name;
-      areas = {
-        ...areas,
-        [transition.to]: {
-          map,
-          remembered: Array.from({ length: map.width * map.height }, () => false),
-        },
-      };
-      groundItems = {
-        ...groundItems,
-        [transition.to]: createGroundItems(map, state.seed, transition.to, spec.site),
-      };
-      monsters = {
-        ...monsters,
-        [transition.to]: spawnForArea(map, state.seed, transition.to, spec.depth, spec.site),
-      };
-    } else {
-      enteredName = areas[transition.to]!.map.name;
-    }
-
-    let next: GameState = {
-      ...state,
-      areas,
-      groundItems,
-      monsters,
-      visited,
-      currentArea: transition.to,
-      player: transition.arrival,
-      restLocked: isNewArea ? false : state.restLocked,
+  for (const [dx, dy] of [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+  ] as const) {
+    const target = {
+      x: state.player.x + dx,
+      y: state.player.y + dy,
     };
 
-    if (isNewArea && enteredName) {
-      next = addCombatLog(next, `You enter ${enteredName}.`, "info", state.turns + 1);
+    if (target.x < 0 || target.y < 0 || target.x >= area.map.width || target.y >= area.map.height) {
+      continue;
     }
 
-    return endPlayerTurn(next);
+    if (isClimbable(tileAt(area, target.x, target.y))) {
+      const climbed = moveGame(state, dx, dy);
+
+      if (climbed !== state) {
+        return climbed;
+      }
+    }
   }
 
-  return endPlayerTurn({ ...state, player: { x, y } });
-}
-
-function finishItemAction(state: GameState): GameState {
-  return endPlayerTurn(state);
+  return state;
 }
 
 export function pickupItems(state: GameState): GameState {
@@ -399,11 +934,41 @@ export function activateInventoryItem(state: GameState, index: number): GameStat
 
   const definition = getItemDefinition(stack.id);
 
-  if (definition?.use !== "equip") {
+  if (definition?.use === "equip") {
+    return equipInventoryItem(state, index);
+  }
+
+  if (definition?.use === "eat") {
+    return eatInventoryItem(state, index, definition.name);
+  }
+
+  return state;
+}
+
+export function eatInventoryItem(state: GameState, index: number, name: string): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
     return state;
   }
 
-  return equipInventoryItem(state, index);
+  const stack = state.inventory[index];
+
+  if (!stack) {
+    return state;
+  }
+
+  const turn = state.turns + 1;
+  const offset = ADVANCEMENT.abilities.challenges.eat[stack.id] ?? 0;
+  let next = {
+    ...state,
+    inventory: removeOne(state.inventory, index),
+    log: appendLog(state.log, {
+      turn,
+      message: `You eat the ${name}.`,
+      tone: "info",
+    }),
+  };
+  next = awardAbilityPractice(next, "healthiness", baseChallenge(offset), { turn });
+  return finishItemAction(next);
 }
 
 export function unequipInventorySlot(state: GameState, slot: keyof Equipment): GameState {
@@ -513,6 +1078,7 @@ export function restGame(state: GameState): GameState {
     ...state,
     character: { ...state.character, hp: state.character.maxHp },
     restLocked: true,
+    sprintRecovery: false,
     log: appendLog(state.log, {
       turn: state.turns + 1,
       message:

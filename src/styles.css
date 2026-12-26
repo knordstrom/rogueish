@@ -921,3 +921,137 @@ button {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.65rem;
 }
+
+.character-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.character-sheet h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.sheet-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.sheet-section {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.sheet-section h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ability-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ability-item {
+  min-width: 0;
+}
+
+.ability-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: #dce8f2;
+  font-size: 0.78rem;
+}
+
+.ability-name {
+  min-width: 0;
+}
+
+.ability-value {
+  color: #f5e9cf;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ability-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.ability-progress {
+  margin-top: 1px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.62rem;
+}
+
+.ability-hint {
+  margin: 2px 0 0;
+  color: #9fb6ca;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.derived-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin: 0;
+}
+
+.derived-list div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+
+.derived-list dt {
+  color: var(--muted);
+}
+
+.derived-list dd {
+  margin: 0;
+  color: #dce8f2;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.panel-body .character-sheet p {
+  overflow-wrap: anywhere;
+}
+
+.status-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #f4df9f;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

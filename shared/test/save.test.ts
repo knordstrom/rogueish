@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONTENT_VERSION,
   GENERATOR_VERSION,
+  I5_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -25,7 +26,7 @@ function validSave() {
       inventory: [],
       equipment: {},
       groundItems: {},
-      advancementVersion: 1,
+      advancementVersion: 2,
       character: {
         level: 1,
         xp: 0,
@@ -33,10 +34,25 @@ function validSave() {
         maxHp: 20,
         insight: 1,
         kills: 0,
+        abilities: {
+          strength: { value: 10, practice: 0 },
+          dexterity: { value: 10, practice: 0 },
+          agility: { value: 10, practice: 0 },
+          speed: { value: 10, practice: 0 },
+          healthiness: { value: 10, practice: 0 },
+          musicality: { value: 10, practice: 0 },
+          intelligence: { value: 10, practice: 0 },
+          wisdom: { value: 10, practice: 0 },
+          luck: { value: 10, practice: 0 },
+          charisma: { value: 10, practice: 0 },
+          looks: { value: 10, practice: 0 },
+        },
       },
       clock: { day: 1, turnInDay: 0 },
       monsters: {},
       restLocked: false,
+      sneaking: false,
+      sprintRecovery: false,
       deathCause: null,
       log: [{ turn: 0, message: "Ready.", tone: "info" }],
     },
@@ -55,9 +71,9 @@ describe("save envelope validation", () => {
     }
 
     for (const patch of [
-      { schemaVersion: 2 },
-      { generatorVersion: 4 },
-      { contentVersion: 4 },
+      { schemaVersion: 3 },
+      { generatorVersion: 5 },
+      { contentVersion: 5 },
       { savedAt: 123 },
     ]) {
       expect(validateSaveEnvelope({ ...validSave(), ...patch }).ok).toBe(false);
@@ -68,7 +84,7 @@ describe("save envelope validation", () => {
     const current = validSave();
     const legacy = {
       ...current,
-      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      schemaVersion: I5_SAVE_SCHEMA_VERSION,
       generatorVersion: 4,
       contentVersion: 4,
       game: {
@@ -91,6 +107,15 @@ describe("save envelope validation", () => {
     expect(validateSaveEnvelope({ ...legacy, schemaVersion: 1 }, { allowLegacy: true }).ok).toBe(
       false,
     );
+
+    const previous = {
+      ...current,
+      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      generatorVersion: 5,
+      contentVersion: 5,
+    };
+    expect(validateSaveEnvelope(previous).ok).toBe(false);
+    expect(validateSaveEnvelope(previous, { allowLegacy: true }).ok).toBe(true);
   });
 
   it("rejects malformed game state field by field", () => {
@@ -123,6 +148,9 @@ describe("save envelope validation", () => {
       { ...valid.game, monsters: [] },
       { ...valid.game, monsters: { town: "bad" } },
       { ...valid.game, restLocked: "yes" },
+      { ...valid.game, sneaking: "yes" },
+      { ...valid.game, sprintRecovery: "yes" },
+      { ...valid.game, character: { ...valid.game.character, abilities: null } },
       { ...valid.game, deathCause: 3 },
       { ...valid.game, log: "bad" },
       { ...valid.game, log: [{ turn: 0, message: "x" }] },

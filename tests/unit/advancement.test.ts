@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ABILITY_IDS } from "../../src/content/abilities";
 import {
   ADVANCEMENT,
   ADVANCEMENT_VERSION,
@@ -21,7 +22,7 @@ import {
 describe("advancement configuration", () => {
   it("is valid, covers every level, and exposes the level curve", () => {
     expect(validateAdvancementConfig(ADVANCEMENT)).toEqual([]);
-    expect(ADVANCEMENT_VERSION).toBe(1);
+    expect(ADVANCEMENT_VERSION).toBe(2);
 
     const { startingLevel, maxLevel, levelThresholds } = ADVANCEMENT.character;
     expect(levelThresholds).toHaveLength(maxLevel - startingLevel + 1);
@@ -49,6 +50,28 @@ describe("advancement configuration", () => {
     expect(killXp("horror")).toBe(ADVANCEMENT.xp.kills.horror);
   });
 
+  it("declares the I7 ability, check, challenge, and soft-cap invariants", () => {
+    const abilities = ADVANCEMENT.abilities;
+    expect(Object.keys(abilities.baseline).sort()).toEqual([...ABILITY_IDS].sort());
+    expect(abilities.creationCap).toBe(20);
+    expect(abilities.upgradeCap).toBeNull();
+    expect(abilities.training.practicePerPoint).toBeGreaterThan(0);
+    expect(abilities.training.maxPracticePerAction).toBeGreaterThan(0);
+    expect(abilities.check.modifierDivisor).toBeGreaterThan(0);
+    expect(abilities.check.dcBase).toBeGreaterThan(0);
+    expect(abilities.derived.softCap).toBeGreaterThan(0);
+    expect(abilities.derived.postSoftCapFactor).toBeGreaterThanOrEqual(0);
+    expect(abilities.derived.postSoftCapFactor).toBeLessThanOrEqual(1);
+    expect(abilities.derived.movement.stepsPerPoint).toBeGreaterThan(0);
+    expect(abilities.encumbrance.challengeOffset).toBeGreaterThanOrEqual(0);
+    expect(abilities.challenges.monster.hpDivisor).toBeGreaterThan(0);
+    expect(abilities.challenges.explore.perDepth).toBeGreaterThanOrEqual(0);
+
+    for (const ability of ABILITY_IDS) {
+      expect(abilities.baseline[ability]).toBeGreaterThanOrEqual(1);
+      expect(abilities.baseline[ability]).toBeLessThanOrEqual(abilities.creationCap);
+    }
+  });
   it("rejects malformed configuration fields", () => {
     expect(validateAdvancementConfig(null)).toEqual(["advancement config must be an object"]);
     expect(validateAdvancementConfig([])).toEqual(["advancement config must be an object"]);
@@ -83,6 +106,116 @@ describe("advancement configuration", () => {
       { ...base, combat: { ...base.combat, fleeThreshold: 2 } },
       { ...base, time: undefined },
       { ...base, time: { turnsPerDay: 0 } },
+      { ...base, abilities: undefined },
+      {
+        ...base,
+        abilities: { ...base.abilities, baseline: { ...base.abilities.baseline, strength: 0 } },
+      },
+      {
+        ...base,
+        abilities: { ...base.abilities, baseline: { ...base.abilities.baseline, strength: 21 } },
+      },
+      { ...base, abilities: { ...base.abilities, creationCap: 0 } },
+      { ...base, abilities: { ...base.abilities, creationCap: 21 } },
+      { ...base, abilities: { ...base.abilities, upgradeCap: 20 } },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          training: { ...base.abilities.training, practicePerPoint: 0 },
+        },
+      },
+      {
+        ...base,
+        abilities: { ...base.abilities, check: { ...base.abilities.check, modifierDivisor: 0 } },
+      },
+      {
+        ...base,
+        abilities: { ...base.abilities, check: { ...base.abilities.check, criticalSuccess: 21 } },
+      },
+      {
+        ...base,
+        abilities: { ...base.abilities, derived: { ...base.abilities.derived, softCap: 0 } },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          derived: { ...base.abilities.derived, postSoftCapFactor: 2 },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          derived: {
+            ...base.abilities.derived,
+            movement: { ...base.abilities.derived.movement, stepsPerPoint: 0 },
+          },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          derived: {
+            ...base.abilities.derived,
+            social: { abilities: [] },
+          },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          encumbrance: { ...base.abilities.encumbrance, challengeOffset: -1 },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          challenges: {
+            ...base.abilities.challenges,
+            monster: { hpDivisor: 0, attackBonusMultiplier: 1 },
+          },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          challenges: { ...base.abilities.challenges, study: { desk: 0, books: 1 } },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          challenges: { ...base.abilities.challenges, climb: { fence: 1, ledge: 2 } },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          challenges: { ...base.abilities.challenges, sprint: {} },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          challenges: { ...base.abilities.challenges, eat: { field_ration: 1 } },
+        },
+      },
+      {
+        ...base,
+        abilities: {
+          ...base.abilities,
+          challenges: { ...base.abilities.challenges, explore: { perDepth: -1 } },
+        },
+      },
     ];
 
     for (const config of invalid) {

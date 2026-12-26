@@ -4,8 +4,15 @@ import {
   moveGame,
   pickupItems,
   restGame,
+  forceGame,
+  interactGame,
+  liftGame,
+  reflectGame,
+  sprintGame,
+  studyGame,
   throwInventoryItem,
   throwNearestInventoryItem,
+  toggleSneakGame,
   unequipInventorySlot,
   activateInventoryItem,
 } from "./game";
@@ -21,7 +28,14 @@ export type Command =
   | { type: "unequip"; slot: keyof Equipment }
   | { type: "throw"; index: number; targetId?: string }
   | { type: "throwNearest" }
-  | { type: "rest" };
+  | { type: "rest" }
+  | { type: "interact" }
+  | { type: "study" }
+  | { type: "reflect" }
+  | { type: "lift" }
+  | { type: "force" }
+  | { type: "sprint"; dx: number; dy: number }
+  | { type: "toggleSneak" };
 
 export function dispatch(state: GameState, command: Command): GameState {
   switch (command.type) {
@@ -43,5 +57,19 @@ export function dispatch(state: GameState, command: Command): GameState {
       return throwNearestInventoryItem(state);
     case "rest":
       return restGame(state);
+    case "interact":
+      return interactGame(state);
+    case "study":
+      return studyGame(state);
+    case "reflect":
+      return reflectGame(state);
+    case "lift":
+      return liftGame(state);
+    case "force":
+      return forceGame(state);
+    case "sprint":
+      return sprintGame(state, command.dx, command.dy);
+    case "toggleSneak":
+      return toggleSneakGame(state);
   }
 }

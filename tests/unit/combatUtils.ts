@@ -8,6 +8,7 @@ import type { GameState } from "../../src/engine/game";
 import type { Equipment, ItemStack } from "../../src/engine/items";
 import { createAreaMap } from "../../src/engine/world";
 import type { AreaMap } from "../../src/engine/world";
+import type { Tile } from "../../src/engine/tiles";
 
 export interface ArenaOptions {
   player?: { x: number; y: number };
@@ -21,6 +22,9 @@ export interface ArenaOptions {
   clock?: ClockState;
   restLocked?: boolean;
   deathCause?: string | null;
+  sneaking?: boolean;
+  sprintRecovery?: boolean;
+  tiles?: Array<{ x: number; y: number; tile: Tile }>;
 }
 
 export function makeMonster(
@@ -46,6 +50,11 @@ export function makeMonster(
 export function makeArena(overrides: ArenaOptions = {}): GameState {
   const map: AreaMap = createAreaMap("arena", "Arena", "town", 9, 9, "floor", 20, { x: 4, y: 4 });
   const player = overrides.player ?? { x: 4, y: 4 };
+
+  for (const change of overrides.tiles ?? []) {
+    map.tiles[change.y * map.width + change.x] = change.tile;
+  }
+
   const visible = overrides.visible ?? computeFov(map, player, 20);
   const weapon = { id: "walking_staff", count: 1, quality: "plain" as const };
   const body = { id: "canvas_coat", count: 1, quality: "plain" as const };
@@ -81,5 +90,7 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     restLocked: overrides.restLocked ?? false,
     deathCause: overrides.deathCause ?? null,
     log: [],
+    sneaking: overrides.sneaking ?? false,
+    sprintRecovery: overrides.sprintRecovery ?? false,
   };
 }

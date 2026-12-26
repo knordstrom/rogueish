@@ -33,7 +33,7 @@ export interface ItemDefinition {
   stackable: boolean;
   slot?: EquipSlot;
   lightRadius?: number;
-  use?: "equip";
+  use?: "equip" | "eat";
   damage?: number;
   thrownDamage?: number;
   defense?: number;
@@ -153,6 +153,7 @@ export const ITEMS = {
     tags: ["food", "supply"],
     weight: 0.5,
     stackable: true,
+    use: "eat",
   },
   linen_bandage: {
     id: "linen_bandage",
@@ -197,6 +198,7 @@ export const ITEMS = {
     weight: 0.2,
     stackable: true,
     thrownDamage: 1,
+    use: "eat",
   },
   iron_ore: {
     id: "iron_ore",

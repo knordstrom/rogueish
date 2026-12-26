@@ -1,8 +1,9 @@
-export const SAVE_SCHEMA_VERSION = 3;
-export const PREVIOUS_SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 4;
+export const PREVIOUS_SAVE_SCHEMA_VERSION = 3;
+export const I5_SAVE_SCHEMA_VERSION = 2;
 export const LEGACY_SAVE_SCHEMA_VERSION = 1;
-export const GENERATOR_VERSION = 5;
-export const CONTENT_VERSION = 5;
+export const GENERATOR_VERSION = 6;
+export const CONTENT_VERSION = 6;
 
 export interface SaveEnvelope<TGame = unknown> {
   schemaVersion: number;
@@ -38,9 +39,12 @@ export function validateSaveEnvelope(
     value.contentVersion === CONTENT_VERSION;
   const legacy =
     options.allowLegacy === true &&
-    value.schemaVersion === PREVIOUS_SAVE_SCHEMA_VERSION &&
-    value.generatorVersion === 4 &&
-    value.contentVersion === 4;
+    ((value.schemaVersion === I5_SAVE_SCHEMA_VERSION &&
+      value.generatorVersion === 4 &&
+      value.contentVersion === 4) ||
+      (value.schemaVersion === PREVIOUS_SAVE_SCHEMA_VERSION &&
+        value.generatorVersion === 5 &&
+        value.contentVersion === 5));
 
   if ((!current && !legacy) || typeof value.savedAt !== "string") {
     return { ok: false, error: "save envelope versions are unsupported" };
@@ -97,6 +101,15 @@ export function validateSaveEnvelope(
     (character.insight as number) >= 0 &&
     Number.isInteger(character.kills) &&
     (character.kills as number) >= 0 &&
+    record(character.abilities) &&
+    Object.values(character.abilities).every(
+      (ability) =>
+        record(ability) &&
+        Number.isInteger(ability.value) &&
+        (ability.value as number) >= 0 &&
+        Number.isInteger(ability.practice) &&
+        (ability.practice as number) >= 0,
+    ) &&
     record(clock) &&
     Number.isInteger(clock.day) &&
     (clock.day as number) >= 1 &&
@@ -121,6 +134,8 @@ export function validateSaveEnvelope(
         ),
     ) &&
     typeof game.restLocked === "boolean" &&
+    typeof game.sneaking === "boolean" &&
+    typeof game.sprintRecovery === "boolean" &&
     (game.deathCause === null || typeof game.deathCause === "string") &&
     Array.isArray(log) &&
     log.every(

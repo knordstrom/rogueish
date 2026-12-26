@@ -237,7 +237,7 @@ function placeSiteDetails(map: ReturnType<typeof createAreaMap>, site: SpecialSi
     setTile(map, 45, 26, "lantern");
     setTile(map, 29, 30, "furniture");
     setTile(map, 31, 30, "furniture");
-    setTile(map, 38, 36, "furniture");
+    setTile(map, 38, 36, "rubble");
     setTile(map, 43, 30, "kitchen");
     setTile(map, 43, 38, "bed");
     setTile(map, 41, 38, "campfire");
