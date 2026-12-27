@@ -1068,6 +1068,32 @@ the same pull request with the evidence; no calling is blocked on the critical p
 ends remain.
 *Evidence:* per-calling bot reports, playtest notes, balance table against the targets.
 
+The in-progress I15 work adds an encounter-bot baseline, not a completed I15 pass. The baseline is
+a deterministic combat bot suite with an optimized cohort and two weaker cohorts, plus the
+machine-readable measurements, the draft [balance report](BALANCE.md), and the baseline
+[playtest guide](PLAYTESTS.md). The optimized cohort covers 140 calling/act/seed scenarios. The
+casual-gear cohort keeps the optimized combat build but carries the starter plus calling kit and no
+act loadout; the casual cohort carries the same kits and halves the melee/defense skill levels and
+combat-ability increments. Both casual cohorts run the first seed of each act (40 scenarios each). All
+220 scenarios win and reproduce exactly.
+
+- **Accepted I15 evidence — class target:** Act 4's required class band is Master, not Grandmaster.
+  Under the fixed 25-stage, 1.5× curve and live awards, Grandmaster stage 1 costs 54,593–78,417
+  cumulative class XP; the Master→Grandmaster segment alone needs 2,635–3,784 actions that train a
+  favored skill and one favored ability. That is a long-tail goal. No `config/advancement.json`
+  value changed; Section 8.1 was revised rather than tuning every rank against an unmeasured
+  full-act progression.
+- **Late-act combat:** the optimized Act 4 build's defense is 28–29 against a depth-9 maximum roll of
+  22 (1d20 + 2), so the 0-damage result is real for that build. The casual-gear build (defense 26–27)
+  also takes 0, but the casual build (defense 17–19) takes 15.6 average damage and ends at 90.99% HP.
+  The outlier is combat investment, not gear alone and not a monster table that cannot hit. No monster
+  content was changed; a full-act attrition measurement comes before any late-act offense tuning.
+- **Resolved:** the cave-1 scout dead end was fixed and merged in PR #24; the bot still omits ambient
+  NPCs only to keep encounters focused.
+- **Still unmeasured:** act elapsed time, recipe-tier progression, full-act class XP from favored
+  crafting/social/field actions, healing attrition, and the economy. The bot remains a combat
+  encounter harness, not a full-act playtest.
+
 **I16 — Accessibility, polish, release.**
 *Ships:* accessibility (keyboard-only, focus, contrast, text size, non-color cues, reduced motion,
 accessible dialogs); onboarding, help, controls, seed entry; desktop browser matrix; performance;
@@ -1093,15 +1119,23 @@ the shape of a completed one.
 | **1. The Ring in the Yard** | 20–40 min | 2–4 | Novice (stages 1–5) | none required |
 | **2. The Lanternless Deep** | 45–75 min | 5–8 | Initiate–Adept (specialization on reaching Adept) | Cooking and Weaponsmithing recipe tier 1–2; Alchemy and Projectile Crafting recipe tier 1 by the end |
 | **3. Echoes** | 60–90 min | 9–14 | Adept–Master (specialization chosen) | Cooking, Weaponsmithing, Alchemy, and Projectile Crafting recipe tier 2–3; Electronics and Enchanting recipe tier 1–2 by the end |
-| **4. The Unmaking** | 45–75 min | 15–20 | Master–Grandmaster possible | all six recipe tier 2 required; recipe tier 3–4 improves outcomes |
+| **4. The Unmaking** | 45–75 min | 15–20 | Master (Grandmaster is a long-tail goal, not part of the Act 4 run shape) | all six recipe tier 2 required; recipe tier 3–4 improves outcomes |
 
 A complete run is targeted at roughly 3–5 hours; a failed run at 15–60 minutes; a tutorial run to the first
 crossing at 20–40 minutes. The finale requires each line's recipe tier 2; Electronics and Enchanting
 open at the end of Act 3 (I12), so their Act 3 expectation is recipe tier 1–2 and they reach recipe
 tier 2 during Act 4. The scripted critical path must be able to reach the finale for every calling.
-Class targets are checked for every calling; class XP from favored-ability and favored-skill actions keeps
-craft callings on pace before their craft lines. These are tuning goals; the content floor below is
-the gate.
+Class targets are checked for every calling using the live favored-ability and favored-skill awards;
+signature-action class XP and content-tier award scaling are not yet wired into live play. The
+25-stage, 1.5× curve is fixed. Under the live awards, cumulative class XP reaches Novice stage 5 at
+65–93, Initiate stage 1 at 106–152, Adept stage 1 at 926–1,331, Master stage 1 at 7,169–10,299, and
+Grandmaster stage 1 at 54,593–78,417. The minimum favored actions to Adept/Master/Grandmaster are
+74–107 / 490–705 / 3,125–4,489 (each action training a favored skill and one favored
+ability); the Master→Grandmaster segment alone needs 2,635–3,784. A 45–75 minute Act 4 cannot hold
+that segment, so Act 4 targets Master and Grandmaster is a long-tail goal. The Act 1–3 bands stand
+as tuning goals pending a full-act class-XP measurement. Act elapsed time, recipe-tier progression,
+and full-act class XP from favored crafting/social actions remain unmeasured by the I15 combat bot.
+These are tuning goals; the content floor below is the gate.
 
 ### 8.2 Content floor
 
