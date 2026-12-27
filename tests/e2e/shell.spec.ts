@@ -399,3 +399,92 @@ test("studying at home raises Intelligence on the character sheet", async ({ pag
   await page.getByRole("tab", { name: "Log" }).click();
   await expect(sidebar.getByTestId("log-panel")).toContainText(/study the books\./);
 });
+
+test("the map canvas renders the world in color rather than monochrome", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  const canvas = page.locator("canvas");
+  await expect(canvas).toBeVisible();
+
+  type CanvasScan = {
+    cameraReady: boolean;
+    total: number;
+    colored: number;
+    green: number;
+    brownOrOrange: number;
+  };
+
+  const scanCanvas = async (): Promise<CanvasScan> =>
+    canvas.evaluate((element) => {
+      const mapCanvas = element as HTMLCanvasElement;
+      const context = mapCanvas.getContext("2d");
+
+      if (!context || mapCanvas.width === 0 || mapCanvas.height === 0) {
+        return { cameraReady: false, total: 0, colored: 0, green: 0, brownOrOrange: 0 };
+      }
+
+      // Scan the backing store, not the CSS box, so device pixel ratio changes
+      // the number of pixels examined without changing any threshold.
+      const pixels = context.getImageData(0, 0, mapCanvas.width, mapCanvas.height).data;
+      let colored = 0;
+      let green = 0;
+      let brownOrOrange = 0;
+
+      for (let index = 0; index < pixels.length; index += 4) {
+        if (pixels[index + 3] === 0) {
+          continue;
+        }
+
+        const red = pixels[index]!;
+        const greenChannel = pixels[index + 1]!;
+        const blue = pixels[index + 2]!;
+        const high = Math.max(red, greenChannel, blue);
+        const low = Math.min(red, greenChannel, blue);
+
+        // The void background is #070c11 (chroma 10); anything within that
+        // spread is background or an anti-aliased edge, not a colored pixel.
+        if (high - low < 32) {
+          continue;
+        }
+
+        colored += 1;
+
+        if (greenChannel >= red + 16 && greenChannel >= blue + 16) {
+          green += 1;
+        } else if (red >= greenChannel && greenChannel >= blue && red - blue >= 24) {
+          brownOrOrange += 1;
+        }
+      }
+
+      return {
+        cameraReady:
+          mapCanvas.dataset.cameraX !== undefined && mapCanvas.dataset.cameraY !== undefined,
+        total: mapCanvas.width * mapCanvas.height,
+        colored,
+        green,
+        brownOrOrange,
+      };
+    });
+
+  // The camera attributes are written on every map frame, so polling for them
+  // confirms an actual draw has completed rather than a cleared canvas.
+  await expect
+    .poll(
+      async () => {
+        const scan = await scanCanvas();
+        return scan.cameraReady ? scan.colored : 0;
+      },
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
+
+  const scan = await scanCanvas();
+
+  expect(scan.total).toBeGreaterThan(0);
+  // The town start is always grass around the player, and the player's skin
+  // tone is always one of the brown palette colors, regardless of seed.
+  expect(scan.colored).toBeGreaterThan(1_500);
+  expect(scan.green).toBeGreaterThan(250);
+  expect(scan.brownOrOrange).toBeGreaterThan(250);
+});

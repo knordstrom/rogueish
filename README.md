@@ -131,8 +131,8 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-The engineering team, process, and development plan are in place. **I0 — Foundation** through **I8 —
-Initial screens, skills, classes, and trees** are delivered: the workspace and responsive shell; the seeded engine, portal
+The engineering team, process, and development plan are in place. **I0 — Foundation** through **I8.5 —
+Full-color map** are delivered: the workspace and responsive shell; the seeded engine, portal
 loop, Millbrook, the Under's cave network, and the discovered overmap; items, pack, equipment, and
 light; the SQLite-backed save service with hashed player recovery codes, sessions, isolated slots,
 revisions, leases and fencing, idempotent mutations, quotas, atomic switch/delete, server-confirmed
@@ -142,6 +142,7 @@ campfires, the combat log, and the run-end summary that clears only the active s
 uncapped abilities with challenge-scaled practice, Study, Reflect, Lift, Force, Sneak, Sprint,
 Climb/Vault, encumbrance, ability checks and derived stats, and the character sheet; then the
 new-game wizard, ten callings, fifteen skills with five-tier trees, insight picks, five-rank and
-five-stage class progression with favored-ability/skill XP, and the Adept specialization choice.
-The next step is **I9 — Quests, dialogue, and the social and field callings** in
-[`docs/PLAN.md`](docs/PLAN.md).
+five-stage class progression with favored-ability/skill XP, and the Adept specialization choice;
+then a full-color map palette for every terrain, item, person, and creature, with readable brown
+person tones and species-specific creature colors. The next step is
+**I9 — Quests, dialogue, and the social and field callings** in [`docs/PLAN.md`](docs/PLAN.md).
