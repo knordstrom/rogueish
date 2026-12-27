@@ -1,8 +1,19 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { HelpDialog } from "../../src/components/HelpDialog";
+import { DEFAULT_KEYMAP, type Keymap } from "../../src/ui/keymap";
+import { KeymapProvider } from "../../src/ui/keymapContext";
 import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
+
+function withKeymap(keymap: Keymap, children: ReactNode) {
+  return (
+    <KeymapProvider value={{ keymap, replaceKeymap: () => true, resetKeymap: () => true }}>
+      {children}
+    </KeymapProvider>
+  );
+}
 
 describe("HelpDialog", () => {
   it("covers first steps, controls, pack, map panels, and saves concisely", () => {
@@ -19,6 +30,7 @@ describe("HelpDialog", () => {
       "Interact and rest",
       "Pack and equipment",
       "Map panels",
+      "Admin and key bindings",
       "Saving and slots",
     ]) {
       expect(within(dialog).getByRole("heading", { name: heading })).toBeInTheDocument();
@@ -27,8 +39,12 @@ describe("HelpDialog", () => {
     expect(within(dialog).getByText(/optionally\s+enter a world seed/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Leave the seed blank for a random world/)).toBeInTheDocument();
     expect(within(dialog).getByText(/grandmother's notes/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Arrow keys or numpad 8 2 4 6.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Numpad 7 9 1 3.")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("↑ or 8 up, ↓ or 2 down, ← or 4 left, → or 6 right."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("7 up-left, 9 up-right, 1 down-left, 3 down-right."),
+    ).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Shift \+ a movement key \(not a separate key\)/),
     ).toBeInTheDocument();
@@ -98,7 +114,10 @@ describe("HelpDialog", () => {
     expect(dialog).toHaveTextContent("l enters or exits look mode.");
     expect(dialog).toHaveTextContent("press the same direction again to look one square farther");
     expect(dialog).toHaveTextContent("Looking never moves your character or advances the turn");
-    expect(dialog).toHaveTextContent("Shift + direction looks instead of sprinting");
+    expect(dialog).toHaveTextContent(
+      "Shift + a movement direction looks instead of sprinting unless the shifted key is bound to another action",
+    );
+    expect(dialog).toHaveTextContent("An exact binding to the shifted key wins");
     expect(dialog).toHaveTextContent("Here line under the map becomes the Look message");
     expect(dialog).toHaveTextContent(
       "Visible squares name their terrain, people, creatures, and items",
@@ -108,9 +127,62 @@ describe("HelpDialog", () => {
     expect(dialog).toHaveTextContent("squares that are off the map are reported as off-map");
     expect(dialog).toHaveTextContent("Look is always in the Actions panel");
     expect(dialog).toHaveTextContent(
-      "Opening Legend, Actions, Help, Display, Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode",
+      "Opening Legend, Actions, Help, Admin, Display, Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode",
     );
     expect(dialog).toHaveTextContent("l is ignored while a dialog or other modal blocks play");
+  });
+
+  it("shows the player's current bindings instead of stale defaults", () => {
+    const custom: Keymap = {
+      ...DEFAULT_KEYMAP,
+      help: ["h"],
+      wait: ["q"],
+      look: ["j"],
+      interact: ["b"],
+      sneak: ["v"],
+      rest: ["g"],
+      recipes: ["T"],
+    };
+
+    render(withKeymap(custom, <HelpDialog onClose={vi.fn()} />));
+
+    const dialog = screen.getByRole("dialog", { name: "Help & Controls" });
+    expect(dialog).toHaveAccessibleDescription(/Press h or choose Help/);
+    expect(dialog).toHaveTextContent("Key hints below show your current Admin key bindings");
+    expect(dialog).toHaveTextContent("q spends one turn without resting");
+    expect(dialog).toHaveTextContent("b interacts with what is available");
+    expect(dialog).toHaveTextContent("j enters or exits look mode");
+    expect(dialog).toHaveTextContent("v toggles sneaking");
+    expect(dialog).toHaveTextContent("g rests at a bed or campfire");
+    expect(dialog).toHaveTextContent("T opens the Craft tab to see known recipes");
+    expect(dialog).toHaveTextContent("Shift + a movement key (not a separate key)");
+    expect(dialog).not.toHaveTextContent("5 or . spends one turn");
+    expect(dialog).not.toHaveTextContent("l enters or exits look mode");
+    expect(dialog).not.toHaveTextContent("z toggles sneaking");
+    expect(dialog).not.toHaveTextContent("r rests at a bed or campfire");
+    expect(dialog).not.toHaveTextContent("R opens the Craft tab");
+  });
+
+  it("describes unbound actions without claiming a key still works", () => {
+    const unbound: Keymap = {
+      ...DEFAULT_KEYMAP,
+      help: [],
+      wait: [],
+      look: [],
+      sneak: [],
+      pickup: [],
+    };
+
+    render(withKeymap(unbound, <HelpDialog onClose={vi.fn()} />));
+
+    const dialog = screen.getByRole("dialog", { name: "Help & Controls" });
+    expect(dialog).toHaveAccessibleDescription(/Choose Help to reopen this screen/);
+    expect(dialog).toHaveTextContent("Waiting is unbound");
+    expect(dialog).toHaveTextContent("Look is unbound");
+    expect(dialog).toHaveTextContent("The Sneak action toggles sneaking; it has no key bound");
+    expect(dialog).toHaveTextContent("Pick up is unbound");
+    expect(dialog).not.toHaveTextContent("5 or . spends");
+    expect(dialog).not.toHaveTextContent("z toggles sneaking");
   });
 
   it("moves focus inside, traps it, closes with Escape, and returns focus to the opener", async () => {

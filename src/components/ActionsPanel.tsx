@@ -11,25 +11,31 @@ import {
   bindingLabelForAction,
   keyLabelsForAction,
 } from "../ui/keymap";
+import type { ActionId, Keymap } from "../ui/keymap";
+import { useKeymap } from "../ui/keymapContext";
 
-const MOVE_HINT = (["moveUp", "moveDown", "moveLeft", "moveRight"] as const)
-  .map((action) => keyLabelsForAction(action).join("/"))
-  .join(" ");
-
-const DIAGONAL_HINT = (["moveUpLeft", "moveUpRight", "moveDownLeft", "moveDownRight"] as const)
-  .map((action) => keyLabelsForAction(action).join("/"))
-  .join(" ");
-
-const PACK_KEY_HINT = (["inventory", "drop", "use", "equip"] as const)
-  .map((action) => keyLabelsForAction(action).join(" or "))
-  .join(" ");
+const MOVE_ACTIONS = ["moveUp", "moveDown", "moveLeft", "moveRight"] as const;
+const DIAGONAL_ACTIONS = ["moveUpLeft", "moveUpRight", "moveDownLeft", "moveDownRight"] as const;
+const PACK_ACTIONS = ["inventory", "drop", "use", "equip"] as const;
 
 const SPRINT_MODIFIER = ACTIONS.sprint.modifier ?? "Shift";
-const ACTION_HINT = `${SPRINT_MODIFIER} + move: sprint. Wait: ${keyLabelsForAction("wait").join(" or ")} · Pick up: ${keyLabelsForAction("pickup").join(" or ")}`;
 
-const PANEL_HINT = `Pack: ${PACK_KEY_HINT} · ${actionLabel("recipes")}: ${bindingLabelForAction("recipes")} · ${actionLabel("fire")}: ${bindingLabelForAction("fire")} · ${actionLabel("help")}: ${bindingLabelForAction("help")}`;
+function keyLabel(action: ActionId, keymap: Keymap, separator: string): string {
+  const labels = keyLabelsForAction(action, keymap);
+  return labels.length > 0 ? labels.join(separator) : "unbound";
+}
 
-function shortcutLabel(command: Command, game: GameState): string | null {
+function buildHints(keymap: Keymap) {
+  const move = MOVE_ACTIONS.map((action) => keyLabel(action, keymap, "/")).join(" ");
+  const diagonal = DIAGONAL_ACTIONS.map((action) => keyLabel(action, keymap, "/")).join(" ");
+  const pack = PACK_ACTIONS.map((action) => keyLabel(action, keymap, " or ")).join(" ");
+  const actionHint = `${SPRINT_MODIFIER} + move: sprint. Wait: ${keyLabel("wait", keymap, " or ")} · Pick up: ${keyLabel("pickup", keymap, " or ")}`;
+  const panelHint = `Pack: ${pack} · ${actionLabel("recipes")}: ${keyLabel("recipes", keymap, " / ")} · ${actionLabel("fire")}: ${keyLabel("fire", keymap, " / ")} · ${actionLabel("help")}: ${keyLabel("help", keymap, " / ")}`;
+
+  return { move, diagonal, actionHint, panelHint };
+}
+
+function shortcutLabel(command: Command, game: GameState, keymap: Keymap): string | null {
   const action = actionForCommand(command);
 
   if (!action) {
@@ -44,7 +50,7 @@ function shortcutLabel(command: Command, game: GameState): string | null {
     return null;
   }
 
-  return bindingLabelForAction(action);
+  return bindingLabelForAction(action, keymap) || null;
 }
 
 type ActionsPanelProps = {
@@ -56,7 +62,9 @@ type ActionsPanelProps = {
 };
 
 export function ActionsPanel({ game, open, onToggle, onAction, toggleRef }: ActionsPanelProps) {
+  const { keymap } = useKeymap();
   const actions = useMemo(() => (open ? availableActions(game) : []), [game, open]);
+  const hints = useMemo(() => buildHints(keymap), [keymap]);
 
   return (
     <div className="map-actions">
@@ -85,7 +93,7 @@ export function ActionsPanel({ game, open, onToggle, onAction, toggleRef }: Acti
         {actions.length > 0 ? (
           <ul className="actions-list">
             {actions.map((action) => {
-              const shortcut = shortcutLabel(action.command, game);
+              const shortcut = shortcutLabel(action.command, game, keymap);
 
               return (
                 <li key={action.id}>
@@ -106,11 +114,11 @@ export function ActionsPanel({ game, open, onToggle, onAction, toggleRef }: Acti
           <p className="actions-empty">No actions available.</p>
         )}
         <p className="actions-hint">
-          Move: {MOVE_HINT} · diagonals {DIAGONAL_HINT}.
+          Move: {hints.move} · diagonals {hints.diagonal}.
           <br />
-          {ACTION_HINT}
+          {hints.actionHint}
           <br />
-          {PANEL_HINT}
+          {hints.panelHint}
           <br />
           Items: use and equip from the Pack tab.
         </p>

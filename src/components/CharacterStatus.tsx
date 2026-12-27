@@ -3,6 +3,7 @@ import { restBlockReason, restSpotNear } from "../engine/game";
 import { HUNGER_STAGE_LABELS, hungerStageFor } from "../engine/hunger";
 import type { GameState } from "../engine/game";
 import { bindingLabelForAction } from "../ui/keymap";
+import { useKeymap } from "../ui/keymapContext";
 
 type CharacterStatusProps = {
   game: GameState;
@@ -17,15 +18,17 @@ const REST_REASONS = {
 } as const;
 
 export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
+  const { keymap } = useKeymap();
   const { character, clock } = game;
   const nextThreshold = nextLevelThreshold(character.level);
   const blocker = restBlockReason(game);
   const spot = restSpotNear(game);
   const hunger = hungerStageFor(game);
-  const restKey = bindingLabelForAction("rest");
+  const restKey = bindingLabelForAction("rest", keymap);
+  const restLabel = restKey ? `Rest (${restKey})` : "Rest";
   const restHint =
     blocker === null
-      ? `Rest at the ${spot ?? "bed"} or campfire (${restKey}).`
+      ? `Rest at the ${spot ?? "bed"} or campfire${restKey ? ` (${restKey})` : ""}.`
       : REST_REASONS[blocker];
 
   return (
@@ -79,9 +82,9 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           className="rest-button"
           onClick={onRest}
           disabled={blocker !== null}
-          aria-label={`Rest (${restKey})`}
+          aria-label={restLabel}
         >
-          Rest ({restKey})
+          {restLabel}
         </button>
       </div>
       {game.sneaking || game.sprintRecovery || game.wellFedTurns > 0 || game.resistanceTurns > 0 ? (

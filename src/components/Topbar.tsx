@@ -1,5 +1,6 @@
 import type { GameState } from "../engine/game";
 import { bindingLabelForAction, keyLabelsForAction } from "../ui/keymap";
+import { useKeymap } from "../ui/keymapContext";
 
 type TopbarProps = {
   name: string;
@@ -7,6 +8,7 @@ type TopbarProps = {
   game: GameState | null;
   onNewGame: () => void;
   onOpenHelp: () => void;
+  onOpenAdmin: () => void;
   onOpenDisplay: () => void;
   onOpenOvermap: () => void;
   onAbandon: () => void;
@@ -24,6 +26,7 @@ export function Topbar({
   game,
   onNewGame,
   onOpenHelp,
+  onOpenAdmin,
   onOpenDisplay,
   onOpenOvermap,
   onAbandon,
@@ -34,9 +37,10 @@ export function Topbar({
   busy = false,
   newGameDisabled = false,
 }: TopbarProps) {
+  const { keymap } = useKeymap();
   const areaName = game ? game.areas[game.currentArea]!.map.name : "No run";
-  const helpShortcut = bindingLabelForAction("help");
-  const helpKeyshortcuts = keyLabelsForAction("help").join(" ");
+  const helpShortcut = bindingLabelForAction("help", keymap);
+  const helpKeyshortcuts = keyLabelsForAction("help", keymap).join(" ");
 
   return (
     <header className="topbar">
@@ -84,11 +88,21 @@ export function Topbar({
           onClick={onOpenHelp}
           disabled={paused}
           aria-haspopup="dialog"
-          aria-keyshortcuts={helpKeyshortcuts}
+          aria-keyshortcuts={helpKeyshortcuts || undefined}
           data-testid="help-button"
-          title={`Open Help & Controls (${helpShortcut})`}
+          title={helpShortcut ? `Open Help & Controls (${helpShortcut})` : "Open Help & Controls"}
         >
-          Help ({helpShortcut})
+          {helpShortcut ? `Help (${helpShortcut})` : "Help"}
+        </button>
+        <button
+          type="button"
+          className="overmap-button"
+          onClick={onOpenAdmin}
+          aria-haspopup="dialog"
+          data-testid="admin-button"
+          title="Admin: key bindings"
+        >
+          Admin
         </button>
         <button
           type="button"

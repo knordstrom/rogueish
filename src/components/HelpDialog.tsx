@@ -1,11 +1,91 @@
+import { keyLabelsForAction, type ActionId, type Keymap } from "../ui/keymap";
+import { useKeymap } from "../ui/keymapContext";
 import { useDialogFocus } from "../ui/useDialogFocus";
 
 type HelpDialogProps = {
   onClose: () => void;
 };
 
+function keyLabels(action: ActionId, keymap: Keymap): string[] {
+  return keyLabelsForAction(action, keymap);
+}
+
+/** Prose form of an action's current bindings, e.g. "5 or ." or "unbound". */
+function keyProse(action: ActionId, keymap: Keymap): string {
+  const labels = keyLabels(action, keymap);
+  return labels.length > 0 ? labels.join(" or ") : "unbound";
+}
+
+function isBound(action: ActionId, keymap: Keymap): boolean {
+  return keyLabels(action, keymap).length > 0;
+}
+
+const STRAIGHT_MOVES: ReadonlyArray<{ action: ActionId; direction: string }> = [
+  { action: "moveUp", direction: "up" },
+  { action: "moveDown", direction: "down" },
+  { action: "moveLeft", direction: "left" },
+  { action: "moveRight", direction: "right" },
+];
+
+const DIAGONAL_MOVES: ReadonlyArray<{ action: ActionId; direction: string }> = [
+  { action: "moveUpLeft", direction: "up-left" },
+  { action: "moveUpRight", direction: "up-right" },
+  { action: "moveDownLeft", direction: "down-left" },
+  { action: "moveDownRight", direction: "down-right" },
+];
+
+const PACK_OPENERS: ReadonlyArray<{ action: ActionId; label: string }> = [
+  { action: "drop", label: "Drop" },
+  { action: "use", label: "Use" },
+  { action: "equip", label: "Equip" },
+];
+
+function movementSummary(
+  moves: ReadonlyArray<{ action: ActionId; direction: string }>,
+  keymap: Keymap,
+): string {
+  return moves
+    .map(({ action, direction }) => `${keyProse(action, keymap)} ${direction}`)
+    .join(", ");
+}
+
+function joinWithAnd(items: readonly string[]): string {
+  if (items.length === 0) {
+    return "";
+  }
+
+  if (items.length === 1) {
+    return items[0]!;
+  }
+
+  if (items.length === 2) {
+    return `${items[0]} and ${items[1]}`;
+  }
+
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
 export function HelpDialog({ onClose }: HelpDialogProps) {
+  const { keymap } = useKeymap();
   const dialogRef = useDialogFocus<HTMLDivElement>({ onEscape: onClose });
+
+  const helpLabel = keyProse("help", keymap);
+  const helpBound = isBound("help", keymap);
+  const lookLabel = keyProse("look", keymap);
+  const lookBound = isBound("look", keymap);
+  const waitLabel = keyProse("wait", keymap);
+  const sneakLabel = keyProse("sneak", keymap);
+  const throwLabel = keyProse("throw", keymap);
+  const fireLabel = keyProse("fire", keymap);
+  const interactLabel = keyProse("interact", keymap);
+  const pickupLabel = keyProse("pickup", keymap);
+  const restLabel = keyProse("rest", keymap);
+  const eatLabel = keyProse("eat", keymap);
+  const recipesLabel = keyProse("recipes", keymap);
+  const inventoryLabel = keyProse("inventory", keymap);
+  const boundPackOpeners = PACK_OPENERS.filter(({ action }) => isBound(action, keymap));
+  const packKeys = boundPackOpeners.map(({ action }) => keyProse(action, keymap));
+  const packActionLabels = boundPackOpeners.map(({ label }) => label);
 
   return (
     <div
@@ -24,8 +104,9 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             <p className="overlay-kicker">Onboarding</p>
             <h2 id="help-title">Help &amp; Controls</h2>
             <p id="help-description" className="overlay-copy">
-              How to start, move, and manage your run. Press ? or choose Help to reopen this screen;
-              Escape or Close returns to the previous screen.
+              How to start, move, and manage your run. Key hints below show your current Admin key
+              bindings. {helpBound ? `Press ${helpLabel} or choose Help` : "Choose Help"} to reopen
+              this screen; Escape or Close returns to the previous screen.
             </p>
           </div>
           <button type="button" className="overlay-close" onClick={onClose}>
@@ -53,11 +134,11 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             <dl className="help-keys">
               <div className="help-key-row">
                 <dt>Move</dt>
-                <dd>Arrow keys or numpad 8 2 4 6.</dd>
+                <dd>{movementSummary(STRAIGHT_MOVES, keymap)}.</dd>
               </div>
               <div className="help-key-row">
                 <dt>Move diagonally</dt>
-                <dd>Numpad 7 9 1 3.</dd>
+                <dd>{movementSummary(DIAGONAL_MOVES, keymap)}.</dd>
               </div>
               <div className="help-key-row">
                 <dt>Melee attack</dt>
@@ -66,42 +147,49 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
               <div className="help-key-row">
                 <dt>Sprint</dt>
                 <dd>
-                  Shift + a movement key (not a separate key). Sprinting cancels sneaking, and your
-                  next move is spent catching your breath.
+                  Shift + a movement key (not a separate key). An exact binding to the shifted key
+                  wins, and a movement action bound to a shifted key can only sprint. Sprinting
+                  cancels sneaking, and your next move is spent catching your breath.
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Wait</dt>
                 <dd>
-                  5 or . spends one turn without resting. While recovering from a sprint, waiting
-                  catches your breath instead.
+                  {isBound("wait", keymap)
+                    ? `${waitLabel} spends one turn without resting. While recovering from a sprint, waiting catches your breath instead.`
+                    : "Waiting is unbound; use the Wait action or bind a key in Admin. It spends one turn without resting. While recovering from a sprint, waiting catches your breath instead."}
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Sneak</dt>
-                <dd>z toggles sneaking.</dd>
+                <dd>
+                  {isBound("sneak", keymap)
+                    ? `${sneakLabel} toggles sneaking.`
+                    : "The Sneak action toggles sneaking; it has no key bound."}
+                </dd>
               </div>
               <div className="help-key-row">
                 <dt>Look</dt>
                 <dd>
-                  l enters or exits look mode. Any movement key inspects the neighboring square;
-                  press the same direction again to look one square farther, or a different
-                  direction to start at one square. Looking never moves your character or advances
-                  the turn, and Shift + direction looks instead of sprinting. l or Escape exits.
+                  {lookBound
+                    ? `${lookLabel} enters or exits look mode. Any movement key inspects the neighboring square; press the same direction again to look one square farther, or a different direction to start at one square. Looking never moves your character or advances the turn, and Shift + a movement direction looks instead of sprinting unless the shifted key is bound to another action (that action wins). ${lookLabel} or Escape exits.`
+                    : "Look is unbound; use the Look action in the Actions panel to enter or exit look mode. Any movement key inspects the neighboring square; press the same direction again to look one square farther, or a different direction to start at one square. Looking never moves your character or advances the turn, and Shift + a movement direction looks instead of sprinting unless the shifted key is bound to another action (that action wins). Escape exits."}
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Throw</dt>
                 <dd>
-                  t throws the highest-damage carried thrown item at the nearest visible hostile.
-                  Choose a specific item with Throw in Pack.
+                  {isBound("throw", keymap)
+                    ? `${throwLabel} throws the highest-damage carried thrown item at the nearest visible hostile. Choose a specific item with Throw in Pack.`
+                    : "Throwing is unbound; use Throw in the Pack tab or bind a key in Admin. It throws the highest-damage carried thrown item at the nearest visible hostile."}
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Fire</dt>
                 <dd>
-                  f fires your equipped ranged weapon at the nearest visible hostile, spending one
-                  matching ammo.
+                  {isBound("fire", keymap)
+                    ? `${fireLabel} fires your equipped ranged weapon at the nearest visible hostile, spending one matching ammo.`
+                    : "Firing is unbound; use Fire in the Actions panel or bind a key in Admin. It fires your equipped ranged weapon at the nearest visible hostile, spending one matching ammo."}
                 </dd>
               </div>
             </dl>
@@ -113,21 +201,28 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
               <div className="help-key-row">
                 <dt>Interact</dt>
                 <dd>
-                  a interacts with what is available: talk to a person, study, reflect, groom at a
-                  mirror, force a door, lift furniture, mine or forage, or climb. Walking into a
-                  fence, ledge, or rubble also attempts a climb. Actions names what is available.
+                  {isBound("interact", keymap)
+                    ? `${interactLabel} interacts with what is available: talk to a person, study, reflect, groom at a mirror, force a door, lift furniture, mine or forage, or climb.`
+                    : "Interact is unbound; use the Interact action or bind a key in Admin. It talks to a person, studies, reflects, grooms at a mirror, forces a door, lifts furniture, mines or forages, or climbs."}{" "}
+                  Walking into a fence, ledge, or rubble also attempts a climb. Actions names what
+                  is available.
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Pick up</dt>
-                <dd>, or ; picks up everything on your tile.</dd>
+                <dd>
+                  {isBound("pickup", keymap)
+                    ? `${pickupLabel} picks up everything on your tile.`
+                    : "Pick up is unbound; use the Pick up action or bind a key in Admin. It picks up everything on your tile."}
+                </dd>
               </div>
               <div className="help-key-row">
                 <dt>Rest</dt>
                 <dd>
-                  r rests at a bed or campfire. It costs 20 satiety, skips to the next day, and
-                  restores HP unless starving; a hostile in sight blocks rest. Rest is locked again
-                  until you fight, craft, or move to a new area.
+                  {isBound("rest", keymap)
+                    ? `${restLabel} rests at a bed or campfire. It costs 20 satiety, skips to the next day, and restores HP unless starving; a hostile in sight blocks rest.`
+                    : "Rest is unbound; use the Rest button or bind a key in Admin. It costs 20 satiety, skips to the next day, and restores HP unless starving; a hostile in sight blocks rest."}{" "}
+                  Rest is locked again until you fight, craft, or move to a new area.
                 </dd>
               </div>
               <div className="help-key-row">
@@ -146,19 +241,35 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
               <div className="help-key-row">
                 <dt>Inventory</dt>
                 <dd>
-                  i opens the Pack tab. d, u, and w also open the Pack tab for Drop, Use, and Equip;
-                  none of them acts on an item until you choose one in the tab.
+                  {isBound("inventory", keymap)
+                    ? `${inventoryLabel} opens the Pack tab.`
+                    : "Inventory is unbound; open the Pack tab directly."}{" "}
+                  {boundPackOpeners.length > 0
+                    ? `${joinWithAnd(packKeys)} also ${
+                        boundPackOpeners.length === 1 ? "opens" : "open"
+                      } the Pack tab for ${joinWithAnd(packActionLabels)}; ${
+                        boundPackOpeners.length === 1
+                          ? "this key only opens"
+                          : "these keys only open"
+                      } the tab, and no item is acted on until you choose one.`
+                    : "Drop, Use, and Equip are unbound; choose them in the Pack tab once it is open. No item is acted on until you choose one."}
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Eat</dt>
                 <dd>
-                  e eats the first carried food and spends a turn. Choose a specific food in Pack.
+                  {isBound("eat", keymap)
+                    ? `${eatLabel} eats the first carried food and spends a turn. Choose a specific food in Pack.`
+                    : "Quick eat is unbound; use Eat in the Pack tab or bind a key in Admin. It eats the first carried food and spends a turn."}
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Recipes</dt>
-                <dd>R opens the Craft tab to see known recipes.</dd>
+                <dd>
+                  {isBound("recipes", keymap)
+                    ? `${recipesLabel} opens the Craft tab to see known recipes.`
+                    : "Recipes is unbound; open the Craft tab directly."}
+                </dd>
               </div>
             </dl>
             <p>
@@ -194,9 +305,35 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             </p>
             <p>
               Look is always in the Actions panel, even when there is no contextual action, and
-              clicking it enters or exits look mode. Opening Legend, Actions, Help, Display,
-              Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode. l is
-              ignored while a dialog or other modal blocks play.
+              clicking it enters or exits look mode. Opening Legend, Actions, Help, Admin, Display,
+              Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode.{" "}
+              {lookBound
+                ? `${lookLabel} is ignored while a dialog or other modal blocks play.`
+                : "The Look action is ignored while a dialog or other modal blocks play."}
+            </p>
+          </section>
+
+          <section className="help-section" aria-labelledby="help-admin">
+            <h3 id="help-admin">Admin and key bindings</h3>
+            <p>
+              Choose Admin in the top bar to open the Admin menu before or during a run. Key
+              bindings lists every action that can take a key. Select Add key, press the key you
+              want, and use Remove to clear a binding. Rebind movement as often as you like. Escape
+              cancels key capture without closing Admin; modifier keys, Tab, and Escape are not
+              bindable.
+            </p>
+            <p>
+              Bindings are case-sensitive: <kbd>r</kbd> and <kbd>R</kbd> are different keys. Shift +
+              a movement key sprints unless another action is bound to the exact shifted key; that
+              exact binding wins. A movement action bound to a shifted key can only sprint. Sprint
+              has no separate key binding. A conflicting or duplicate key is rejected with the
+              action that already owns it named in the error.
+            </p>
+            <p>
+              Changes apply immediately to play, Help, Actions, the character sheet, the status
+              panel, and the top bar. When this browser allows local storage, bindings are stored
+              here only; they do not change your character, run, or saves. Reset to ADOM defaults
+              restores the original controls. Escape or Close returns to the previous screen.
             </p>
           </section>
 

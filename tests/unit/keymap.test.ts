@@ -7,12 +7,14 @@ import {
   bindingLabelForAction,
   displayKey,
   findKeymapIssues,
+  isBindableKey,
   isMoveAction,
   keyLabelsForAction,
   keymapHasIssues,
   movementForKey,
   movementVectorForAction,
   resolveKey,
+  unshiftedKey,
   type Keymap,
 } from "../../src/ui/keymap";
 
@@ -132,6 +134,93 @@ describe("default ADOM keymap", () => {
     expect(actionForCommand({ type: "use" })).toBeNull();
     expect(actionForCommand({ type: "drop" })).toBeNull();
     expect(actionForCommand({ type: "equip" })).toBeNull();
+  });
+
+  it("keeps Shift + remapped movement sprinting even when Shift changes the key value", () => {
+    const remapped: Keymap = {
+      ...DEFAULT_KEYMAP,
+      moveRight: ["h"],
+      moveUp: ["j", "ArrowUp", "8"],
+    };
+
+    expect(resolveKey("h", { keymap: remapped })).toEqual({
+      action: "moveRight",
+      direction: [1, 0],
+    });
+    expect(resolveKey("H", { keymap: remapped })).toBeNull();
+    expect(resolveKey("H", { shift: true, keymap: remapped })).toEqual({
+      action: "sprint",
+      direction: [1, 0],
+    });
+    expect(resolveKey("J", { shift: true, keymap: remapped })).toEqual({
+      action: "sprint",
+      direction: [0, -1],
+    });
+    expect(movementForKey("H", remapped, { shift: true })).toEqual({
+      action: "moveRight",
+      direction: [1, 0],
+    });
+    expect(movementForKey("H", remapped)).toBeNull();
+  });
+
+  it("finds the unshifted movement binding for shifted symbols and digits", () => {
+    expect(resolveKey("!", { shift: true })).toEqual({
+      action: "sprint",
+      direction: [-1, 1],
+    });
+    expect(resolveKey("*", { shift: true })).toEqual({
+      action: "sprint",
+      direction: [0, -1],
+    });
+    expect(unshiftedKey("!")).toBe("1");
+    expect(unshiftedKey("?")).toBe("/");
+    expect(unshiftedKey("ArrowUp")).toBe("ArrowUp");
+  });
+
+  it("keeps an exact non-movement binding ahead of a shifted movement fallback", () => {
+    const remapped: Keymap = {
+      ...DEFAULT_KEYMAP,
+      moveUp: ["j"],
+      wait: ["J"],
+    };
+
+    expect(resolveKey("J", { shift: true, keymap: remapped })).toEqual({ action: "wait" });
+    expect(resolveKey("j", { keymap: remapped })).toEqual({
+      action: "moveUp",
+      direction: [0, -1],
+    });
+  });
+
+  it("treats a movement action bound to a shifted key as sprint-only", () => {
+    const remapped: Keymap = {
+      ...DEFAULT_KEYMAP,
+      moveUp: ["J"],
+    };
+
+    expect(resolveKey("J", { shift: true, keymap: remapped })).toEqual({
+      action: "sprint",
+      direction: [0, -1],
+    });
+  });
+
+  it("reserves modifier-only keys, Tab, and Escape as non-bindable", () => {
+    for (const key of [
+      "Shift",
+      "Control",
+      "Alt",
+      "Meta",
+      "CapsLock",
+      "Tab",
+      "Escape",
+      "",
+      "Dead",
+    ]) {
+      expect(isBindableKey(key)).toBe(false);
+    }
+
+    for (const key of ["r", "R", "?", " ", "ArrowUp", "F5", "Enter"]) {
+      expect(isBindableKey(key)).toBe(true);
+    }
   });
 
   it("validates the default keymap and reports duplicates and cross-action conflicts", () => {

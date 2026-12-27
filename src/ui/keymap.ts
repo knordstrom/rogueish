@@ -121,10 +121,107 @@ export const ACTIONS: Readonly<Record<ActionId, ActionMetadata>> = {
 
 export const ACTION_IDS = Object.keys(ACTIONS) as ActionId[];
 
+export const MODIFIER_ONLY_KEYS: ReadonlySet<string> = new Set([
+  "Alt",
+  "AltGraph",
+  "CapsLock",
+  "Control",
+  "Fn",
+  "FnLock",
+  "Hyper",
+  "Meta",
+  "NumLock",
+  "OS",
+  "ScrollLock",
+  "Shift",
+  "Super",
+  "Symbol",
+  "SymbolLock",
+]);
+
+const UNBINDABLE_KEYS: ReadonlySet<string> = new Set([
+  "Dead",
+  "Esc",
+  "Escape",
+  "Process",
+  "Tab",
+  "Unidentified",
+]);
+
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    if (value.charCodeAt(index) <= 0x1f) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Whether a `KeyboardEvent.key` value may be stored as a single-key binding.
+ * Modifier-only presses, Tab, Escape, and keys a browser cannot identify are
+ * reserved; everything else (including Space) is bindable.
+ */
+export function isBindableKey(key: string): boolean {
+  return (
+    typeof key === "string" &&
+    key.length > 0 &&
+    key.length <= 32 &&
+    !hasControlCharacter(key) &&
+    !MODIFIER_ONLY_KEYS.has(key) &&
+    !UNBINDABLE_KEYS.has(key)
+  );
+}
+
+const SHIFTED_SYMBOL_KEYS: Readonly<Record<string, string>> = {
+  "!": "1",
+  "@": "2",
+  "#": "3",
+  $: "4",
+  "%": "5",
+  "^": "6",
+  "&": "7",
+  "*": "8",
+  "(": "9",
+  ")": "0",
+  _: "-",
+  "+": "=",
+  "{": "[",
+  "}": "]",
+  "|": "\\",
+  ":": ";",
+  '"': "'",
+  "<": ",",
+  ">": ".",
+  "?": "/",
+  "~": "`",
+};
+
+/**
+ * What a key would have been without Shift. Shift changes `event.key` ("j"
+ * becomes "J" and "8" becomes "*"), so a movement binding stored as the plain
+ * key can still be found when Shift is held to sprint. This fallback is used
+ * only for Shift; ordinary presses always match the stored value exactly, so
+ * "r" and "R" remain separate bindings.
+ */
+export function unshiftedKey(key: string): string {
+  if (key.length !== 1) {
+    return key;
+  }
+
+  if (key >= "A" && key <= "Z") {
+    return key.toLowerCase();
+  }
+
+  return SHIFTED_SYMBOL_KEYS[key] ?? key;
+}
+
 /**
  * A keymap stores the literal `KeyboardEvent.key` values for each action.
  * Values are case-sensitive on purpose: "r" rests and "R" opens Recipes.
- * Sprint is never a key; it is Shift + any movement binding.
+ * Sprint is never a key; it is Shift plus a movement binding unless another
+ * action owns the exact shifted key.
  */
 export type Keymap = Readonly<Record<ActionId, readonly string[]>>;
 
@@ -182,8 +279,11 @@ export function actionsForKey(key: string, keymap: Keymap = DEFAULT_KEYMAP): Act
 /**
  * Resolve one key press into an action. Shift turns any movement binding into
  * Sprint; for every other action Shift is irrelevant and the key itself carries
- * its case (so Shift+r, which reports "R", resolves to Recipes). Resolution
- * returns the first action in registry order if a keymap has a conflict; use
+ * its case (so Shift+r, which reports "R", resolves to Recipes). If Shift
+ * changes the reported key so it no longer exactly matches a movement binding,
+ * the unshifted key is tried after any exact action match, so a movement key
+ * remapped to "j" still sprints on Shift+j (reported as "J"). Resolution returns
+ * the first action in registry order if a keymap has a conflict; use
  * findKeymapIssues to surface conflicts in an editor.
  */
 export function resolveKey(
@@ -197,9 +297,21 @@ export function resolveKey(
     return shift ? { action: "sprint", direction: binding.direction } : binding;
   }
 
-  for (const action of ACTION_IDS) {
-    if (!isMoveAction(action) && keymap[action].includes(key)) {
-      return { action };
+  const action = resolveActionKey(key, keymap);
+
+  if (action) {
+    return { action };
+  }
+
+  if (shift) {
+    const unshifted = unshiftedKey(key);
+
+    if (unshifted !== key) {
+      const movement = resolveMovementKey(unshifted, keymap);
+
+      if (movement) {
+        return { action: "sprint", direction: movement.direction };
+      }
     }
   }
 
@@ -207,11 +319,40 @@ export function resolveKey(
 }
 
 /**
- * Resolve only movement bindings, ignoring Shift. Look mode uses this so
- * Shift + direction looks instead of sprinting.
+ * Resolve only movement bindings. Look mode uses this so Shift + direction
+ * looks instead of sprinting; the optional Shift fallback lets a remapped
+ * letter movement key still look in its direction when Shift changes its case.
  */
-export function movementForKey(key: string, keymap: Keymap = DEFAULT_KEYMAP): ResolvedKey | null {
-  return resolveMovementKey(key, keymap);
+export function movementForKey(
+  key: string,
+  keymap: Keymap = DEFAULT_KEYMAP,
+  options: { shift?: boolean } = {},
+): ResolvedKey | null {
+  const direct = resolveMovementKey(key, keymap);
+
+  if (direct) {
+    return direct;
+  }
+
+  if (options.shift) {
+    const unshifted = unshiftedKey(key);
+
+    if (unshifted !== key) {
+      return resolveMovementKey(unshifted, keymap);
+    }
+  }
+
+  return null;
+}
+
+function resolveActionKey(key: string, keymap: Keymap): ActionId | null {
+  for (const action of ACTION_IDS) {
+    if (!isMoveAction(action) && keymap[action].includes(key)) {
+      return action;
+    }
+  }
+
+  return null;
 }
 
 function resolveMovementKey(key: string, keymap: Keymap): ResolvedKey | null {
