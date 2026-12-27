@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ABILITY_IDS, ABILITY_INFO } from "../content/abilities";
 import type { AbilityId } from "../content/abilities";
 import { ADVANCEMENT } from "../content/advancement";
@@ -34,6 +34,8 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
   const [abilities, setAbilities] = useState<Record<AbilityId, number> | null>(null);
   const [seedInput, setSeedInput] = useState("");
   const seedRef = useRef<HTMLInputElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const focusNextAfterSpend = useRef(false);
   const dialogRef = useDialogFocus<HTMLDivElement>({
     initialFocusSelector: step === 4 ? "#wizard-seed" : "#wizard-name",
     onEscape: onCancel,
@@ -67,6 +69,15 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
       )
     );
   }, [abilities, calling]);
+
+  // Spend remaining disables the control that was just activated. Keep focus on the
+  // wizard's primary action instead of letting the focus trap recover to Cancel.
+  useLayoutEffect(() => {
+    if (focusNextAfterSpend.current && remaining === 0) {
+      focusNextAfterSpend.current = false;
+      nextRef.current?.focus();
+    }
+  }, [remaining]);
 
   const chooseCalling = (nextCalling: CallingId) => {
     setCalling(nextCalling);
@@ -259,7 +270,10 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
                 type="button"
                 className="pack-button pack-button--small"
                 disabled={remaining === 0}
-                onClick={() => setAbilities(autoSpendRemaining(calling, abilities))}
+                onClick={() => {
+                  focusNextAfterSpend.current = true;
+                  setAbilities(autoSpendRemaining(calling, abilities));
+                }}
               >
                 Spend remaining
               </button>
@@ -376,6 +390,7 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
           ) : null}
           {step < 4 ? (
             <button
+              ref={nextRef}
               type="submit"
               className="pack-button pack-button--primary"
               disabled={!canContinue}

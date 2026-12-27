@@ -165,6 +165,20 @@ describe("new game wizard", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("moves focus to Next after Spend remaining disables the spent control", async () => {
+    const user = userEvent.setup();
+    render(<NewGameWizard onCreate={vi.fn()} onCancel={vi.fn()} />);
+
+    await user.type(screen.getByRole("textbox", { name: "Character name" }), "Tester");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Scholar" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Spend remaining" }));
+
+    expect(screen.getByText(/0 of 8 points remaining/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toHaveFocus();
+  });
+
   it("recovers focus inside the wizard when Back removes the focused button", async () => {
     const user = userEvent.setup();
     render(<NewGameWizard onCreate={vi.fn()} onCancel={vi.fn()} />);
