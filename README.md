@@ -52,6 +52,11 @@ fifteen skills with their levels and tree buttons, all eleven abilities and thei
 practice progress, training hints, and the derived stats used by play. Skill levels, skill-tree
 picks, class stages and ranks, insight, and specialization choices survive saves.
 
+The message bar under the map names the surface you are standing on, the town or cave area and any
+special site, and the stacks, counts, and qualities underfoot. The **Legend** button toggles a live
+key for the glyphs, colors, labels, and counts currently on screen, including the player, people,
+creatures, items, remembered terrain, and quest markers.
+
 Press **E** to talk to a neighbouring townsperson, interact with a Study object, mirror, Reflect
 site, heavy furniture, forceable door, or climbable obstacle; **Z** toggles sneaking. Hold **Shift**
 while moving to sprint, which spends the next movement action; walking into a fence, ledge, or

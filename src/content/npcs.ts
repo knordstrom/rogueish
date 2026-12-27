@@ -4,6 +4,16 @@ export type NpcId = (typeof NPC_IDS)[number];
 
 export type NpcRole = "neighbor" | "vendor" | "scout";
 
+export const NPC_ROLE_NAMES: Record<NpcRole, string> = {
+  neighbor: "Neighbor",
+  vendor: "Shopkeeper",
+  scout: "Scout",
+};
+
+export function npcRoleName(role: NpcRole | undefined): string {
+  return role ? NPC_ROLE_NAMES[role] : "Person";
+}
+
 export interface NpcTemplate {
   id: NpcId;
   role: NpcRole;

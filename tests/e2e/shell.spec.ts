@@ -105,6 +105,49 @@ test("a new run enters the home, shows the overmap, and exits", async ({ page })
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 5");
 });
 
+test("shows the standing-site message and toggles the on-screen legend", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  await expect(page.getByTestId("site-message")).toContainText(
+    "You stand on the path in Millbrook.",
+  );
+
+  const mapBox = await page.getByTestId("map-surface").boundingBox();
+  expect(mapBox?.height).toBeGreaterThanOrEqual(24 * 12);
+
+  const toggle = page.getByRole("button", { name: "Legend" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+
+  const legend = page.getByRole("region", { name: "Characters on screen" });
+  await expect(legend).toBeVisible();
+  await expect(legend).toContainText("You (Run 1)");
+  await expect(legend).toContainText("Path");
+  await expect(legend).toContainText("Grass");
+  await expectNoHorizontalOverflow(page);
+
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+
+  await toggle.click();
+  await expect(legend).toBeHidden();
+
+  await toggle.click();
+  await expect(legend).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(legend).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press("ArrowUp");
+  }
+
+  await expect(page.getByTestId("site-message")).toContainText(
+    "You stand on the floor in Your home. Underfoot: Grandmother's notes.",
+  );
+});
+
 test("a new run completes Act 1, crosses the portal, and returns", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);

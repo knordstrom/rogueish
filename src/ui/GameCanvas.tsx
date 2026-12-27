@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
+import { QUEST_MARKERS } from "../content/questMarkers";
 import { buildDisplayGrid } from "../engine/display";
-import type { DisplayCell } from "../engine/display";
+import type { DisplayCell, View } from "../engine/display";
 import type { GameState } from "../engine/game";
 import { cameraTarget, CELL_SIZE, easeCamera } from "./camera";
 
@@ -11,6 +12,7 @@ const MARKER_FONT =
 
 type GameCanvasProps = {
   state: GameState | null;
+  onViewChange?: (view: View | null) => void;
 };
 
 /**
@@ -23,10 +25,12 @@ const CELL_OPACITY: Record<DisplayCell["tone"], { glyph: number; background: num
   hidden: { glyph: 0, background: 0 },
 };
 
-export function GameCanvas({ state }: GameCanvasProps) {
+export function GameCanvas({ state, onViewChange }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(state);
+  const onViewChangeRef = useRef(onViewChange);
   stateRef.current = state;
+  onViewChangeRef.current = onViewChange;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -42,6 +46,18 @@ export function GameCanvas({ state }: GameCanvasProps) {
     let lastTime = 0;
     let cameraKey = "";
     let camera = { x: 0, y: 0 };
+    let reportedView = "none";
+
+    const reportView = (view: View | null) => {
+      const key = view ? `${view.x},${view.y},${view.cols},${view.rows}` : "none";
+
+      if (key === reportedView) {
+        return;
+      }
+
+      reportedView = key;
+      onViewChangeRef.current?.(view);
+    };
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect();
@@ -65,6 +81,7 @@ export function GameCanvas({ state }: GameCanvasProps) {
         context.clearRect(0, 0, viewportWidth, viewportHeight);
         cameraKey = "";
         camera = { x: 0, y: 0 };
+        reportView(null);
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -96,6 +113,7 @@ export function GameCanvas({ state }: GameCanvasProps) {
       const top = Math.floor(camera.y / CELL_SIZE);
       const cols = Math.ceil(viewportWidth / CELL_SIZE) + 1;
       const rows = Math.ceil(viewportHeight / CELL_SIZE) + 1;
+      reportView({ x: left, y: top, cols, rows });
       const grid = buildDisplayGrid(current, { x: left, y: top, cols, rows });
       const offsetX = left * CELL_SIZE - camera.x;
       const offsetY = top * CELL_SIZE - camera.y;
@@ -127,13 +145,10 @@ export function GameCanvas({ state }: GameCanvasProps) {
           context.fillText(cell.glyph, cellX + CELL_SIZE / 2, cellY + CELL_SIZE / 2);
 
           if (cell.marker) {
+            const marker = QUEST_MARKERS[cell.marker];
             context.font = MARKER_FONT;
-            context.fillStyle = cell.marker === "available" ? "#ffd166" : "#8fe7ff";
-            context.fillText(
-              cell.marker === "available" ? "!" : "?",
-              cellX + CELL_SIZE - 3,
-              cellY + 3,
-            );
+            context.fillStyle = marker.color;
+            context.fillText(marker.glyph, cellX + CELL_SIZE - 3, cellY + 3);
             context.font = FONT;
           }
         }

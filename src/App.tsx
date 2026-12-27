@@ -5,6 +5,7 @@ import { CharacterSheet } from "./components/CharacterSheet";
 import { CharacterStatus } from "./components/CharacterStatus";
 import { DialogueOverlay } from "./components/DialogueOverlay";
 import { JournalPanel } from "./components/JournalPanel";
+import { MapLegend } from "./components/MapLegend";
 import { GamesScreen } from "./components/GamesScreen";
 import { LogPanel } from "./components/LogPanel";
 import { MapPane } from "./components/MapPane";
@@ -13,6 +14,7 @@ import { Overmap } from "./components/Overmap";
 import { PackPanel } from "./components/PackPanel";
 import { RunEndSummary } from "./components/RunEndSummary";
 import { SavePaused } from "./components/SavePaused";
+import { SiteMessage } from "./components/SiteMessage";
 import { SkillTreeOverlay } from "./components/SkillTreeOverlay";
 import { TabbedSidebar } from "./components/TabbedSidebar";
 import { TailRecovery } from "./components/TailRecovery";
@@ -25,6 +27,7 @@ import type { CharacterCreationInput } from "./engine/creation";
 import type { SkillId } from "./content/skills";
 import { createRunSummary } from "./engine/runSummary";
 import type { RunSummary } from "./engine/runSummary";
+import type { View } from "./engine/display";
 import type { GameState } from "./engine/game";
 import type { RemoteApi } from "./platform/api";
 import { clearLocalGame, loadLocalGame, saveLocalGame } from "./platform/localSave";
@@ -49,6 +52,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const [overmapOpen, setOvermapOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [mapView, setMapView] = useState<View | null>(null);
   const userAction = useRef(false);
 
   const remoteState = remote.state;
@@ -72,7 +77,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     wizardOpen ||
     skillTreeSkill !== null ||
     dialogueOpen ||
-    vendorOpen;
+    vendorOpen ||
+    legendOpen;
   const runCommand = useCallback(
     (command: Command) => {
       if (sync) {
@@ -144,6 +150,11 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
         if (vendorOpen) {
           runCommand({ type: "closeVendor" });
+          return;
+        }
+
+        if (legendOpen) {
+          setLegendOpen(false);
           return;
         }
 
@@ -243,6 +254,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     blocked,
     controller,
     dialogueOpen,
+    legendOpen,
     overmapOpen,
     remoteState.busy,
     remoteState.gamesOpen,
@@ -253,7 +265,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     wizardOpen,
   ]);
 
+  useEffect(() => {
+    if (!game) {
+      setLegendOpen(false);
+    }
+  }, [game]);
+
   const openNewGame = () => {
+    setLegendOpen(false);
     setOvermapOpen(false);
     setSkillTreeSkill(null);
     setWizardOpen(true);
@@ -305,11 +324,15 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         version={APP_VERSION}
         game={game}
         onNewGame={openNewGame}
-        onOpenOvermap={() => setOvermapOpen(true)}
+        onOpenOvermap={() => {
+          setLegendOpen(false);
+          setOvermapOpen(true);
+        }}
         onAbandon={abandonGame}
         onOpenGames={
           sync
             ? () => {
+                setLegendOpen(false);
                 setOvermapOpen(false);
                 controller.openGames();
               }
@@ -339,8 +362,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
       ) : null}
       <main className="workspace" inert={dialogueOpen || vendorOpen ? true : undefined}>
         <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={setSkillTreeSkill} />
-        <MapPane>
-          <GameCanvas state={game} />
+        <MapPane footer={game ? <SiteMessage game={game} /> : undefined}>
+          <GameCanvas state={game} onViewChange={setMapView} />
+          {game ? (
+            <MapLegend
+              game={game}
+              view={mapView}
+              open={legendOpen}
+              onToggle={() => setLegendOpen((value) => !value)}
+            />
+          ) : null}
           {game ? null : (
             <div className="map-empty" data-testid="map-empty">
               <p className="map-empty-title">No run yet.</p>

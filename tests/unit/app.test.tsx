@@ -169,6 +169,24 @@ describe("App shell", () => {
     expect(log).toHaveTextContent("You stand in the backyard.");
   });
 
+  it("blocks movement while the legend is open and closes it with Escape", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    await user.click(screen.getByRole("button", { name: "Legend" }));
+    expect(screen.getByRole("region", { name: "Characters on screen" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Characters on screen" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+  });
+
   it("handles sneak, interact, and shift-sprint input", async () => {
     render(<App createSeed={() => 12345} sync={false} />);
     await completeNewGameWizard({ name: "Tester" });
