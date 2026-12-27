@@ -23,12 +23,12 @@ describe("character status", () => {
   it("explains each blocked rest reason and the ready prompt", () => {
     const { rerender } = render(<CharacterStatus game={createGame(12345)} onRest={vi.fn()} />);
     expect(screen.getByTestId("rest-hint")).toHaveTextContent("Find a bed or campfire");
-    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
 
     const campfire = campfireState();
     rerender(<CharacterStatus game={campfire} onRest={vi.fn()} />);
     expect(screen.getByTestId("rest-hint")).toHaveTextContent("Rest at the campfire");
-    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Rest (r)" })).toBeEnabled();
 
     const rested = restGame(campfire);
     rerender(<CharacterStatus game={rested} onRest={vi.fn()} />);
@@ -51,7 +51,7 @@ describe("character status", () => {
     };
     rerender(<CharacterStatus game={dead} onRest={vi.fn()} />);
     expect(screen.getByTestId("rest-hint")).toHaveTextContent("The run is over");
-    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
   });
 
   it("shows a max-level XP readout", () => {

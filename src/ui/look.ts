@@ -8,7 +8,7 @@ export type ActiveLookMode = Exclude<LookMode, null>;
 
 export const LOOK_KICKER = "Look";
 export const LOOK_PROMPT =
-  "Choose a direction to look. Press the same direction again to look one square farther; X or Escape exits.";
+  "Choose a direction to look. Press the same direction again to look one square farther; l or Escape exits.";
 
 export function toggleLookMode(mode: LookMode): LookMode {
   return mode === null ? "choosing" : null;

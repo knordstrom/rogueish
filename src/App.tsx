@@ -21,6 +21,7 @@ import { SavePaused } from "./components/SavePaused";
 import { SiteMessage } from "./components/SiteMessage";
 import { SkillTreeOverlay } from "./components/SkillTreeOverlay";
 import { TabbedSidebar } from "./components/TabbedSidebar";
+import type { SidebarPanelId } from "./components/TabbedSidebar";
 import { TailRecovery } from "./components/TailRecovery";
 import { VendorOverlay } from "./components/VendorOverlay";
 import { Topbar } from "./components/Topbar";
@@ -38,7 +39,14 @@ import { clearLocalGame, loadLocalGame, saveLocalGame } from "./platform/localSa
 import { useRemoteSave } from "./platform/useRemoteSave";
 import { useDisplayPreferences } from "./ui/useDisplayPreferences";
 import { GameCanvas } from "./ui/GameCanvas";
-import { applyKey, directionForKey } from "./ui/keyboard";
+import {
+  ACTIONS,
+  movementForKey,
+  movementVectorForAction,
+  resolveKey,
+  type ActionId,
+  type Direction,
+} from "./ui/keymap";
 import { lookToward, toggleLookMode } from "./ui/look";
 import type { LookMode } from "./ui/look";
 import { randomSeed } from "./ui/seed";
@@ -51,6 +59,41 @@ type AppProps = {
 };
 
 const AUTOSAVE_DELAY_MS = 300;
+
+function commandForKeyAction(action: ActionId, direction?: Direction): Command | null {
+  const vector = action === "sprint" ? direction : movementVectorForAction(action);
+
+  if (action === "sprint") {
+    return vector ? { type: "sprint", dx: vector[0], dy: vector[1] } : null;
+  }
+
+  if (vector) {
+    return { type: "move", dx: vector[0], dy: vector[1] };
+  }
+
+  switch (action) {
+    case "wait":
+      return { type: "wait" };
+    case "pickup":
+      return { type: "pickup" };
+    case "eat":
+      return { type: "quickEat" };
+    case "look":
+      return { type: "look" };
+    case "interact":
+      return { type: "interact" };
+    case "throw":
+      return { type: "throwNearest" };
+    case "fire":
+      return { type: "fire" };
+    case "rest":
+      return { type: "rest" };
+    case "sneak":
+      return { type: "toggleSneak" };
+    default:
+      return null;
+  }
+}
 
 function isTextEntryTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -77,6 +120,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<SidebarPanelId>("character");
   const [lookMode, setLookMode] = useState<LookMode>(null);
   const [mapView, setMapView] = useState<View | null>(null);
   const actionsToggleRef = useRef<HTMLButtonElement>(null);
@@ -152,6 +196,32 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     setLookMode(null);
     setSkillTreeSkill(skillId);
   }, []);
+  const openPanel = useCallback((panel: SidebarPanelId) => {
+    setLookMode(null);
+    setActivePanel(panel);
+  }, []);
+  const runKeyAction = useCallback(
+    (action: ActionId, direction?: Direction) => {
+      const panel = ACTIONS[action].panel;
+
+      if (panel) {
+        openPanel(panel);
+        return;
+      }
+
+      if (action === "help") {
+        openHelp();
+        return;
+      }
+
+      const command = commandForKeyAction(action, direction);
+
+      if (command) {
+        runCommand(command);
+      }
+    },
+    [openHelp, openPanel, runCommand],
+  );
 
   useEffect(() => {
     if (sync) {
@@ -221,13 +291,11 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      if (event.key === "?") {
-        if (
-          event.defaultPrevented ||
-          event.isComposing ||
-          modalOpen ||
-          isTextEntryTarget(event.target)
-        ) {
+      const resolved = resolveKey(event.key, { shift: event.shiftKey });
+      const textEntry = isTextEntryTarget(event.target);
+
+      if (resolved?.action === "help") {
+        if (event.defaultPrevented || event.isComposing || modalOpen || textEntry) {
           return;
         }
 
@@ -244,85 +312,27 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      if (event.key.toLowerCase() === "x") {
-        event.preventDefault();
-        setLookMode((current) => toggleLookMode(current));
+      if (event.defaultPrevented || event.isComposing || textEntry || !resolved) {
         return;
       }
 
-      const direction = directionForKey(event.key);
+      if (lookMode !== null) {
+        const movement = movementForKey(event.key);
 
-      if (lookMode !== null && direction) {
-        event.preventDefault();
-        setLookMode(lookToward(lookMode, direction[0], direction[1]));
-        return;
-      }
-
-      if (event.key.toLowerCase() === "g") {
-        event.preventDefault();
-        runCommand({ type: "pickup" });
-        return;
-      }
-
-      if (event.key.toLowerCase() === "r") {
-        event.preventDefault();
-        runCommand({ type: "rest" });
-        return;
-      }
-
-      if (event.key.toLowerCase() === "t") {
-        event.preventDefault();
-        runCommand({ type: "throwNearest" });
-        return;
-      }
-
-      if (event.key.toLowerCase() === "f") {
-        event.preventDefault();
-        runCommand({ type: "fire" });
-        return;
-      }
-
-      if (event.key.toLowerCase() === "e") {
-        event.preventDefault();
-        runCommand({ type: "interact" });
-        return;
-      }
-
-      if (event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        runCommand({ type: "toggleSneak" });
-        return;
-      }
-
-      if (!direction) {
-        return;
+        if (movement?.direction) {
+          event.preventDefault();
+          setLookMode(lookToward(lookMode, movement.direction[0], movement.direction[1]));
+          return;
+        }
       }
 
       event.preventDefault();
-
-      if (event.shiftKey) {
-        runCommand({ type: "sprint", dx: direction[0], dy: direction[1] });
-      } else if (sync) {
-        controller.applyGame((current) => applyKey(current, event.key) ?? current);
-      } else {
-        setLocalGame((current) => applyKey(current, event.key));
-      }
+      runKeyAction(resolved.action, resolved.direction);
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    actionsOpen,
-    blocked,
-    controller,
-    legendOpen,
-    lookMode,
-    modalOpen,
-    openHelp,
-    overmapOpen,
-    runCommand,
-    sync,
-  ]);
+  }, [actionsOpen, blocked, legendOpen, lookMode, modalOpen, openHelp, overmapOpen, runKeyAction]);
 
   useEffect(() => {
     if (!game) {
@@ -494,15 +504,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
                 </p>
               ) : (
                 <p>
-                  Choose <strong>New game</strong>, then move with the arrow keys, WASD, vi keys, or
-                  the numpad.
+                  Choose <strong>New game</strong>, then move with the arrow keys or numpad (8 2 4
+                  6, diagonals 7 9 1 3). Press ? for all controls.
                 </p>
               )}
             </div>
           )}
         </MapPane>
         <TabbedSidebar
-          onPanelChange={() => setLookMode(null)}
+          activePanel={activePanel}
+          onPanelChange={openPanel}
           characterPanel={
             game ? (
               <CharacterSheet game={game} onCommand={runCommand} onOpenSkillTree={openSkillTree} />

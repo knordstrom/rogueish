@@ -137,17 +137,22 @@ page only and the game still works. The dialog keeps keyboard focus inside it, *
 
 | Action | Control | Notes |
 |---|---|---|
-| Move | Arrow keys, **WASD**, vi **h j k l**, or numpad **2 4 6 8** | Orthogonal steps. |
-| Move diagonally | vi **y u b n**, or numpad **7 9 1 3** | Up-left, up-right, down-left, down-right in that order. |
+| Move | Arrow keys or numpad **2 4 6 8** | Orthogonal steps. |
+| Move diagonally | Numpad **7 9 1 3** | Up-left, up-right, down-left, down-right in that order. |
 | Melee attack | Move into a monster | The move becomes an attack. |
 | Sprint | Shift + a movement key | Moves at sprint speed, cancels sneaking, and your next movement action is spent catching your breath. |
-| Sneak | **Z** | Toggles sneaking. |
-| Look | **X** | Enters or exits look mode; see [Looking around](#looking-around). Looking never moves your character or advances the turn. |
-| Interact | **E** | Uses the first applicable interaction; see [Interact with E](#interact-with-e). |
-| Pick up | **G** | Picks up everything on your tile. |
-| Throw | **T** | Throws the highest-damage carried thrown item at the nearest visible hostile. |
-| Fire | **F** | Fires the equipped ranged weapon at the nearest visible hostile, spending one matching ammo. |
-| Rest | **R** | Works at a bed or campfire; see [Resting](#resting). |
+| Wait | **5** or **.** | Spends one turn without resting; while recovering from a sprint, waiting catches your breath instead. |
+| Sneak | **z** | Toggles sneaking. |
+| Look | **l** | Enters or exits look mode; see [Looking around](#looking-around). Looking never moves your character or advances the turn. |
+| Interact | **a** | Uses the first applicable interaction; see [Interact with A](#interact-with-a). |
+| Pick up | **,** or **;** | Picks up everything on your tile. |
+| Inventory | **i** | Opens the Pack tab. |
+| Drop, Use, Equip | **d**, **u**, **w** | Open the Pack tab for item selection; they do not directly drop, use, or equip an item. |
+| Eat | **e** | Quick-eats the first carried food and spends a turn; choose a specific food in Pack. |
+| Throw | **t** | Throws the highest-damage carried thrown item at the nearest visible hostile. |
+| Fire | **f** | Fires the equipped ranged weapon at the nearest visible hostile, spending one matching ammo. |
+| Rest | **r** | Works at a bed or campfire; see [Resting](#resting). |
+| Recipes | **R** | Opens the Craft tab. |
 | Help and controls | **?** or the top bar's **Help** button | Opens the in-game help dialog before a run starts or during a run. Unavailable while play is paused. |
 | Display settings | The top bar's **Display** button | Opens text size and reduced motion settings before a run or during one. Choices apply immediately. |
 | Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. **Games** ignores Escape while busy; the unsaved-tail recovery dialog has no close action. |
@@ -155,29 +160,30 @@ page only and the game still works. The dialog keeps keyboard focus inside it, *
 
 ### Looking around
 
-**X** (or **Look** in the **Actions** panel) enters look mode without moving your character or
+**l** (or **Look** in the **Actions** panel) enters look mode without moving your character or
 advancing the turn. Look mode is transient interface state, not part of the run or its saves.
 
-- **Choose a square:** direction keys — arrows, **WASD**, vi keys, or the numpad (all eight
-  directions) — inspect the neighboring square. Press the same direction again to look one square
+- **Choose a square:** direction keys — arrows for orthogonal steps, or the numpad for all eight
+  directions — inspect the neighboring square. Press the same direction again to look one square
   farther (2 squares away); pressing it again at 2 squares stays at 2. A different direction
   returns to the neighboring square. Shift + direction also looks instead of sprinting.
 - **Message bar:** while you choose, the **Here** line under the map switches to a **Look** kicker
   and a prompt. Once you select a square, it names the target. Visible squares name their terrain,
   people, creatures, and items; remembered terrain is named without its occupants; hidden squares
   are reported as unseen; and squares beyond the map are reported as off-map.
-- **Exit:** **X** or **Escape** leaves look mode and restores the **Here** line. **Escape** exits
+- **Exit:** **l** or **Escape** leaves look mode and restores the **Here** line. **Escape** exits
   look before closing an already-open **Legend** or **Actions** panel. Any other game shortcut
-  (**G**, **R**, **T**, **F**, **E**, or **Z**) leaves look mode and runs its normal command.
+  (for example **,**, **r**, **t**, **f**, **a**, or **z**) leaves look mode and runs its normal
+  command.
 - **Panels:** opening **Legend**, **Actions**, **Help**, **Display**, **Overmap**, **Games**, a skill
   tree, or a sidebar tab, or choosing **Save now**, leaves look mode. Look remains available from an
-  already-open **Actions** panel, and entering look does not immediately exit it. **X** is ignored
+  already-open **Actions** panel, and entering look does not immediately exit it. **l** is ignored
   while a dialog or other modal blocks play, and the **Actions** panel always includes **Look**, even
   when no contextual action is available.
 
-### Interact with E
+### Interact with A
 
-**E** tries the following in order and takes the first that applies, so a nearby Study object takes
+**a** tries the following in order and takes the first that applies, so a nearby Study object takes
 precedence over a Reflect site next to it, while standing on a Reflect tile comes before both.
 
 | Order | When the condition is true | Action |
@@ -224,9 +230,9 @@ figures on the map.
 
 - **Melee:** move into a monster. A weapon's damage, your Strength-derived damage bonus, and the
   weapon's quality improve the hit.
-- **Throw:** **T** throws the highest-damage carried thrown item at the nearest visible hostile. To
+- **Throw:** **t** throws the highest-damage carried thrown item at the nearest visible hostile. To
   choose a specific item, use **Throw** in the **Pack** tab.
-- **Ranged:** equip a bow, crossbow, or sling and carry matching ammunition. **F** fires at the
+- **Ranged:** equip a bow, crossbow, or sling and carry matching ammunition. **f** fires at the
   nearest visible hostile; the **Actions** panel lists every visible target so you can choose one.
   Bows use arrows, crossbows use bolts, and slings use stones.
 - Monsters wander, chase, attack, and flee when badly hurt. Better gear and training improve your
@@ -236,7 +242,7 @@ Movement, attacks, and most item actions take a turn. The **Log** tab records wh
 
 ### Resting
 
-Press **R** (or use the status panel's **Rest** control) next to a bed or campfire.
+Press **r** (or use the status panel's **Rest** control) next to a bed or campfire.
 
 - Rest skips to the next day and restores HP to full unless the rest leaves you starving.
 - It costs 20 satiety, and is refused while a hostile is in sight.
@@ -272,7 +278,11 @@ could not confirm the clear, the summary reports that error. Choose **New game**
 
 ## Pack and equipment
 
-Open the **Pack** tab to manage items. **G** picks up every item on your tile.
+Open the **Pack** tab to manage items; **i** opens it. **,** or **;** picks up every item on your
+tile.
+
+**d**, **u**, and **w** open the Pack for Drop, Use, and Equip; they do not directly drop, use, or
+equip an item. **e** quick-eats the first carried food; choose a specific food in Pack.
 
 | Pack section or control | What it does |
 |---|---|
@@ -303,7 +313,7 @@ Charged gear:
   charges.
 - **Use** spends one charge, applies the item's effect, and can backlash for health loss.
 - A **field repair kit** restores the charges of your other charged gear.
-- Throwable items include stones, scrap, and other items with thrown damage. **T** throws the
+- Throwable items include stones, scrap, and other items with thrown damage. **t** throws the
   highest-damage carried thrown item; use **Throw** in **Pack** for a particular item.
 
 ## Characters and progression
@@ -379,8 +389,9 @@ insight, and specialization all survive saves.
 
 ## Crafting
 
-The **Craft** tab lists recipes you know, grouped by craft line. Each recipe shows its inputs, output,
-exact station, check, and DC. The **Craft** button is enabled only when the recipe is known, its
+Press **R** (or choose **Craft** in the sidebar) to open the **Craft** tab, which lists recipes you
+know, grouped by craft line. Each recipe shows its inputs, output, exact station, check, and DC. The
+**Craft** button is enabled only when the recipe is known, its
 tree tier is open, a suitable station is within one tile (or its portable kit is in your pack), and
 you have the ingredients.
 
@@ -465,7 +476,7 @@ talk to the person and accept the quest.
 
 Talking and trading train Charisma and Persuasion. The Millbrook shopkeeper runs Millbrook Supply:
 you can buy stock, sell carried items, and buy healing services (Hot meal restores 10 health, Tend
-wounds restores 25). Stock and sold counts reset each day. Press **E** next to a person to talk; the
+wounds restores 25). Stock and sold counts reset each day. Press **a** next to a person to talk; the
 dialogue overlay lists the available choices, and **Escape** or **Close** ends the conversation.
 
 ## Saving and multiple runs

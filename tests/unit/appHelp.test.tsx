@@ -51,9 +51,9 @@ describe("Help & Controls access", () => {
     expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
-    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "," });
     fireEvent.keyDown(window, { key: "z" });
-    fireEvent.keyDown(window, { key: "e" });
+    fireEvent.keyDown(window, { key: "a" });
     fireEvent.keyDown(window, { key: "?" });
 
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
@@ -95,7 +95,7 @@ describe("Help & Controls access", () => {
 
     fireEvent.keyDown(window, { key: "ArrowUp" });
     fireEvent.keyDown(window, { key: "ArrowRight" });
-    fireEvent.keyDown(window, { key: "e" });
+    fireEvent.keyDown(window, { key: "a" });
     const dialogue = await screen.findByRole("dialog", { name: /Talk to/ });
 
     fireEvent.keyDown(window, { key: "?" });
@@ -119,7 +119,7 @@ describe("Help & Controls access", () => {
       fireEvent.keyDown(window, { key: "ArrowRight" });
     }
     fireEvent.keyDown(window, { key: "ArrowUp" });
-    fireEvent.keyDown(window, { key: "e" });
+    fireEvent.keyDown(window, { key: "a" });
 
     const talk = await screen.findByRole("dialog", { name: /Talk to/ });
     await user.click(within(talk).getByRole("button", { name: "Show me your wares." }));

@@ -41,7 +41,7 @@ async function completeActOne(page: Page) {
   for (let step = 0; step < 4; step += 1) {
     await page.keyboard.press("ArrowUp");
   }
-  await page.keyboard.press("g");
+  await page.keyboard.press(",");
   await page.keyboard.press("ArrowDown");
   for (let step = 0; step < 7; step += 1) {
     await page.keyboard.press("ArrowDown");
@@ -201,6 +201,81 @@ test("a new run enters the home, shows the overmap, and exits", async ({ page })
   await page.keyboard.press("ArrowDown");
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 5");
+});
+
+test("ADOM default controls drive wait, look, pack, eat, recipes, movement, interact, and pickup", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  const turn = page.getByTestId("turn-label");
+  const area = page.getByTestId("area-label");
+  const message = page.getByTestId("site-message");
+
+  await page.keyboard.press("5");
+  await expect(turn).toHaveText("Turn 1");
+  await page.keyboard.press(".");
+  await expect(turn).toHaveText("Turn 2");
+
+  for (const key of ["s", "j", "k", "h", "y", "b", "n"]) {
+    await page.keyboard.press(key);
+  }
+  await page.keyboard.press("a");
+  await expect(turn).toHaveText("Turn 2");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.keyboard.press("l");
+  await expect(message).toContainText("Choose a direction to look.");
+  await expect(turn).toHaveText("Turn 2");
+  await page.keyboard.press("l");
+  await expect(message).not.toContainText("Choose a direction to look.");
+
+  for (const key of ["i", "w", "d", "u"]) {
+    await page.getByRole("tab", { name: "Character" }).click();
+    await page.keyboard.press(key);
+    await expect(page.getByRole("tab", { name: "Pack" })).toHaveAttribute("aria-selected", "true");
+    await expect(turn).toHaveText("Turn 2");
+  }
+
+  const pack = page.getByTestId("pack-panel");
+  await expect(pack).toContainText("Field ration ×3");
+  await page.keyboard.press("e");
+  await expect(turn).toHaveText("Turn 3");
+  await expect(pack).toContainText("Field ration ×2");
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("You eat the Field ration.");
+
+  await page.getByRole("tab", { name: "Character" }).click();
+  await page.keyboard.press("R");
+  await expect(page.getByRole("tab", { name: "Craft" })).toHaveAttribute("aria-selected", "true");
+  await expect(turn).toHaveText("Turn 3");
+  await page.getByRole("tab", { name: "Character" }).click();
+
+  await page.keyboard.press("8");
+  await expect(turn).toHaveText("Turn 4");
+  await page.keyboard.press("2");
+  await expect(turn).toHaveText("Turn 5");
+  await expect(area).toHaveText("Millbrook");
+
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("a");
+  const dialogue = page.getByRole("dialog", { name: /Talk to/ });
+  await expect(dialogue).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialogue).toBeHidden();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowDown");
+  await expect(area).toHaveText("Millbrook");
+
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press("ArrowUp");
+  }
+  await expect(area).toHaveText("Your home");
+  await expect(message).toContainText("Underfoot: Grandmother's notes.");
+  await page.keyboard.press(",");
+  await expect(message).not.toContainText("Underfoot: Grandmother's notes.");
 });
 
 test("shows the standing-site message and keeps input live while the on-screen legend is open", async ({
@@ -460,7 +535,7 @@ test("Display settings is keyboard accessible before and during a run and blocks
 
   await displayButton.click();
   await expect(dialog).toBeVisible();
-  await page.keyboard.press("g");
+  await page.keyboard.press(",");
   await page.keyboard.press("z");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
   await dialog.getByRole("radio", { name: "Reduced", exact: true }).check();
@@ -835,17 +910,17 @@ test("resting at the campfire advances the day and blocks a repeat", async ({ pa
   await page.goto("/");
   await startNewRun(page);
   await expect(page.getByTestId("day-label")).toHaveText("Day 1");
-  await expect(page.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
 
   for (let step = 0; step < 3; step += 1) {
     await page.keyboard.press("ArrowRight");
   }
 
-  await expect(page.getByRole("button", { name: "Rest (R)" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Rest (r)" })).toBeEnabled();
   await expect(page.getByTestId("rest-hint")).toContainText("campfire");
   await page.keyboard.press("r");
   await expect(page.getByTestId("day-label")).toHaveText("Day 2");
-  await expect(page.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
   await expect(page.getByTestId("rest-hint")).toContainText("meaningful action");
 
   await page.getByRole("tab", { name: "Log" }).click();
@@ -981,7 +1056,7 @@ test("reaches the Act 4 ending from a saved Resonator run", async ({ page }) => 
   await games.getByRole("button", { name: "Play Act 4" }).click();
 
   await expect(page.getByTestId("area-label")).toHaveText("The Resonator");
-  await page.keyboard.press("e");
+  await page.keyboard.press("a");
   await expect(page.getByRole("dialog")).toContainText("Hollow Warden");
   await page.getByRole("button", { name: /Bind the Current/ }).click();
   await expect(page.getByRole("heading", { name: "The Current Bound" })).toBeVisible();
@@ -1021,7 +1096,7 @@ test("accepts and completes a neighbor side quest and tracks it in the journal",
 
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("e");
+  await page.keyboard.press("a");
   const dialogue = page.getByRole("dialog", { name: /Talk to/ });
   await expect(dialogue).toBeVisible();
   await dialogue.getByRole("button", { name: "Do you need a hand?" }).click();
@@ -1032,7 +1107,7 @@ test("accepts and completes a neighbor side quest and tracks it in the journal",
   await page.getByRole("tab", { name: "Journal" }).click();
   await expect(page.getByTestId("tabbed-sidebar")).toContainText("A Neighbor's Errand");
 
-  await page.keyboard.press("e");
+  await page.keyboard.press("a");
   const deliverDialogue = page.getByRole("dialog", { name: /Talk to/ });
   await deliverDialogue.getByRole("button", { name: "I brought what you asked for." }).click();
   await expect(deliverDialogue).toContainText("They take what you brought");
@@ -1065,7 +1140,7 @@ test("studying at home raises Intelligence on the character sheet", async ({ pag
   await page.keyboard.press("ArrowDown");
 
   for (let step = 0; step < 3; step += 1) {
-    await page.keyboard.press("e");
+    await page.keyboard.press("a");
   }
 
   const sidebar = page.getByTestId("tabbed-sidebar");
@@ -1237,9 +1312,9 @@ test("Help opens before and during a run, blocks input, and keeps its content ke
   await expect(close).toBeFocused();
   await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("g");
+  await page.keyboard.press(",");
   await page.keyboard.press("z");
-  await page.keyboard.press("e");
+  await page.keyboard.press("a");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
   await expect(page.getByTestId("status-effects")).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: /Talk to/ })).toHaveCount(0);
@@ -1256,7 +1331,7 @@ test("Help opens before and during a run, blocks input, and keeps its content ke
 
   await helpButton.click();
   await expect(help).toBeVisible();
-  await page.keyboard.press("g");
+  await page.keyboard.press(",");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("z");
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 6");

@@ -1,4 +1,5 @@
 import type { GameState } from "../engine/game";
+import { bindingLabelForAction, keyLabelsForAction } from "../ui/keymap";
 
 type TopbarProps = {
   name: string;
@@ -34,6 +35,8 @@ export function Topbar({
   newGameDisabled = false,
 }: TopbarProps) {
   const areaName = game ? game.areas[game.currentArea]!.map.name : "No run";
+  const helpShortcut = bindingLabelForAction("help");
+  const helpKeyshortcuts = keyLabelsForAction("help").join(" ");
 
   return (
     <header className="topbar">
@@ -81,11 +84,11 @@ export function Topbar({
           onClick={onOpenHelp}
           disabled={paused}
           aria-haspopup="dialog"
-          aria-keyshortcuts="?"
+          aria-keyshortcuts={helpKeyshortcuts}
           data-testid="help-button"
-          title="Open Help & Controls (?)"
+          title={`Open Help & Controls (${helpShortcut})`}
         >
-          Help (?)
+          Help ({helpShortcut})
         </button>
         <button
           type="button"

@@ -29,21 +29,23 @@ const PANELS = {
   },
 } as const;
 
-type PanelId = keyof typeof PANELS;
+export type SidebarPanelId = keyof typeof PANELS;
 
-const PANEL_IDS = Object.keys(PANELS) as PanelId[];
+const PANEL_IDS = Object.keys(PANELS) as SidebarPanelId[];
 
 type TabbedSidebarProps = {
+  activePanel?: SidebarPanelId;
   characterPanel?: ReactNode;
   packPanel?: ReactNode;
   statusPanel?: ReactNode;
   logPanel?: ReactNode;
   journalPanel?: ReactNode;
   craftPanel?: ReactNode;
-  onPanelChange?: (panel: string) => void;
+  onPanelChange?: (panel: SidebarPanelId) => void;
 };
 
 export function TabbedSidebar({
+  activePanel,
   characterPanel,
   packPanel,
   statusPanel,
@@ -52,7 +54,8 @@ export function TabbedSidebar({
   craftPanel,
   onPanelChange,
 }: TabbedSidebarProps) {
-  const [active, setActive] = useState<PanelId>("character");
+  const [uncontrolledPanel, setUncontrolledPanel] = useState<SidebarPanelId>("character");
+  const active = activePanel ?? uncontrolledPanel;
   const panel = PANELS[active];
 
   return (
@@ -69,7 +72,10 @@ export function TabbedSidebar({
             aria-selected={active === id}
             aria-controls={`panel-${id}`}
             onClick={() => {
-              setActive(id);
+              if (activePanel === undefined) {
+                setUncontrolledPanel(id);
+              }
+
               onPanelChange?.(id);
             }}
           >

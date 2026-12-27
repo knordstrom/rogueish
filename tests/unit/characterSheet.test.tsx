@@ -29,8 +29,8 @@ describe("character sheet", () => {
     const onCommand = vi.fn();
     render(<CharacterSheet game={makeArena()} onCommand={onCommand} />);
 
-    await user.click(screen.getByRole("button", { name: "Interact (E)" }));
-    await user.click(screen.getByRole("button", { name: "Sneak: off (Z)" }));
+    await user.click(screen.getByRole("button", { name: "Interact (a)" }));
+    await user.click(screen.getByRole("button", { name: "Sneak: off (z)" }));
 
     expect(onCommand).toHaveBeenNthCalledWith(1, { type: "interact" });
     expect(onCommand).toHaveBeenNthCalledWith(2, { type: "toggleSneak" });
@@ -117,7 +117,7 @@ describe("character sheet", () => {
     const sheet = screen.getByTestId("character-sheet");
     expect(within(sheet).getByTestId("derived-carrying")).toHaveTextContent("over capacity");
     expect(within(sheet).getByTestId("derived-movement")).toHaveTextContent("sneak 1");
-    expect(screen.getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Sneak: on (z)" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

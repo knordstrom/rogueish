@@ -45,7 +45,7 @@ describe("App shell", () => {
     for (let step = 0; step < 4; step += 1) {
       fireEvent.keyDown(window, { key: "ArrowUp" });
     }
-    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "," });
     fireEvent.keyDown(window, { key: "ArrowDown" });
     for (let step = 0; step < 7; step += 1) {
       fireEvent.keyDown(window, { key: "ArrowDown" });
@@ -136,7 +136,7 @@ describe("App shell", () => {
     expect(name).toHaveFocus();
 
     fireEvent.keyDown(name, { key: "ArrowRight" });
-    fireEvent.keyDown(name, { key: "g" });
+    fireEvent.keyDown(name, { key: "," });
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
 
     await user.keyboard("{Escape}");
@@ -193,19 +193,19 @@ describe("App shell", () => {
     expect(screen.getByTestId("hp-label")).toHaveTextContent("20 / 20");
     expect(screen.getByTestId("level-label")).toHaveTextContent("Level 1");
     expect(screen.getByTestId("day-label")).toHaveTextContent("Day 1");
-    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
     expect(screen.getByTestId("rest-hint")).toHaveTextContent("Find a bed or campfire");
 
     for (let step = 0; step < 3; step += 1) {
       fireEvent.keyDown(window, { key: "ArrowRight" });
     }
 
-    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Rest (r)" })).toBeEnabled();
     expect(screen.getByTestId("rest-hint")).toHaveTextContent("Rest at the campfire");
 
-    await user.click(screen.getByRole("button", { name: "Rest (R)" }));
+    await user.click(screen.getByRole("button", { name: "Rest (r)" }));
     expect(screen.getByTestId("day-label")).toHaveTextContent("Day 2");
-    expect(screen.getByRole("button", { name: "Rest (R)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
     expect(screen.getByTestId("rest-hint")).toHaveTextContent("meaningful action");
 
     await user.click(screen.getByRole("tab", { name: "Log" }));
@@ -233,7 +233,7 @@ describe("App shell", () => {
 
     fireEvent.keyDown(window, { key: "z" });
     const sidebar = screen.getByTestId("tabbed-sidebar");
-    expect(within(sidebar).getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+    expect(within(sidebar).getByRole("button", { name: "Sneak: on (z)" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -248,7 +248,7 @@ describe("App shell", () => {
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2");
 
     fireEvent.keyDown(window, { key: "z" });
-    expect(within(sidebar).getByRole("button", { name: "Sneak: off (Z)" })).toHaveAttribute(
+    expect(within(sidebar).getByRole("button", { name: "Sneak: off (z)" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -285,17 +285,86 @@ describe("App shell", () => {
 
     fireEvent.keyDown(window, { key: "z" });
     const sidebar = screen.getByTestId("tabbed-sidebar");
-    expect(within(sidebar).getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+    expect(within(sidebar).getByRole("button", { name: "Sneak: on (z)" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     expect(screen.getByTestId("status-effects")).toHaveTextContent("Sneaking");
 
-    fireEvent.keyDown(window, { key: "e" });
+    fireEvent.keyDown(window, { key: "a" });
     fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
 
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
     expect(screen.getByTestId("status-effects")).toHaveTextContent("Recovering");
     expect(within(sidebar).getByTestId("ability-speed")).toHaveTextContent("12 / 30 practice");
+  });
+
+  it("moves with arrows and numpad and ignores WASD and vi movement defaults", async () => {
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    for (const key of ["w", "a", "s", "d", "h", "j", "k", "y", "u", "b", "n"]) {
+      fireEvent.keyDown(window, { key });
+    }
+
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    fireEvent.keyDown(window, { key: "l" });
+    expect(screen.getByTestId("site-message")).toHaveTextContent("Look");
+    fireEvent.keyDown(window, { key: "l" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    fireEvent.keyDown(window, { key: "8" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    fireEvent.keyDown(window, { key: "2" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2");
+  });
+
+  it("opens Pack with i, d, u, and w and Recipes with R without acting on an item", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    for (const key of ["i", "d", "u", "w"]) {
+      await user.click(screen.getByRole("tab", { name: "Character" }));
+      fireEvent.keyDown(window, { key });
+      expect(screen.getByRole("tab", { name: "Pack" })).toHaveAttribute("aria-selected", "true");
+    }
+
+    const pack = screen.getByTestId("pack-panel");
+    expect(within(pack).getByText("Nothing within reach.")).toBeInTheDocument();
+    expect(within(pack).getByRole("button", { name: "Drop Field ration ×2" })).toBeInTheDocument();
+    expect(within(pack).getByText("Field ration ×2")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "r" });
+    expect(screen.getByRole("tab", { name: "Pack" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("day-label")).toHaveTextContent("Day 1");
+
+    await user.click(screen.getByRole("tab", { name: "Character" }));
+    fireEvent.keyDown(window, { key: "R" });
+    expect(screen.getByRole("tab", { name: "Craft" })).toHaveAttribute("aria-selected", "true");
+
+    for (let step = 0; step < 3; step += 1) {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+    }
+    fireEvent.keyDown(window, { key: "r" });
+    expect(screen.getByTestId("day-label")).toHaveTextContent("Day 2");
+  });
+
+  it("waits with 5 or . and quick-eats the first carried food with e", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    fireEvent.keyDown(window, { key: "5" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    fireEvent.keyDown(window, { key: "." });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2");
+
+    fireEvent.keyDown(window, { key: "e" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 3");
+
+    await user.click(screen.getByRole("tab", { name: "Log" }));
+    expect(screen.getByTestId("log-panel")).toHaveTextContent("You eat the Field ration.");
   });
 });

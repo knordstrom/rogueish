@@ -16,6 +16,7 @@ import {
   movementAllowanceFor,
 } from "../engine/encumbrance";
 import type { GameState } from "../engine/game";
+import { bindingLabelForAction } from "../ui/keymap";
 
 type CharacterSheetProps = {
   game: GameState;
@@ -254,7 +255,7 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
             className="pack-button pack-button--small"
             onClick={() => onCommand({ type: "interact" })}
           >
-            Interact (E)
+            Interact ({bindingLabelForAction("interact")})
           </button>
           <button
             type="button"
@@ -262,7 +263,7 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
             aria-pressed={game.sneaking}
             onClick={() => onCommand({ type: "toggleSneak" })}
           >
-            {game.sneaking ? "Sneak: on (Z)" : "Sneak: off (Z)"}
+            {game.sneaking ? "Sneak: on" : "Sneak: off"} ({bindingLabelForAction("sneak")})
           </button>
         </div>
         <p className="ability-hint">
