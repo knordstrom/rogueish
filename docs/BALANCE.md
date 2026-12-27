@@ -1,12 +1,17 @@
 # I15 balance report — bot encounter measurements
 
-Status: encounter-bot baseline atom for I15. This report is generated from the measurements in
-`tests/unit/botMetrics.json` plus arithmetic on `config/advancement.json` and the fixed
-25-stage class curve. The measurements are encounter-level, not full-act timings. Every measured
-table comes from a real deterministic bot run; every cost and action count is config arithmetic. This
-atom adds the casual-gear and casual cohorts and records the Section 8.1 target revision as I15
-evidence. **No `config/advancement.json` value and no content was changed; config/content tuning has
-not started.** The companion playtest guide is [PLAYTESTS.md](PLAYTESTS.md).
+Status: part of completed I15. This report covers the encounter-bot baseline and is generated from the
+measurements in `tests/unit/botMetrics.json` plus arithmetic on `config/advancement.json` and the
+fixed 25-stage class curve. The measurements are encounter-level, not full-act timings. Every
+measured table comes from a real deterministic bot run; every cost and action count is config
+arithmetic. The baseline adds the casual-gear and casual cohorts and records the Section 8.1 target
+revision as I15 evidence. **No `config/advancement.json` value and no content was changed;
+config/content tuning has not started.** The required new-game-to-ending story path is covered for
+every calling and both endings by the per-calling critical-path regression; its setup grants
+skills, abilities, and inventory and clears hostiles for navigation, while movement, quests,
+dialogue, and crafts run through the engine. Full-act act-time, natural recipe-tier progression, and
+class-XP measurements remain deferred to I16 release validation. The companion playtest guide is
+[PLAYTESTS.md](PLAYTESTS.md).
 
 ## Scope
 
@@ -39,10 +44,14 @@ Other details:
   The casual-gear and casual cohorts also repeat their 40 scenarios twice (80 runs each). 220
   scenarios in total.
 
-What is **not** measured here: act elapsed time, recipe-tier progression, quests, crafting, social
-actions, hunger/rest, vendors, the economy, full-act class XP from non-combat favored actions, or
-full-act survival. The existing I13 per-calling finale regression covers the finale chain; it is not
-a full-playthrough proof, and a complete new-game-to-ending playthrough remains unproven. A full-act
+The encounter bot does not measure act elapsed time, natural recipe-tier progression, quests,
+crafting, social actions, hunger/rest, vendors, the economy, full-act class XP from non-combat
+favored actions, or full-act survival. The per-calling critical-path regression in
+`tests/unit/criticalPath.test.ts` now covers the required new-game-to-ending story path for every
+calling and both endings using real movement, quests, dialogue, and crafts. Its setup grants
+skills, abilities, and inventory and clears hostiles for navigation. It is not an act-timing,
+natural recipe-progression, or full-act class-XP measurement; I15 has no full-act timing or human
+playtest measurement, so those verifications are deferred to I16 release validation. A full-act
 progression/attrition bot is the main follow-up.
 
 ## Run-shape targets versus this build
@@ -233,7 +242,8 @@ route is favored crafting, social, and field actions, which this bot does not ru
 - **Act 1–3 bands stand as tuning goals, not verified outcomes.** The action lower bounds (about
   74–107 actions to Adept, 490–705 to Master from Novice stage 1) are plausible for focused
   favored-action play across the opening three acts, but a full-act progression bot is still needed
-  to measure them. The current bot only proves that combat alone is far short.
+  to measure them during I16 release validation. The current bot only proves that combat alone is
+  far short.
 - **Act 4's required target is Master, not Grandmaster.** A 45–75 minute act cannot contain the
   2,635–3,784 combined favored actions the Master → Grandmaster segment needs. Section 8.1 now says
   Master, with Grandmaster as a long-tail goal. Grandmaster remains achievable in the game through
@@ -243,8 +253,9 @@ route is favored crafting, social, and field actions, which this bot does not ru
   class-XP measurement to tune them against. Lowering the base or multiplying high-rank awards without
   that measurement would risk trivializing Acts 1–3. Signature-action XP and content-tier scaling
   remain unwired code gaps, not values to tune; wiring them is a separate progression change.
-  This atom records the target revision as I15 evidence; it does not start config/content tuning.
-- If a later atom wires signature actions or content tiers, re-run the full-act class-XP measurement
+  The I15 baseline records the target revision as I15 evidence; it does not start config/content
+  tuning.
+- If a later change wires signature actions or content tiers, re-run the full-act class-XP measurement
   and revisit the long tail. Do not change the five-rank, 25-stage, 1.5× structure.
 
 ## Outlier 2 — late-act monsters and the optimized build
@@ -306,11 +317,18 @@ from the optimized sample alone.
 The cave-1 `cave_scout` could stand at `{ x: 9, y: 6 }`, the one-tile exit from the arrival clearing
 at `{ x: 7, y: 6 }`, and block a real Act 1 walkthrough. **PR #24 fixed and merged this** by placing
 the scout on a connectivity-safe tile; `tests/unit/npcs.test.ts` now covers real placement across
-1,000 seeds. The known cave-1 blocker is fixed. The per-calling finale regression and these combat
-encounters pass; the full new-game-to-ending path remains unproven. The bot still omits ambient NPCs
-from combat encounters to keep each run focused, not to hide a blocker.
+1,000 seeds. The known cave-1 blocker is fixed. The per-calling finale regression, these combat
+encounters, and the per-calling new-game-to-ending critical path all pass. The critical path grants
+skills, abilities, and inventory in setup and clears hostiles for navigation; movement, quests,
+dialogue, and crafts run through the engine, and both endings are exercised. Full-act act-time,
+natural recipe-tier progression, and class-XP measurements remain deferred to I16 release
+validation. The bot still omits ambient NPCs from combat encounters to keep each run focused, not to
+hide a blocker.
 
 ## Recommended order of follow-up
+
+The encounter-bot baseline is complete for I15. Full-act measurements, including act time, natural
+recipe-tier progression, and class XP, are deferred to I16 release validation.
 
 1. Add a full-act favored-action bot (crafting, social, field) and measure class XP per act; verify
    the Act 2–3 bands and the Act 4 Master floor before any further class tuning.
