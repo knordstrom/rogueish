@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v15, 2026-12-27
+**Status:** v16, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1107,7 +1107,7 @@ combat-ability increments. Both casual cohorts run the first seed of each act (4
   encounter bot remains a combat encounter harness, not a full-act playtest, and the critical path
   grants skills/abilities/inventory and clears hostiles.
 
-**I16 — Accessibility, polish, release.**
+**I16 — Accessibility, polish, release. Feature work delivered; release validation remains open.**
 *Ships:* accessibility (keyboard-only, focus, contrast, text size, non-color cues, reduced motion,
 accessible dialogs); onboarding, help, controls, seed entry; desktop browser matrix; performance;
 client, save-schema, and server database migrations; the client and server deployed on one HTTPS
@@ -1119,6 +1119,24 @@ above 85%, unit/property, server, e2e, build); 1024×768 and 1440×900 pass; no 
 this plan and the README are current.
 *Evidence:* final CI, e2e suite against the deployed server, bot soak, accessibility checks, manual
 browser matrix, recovery/restore drill.
+
+I16 feature work is in `main`: accessibility, focus, and dialogs; Help, controls, and seed entry;
+display preferences; data deletion and recovery flows; production HTTPS deployment and security;
+and backup/restore with drills. Four post-I15 player-experience additions are also in `main`:
+ADOM-style default controls, the Admin keymapping menu, the server-persisted player action log, and
+the run-end summary with its reason and last-10 Play log entries. I16 is not delivered; release
+validation remains open.
+
+#### I16 release validation checklist
+
+- [ ] Full new-game-to-ending browser run. Evidence: final e2e suite against the deployed server.
+- [ ] Performance budgets and full-act timing, natural recipe-tier progression, and class-XP
+  measurements. Evidence: Section 6.7 measurements, bot soak, playtests, and recorded values
+  against Section 8.1.
+- [ ] Manual/cross-browser matrix; automated coverage is currently Chromium at 1024×768 and
+  1440×900. Evidence: manual browser matrix.
+- [ ] UI contrast audit. Evidence: accessibility checks.
+- [ ] Final clean CI and no-critical-bugs sign-off. Evidence: final CI.
 
 ## 8. v1 targets and content floor
 
@@ -1247,7 +1265,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered; the next step is **I16 — Accessibility, polish, release**.
+- **I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered; I16 feature work is in `main`, and I16 release validation remains open (see the [I16 release validation checklist](#i16-release-validation-checklist)).
 
 ## 10. Revision history
 
@@ -1268,3 +1286,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v13 | 2026-12-26 | Deliver I13: The Resonator, the Hollow Warden, the six-part finale chain, Bind and Seal endings and epilogues, finale-reachability and critical-path tests, and the I13 save migration. |
 | v14 | 2026-12-26 | Deliver I14: content breadth to the v1 floor — 25 monsters, 100 items, 12 main quests (9 chain plus 3 optional exploration quests), 12 side-quest templates, 15 skills with five tiers and two nodes per tier, 10 callings, 20 specializations, at least eight recipes per craft line, and 5 special sites. |
 | v15 | 2026-12-27 | Deliver I15: the encounter-bot baseline and balance report, the full new-game-to-ending critical-path regression for every calling and both endings, and the Act 4 class target revised to Master on I15 evidence; no advancement-config or content values changed. With no full-act timing or human playtest measurement in I15, Act time, natural recipe-tier progression, and full-act class-XP targets are not claimed measured and are verified during I16 release validation. |
+| v16 | 2026-12-27 | Record I16 feature work in main and I16 release validation still open. I16 feature work: accessibility/focus/dialogs, Help/controls/seed entry, display preferences, data deletion/recovery, production HTTPS deployment/security, and backup/restore with drills. Post-I15 additions: ADOM-style default controls, Admin keymapping, server-persisted player action log, and run-end reason with last-10 Play log summary. Release validation remains open for the full new-game-to-ending browser run, performance and full-act timing/recipe/class-XP measurements, manual/cross-browser matrix beyond Chromium at 1024×768 and 1440×900, UI contrast audit, and final clean-CI/no-critical-bugs sign-off. |
