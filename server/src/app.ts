@@ -35,11 +35,25 @@ import type {
 } from "@rogueish/shared";
 import { SaveStore } from "./db/store.js";
 import type { SessionRecord } from "./db/store.js";
+import {
+  FixedWindowRateLimiter,
+  HSTS_HEADER_VALUE,
+  isTrustedOrigin,
+  resolveSecurityOptions,
+} from "./security.js";
+import type { SecurityOptions } from "./security.js";
 
 const SESSION_COOKIE = "rogueish_session";
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const IDENTITY_PATHS = new Set(["/v1/players", "/v1/sessions"]);
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+};
 
-export interface BuildAppOptions {
+export interface BuildAppOptions extends SecurityOptions {
   dbPath?: string;
   maxSlots?: number;
   maxSnapshotBytes?: number;
@@ -51,11 +65,18 @@ export interface BuildAppOptions {
 class HttpError extends Error {
   readonly statusCode: number;
   readonly code: string;
+  readonly headers: Readonly<Record<string, string>>;
 
-  constructor(statusCode: number, code: string, message: string) {
+  constructor(
+    statusCode: number,
+    code: string,
+    message: string,
+    headers: Readonly<Record<string, string>> = {},
+  ) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+    this.headers = headers;
   }
 }
 
@@ -90,68 +111,41 @@ function readCookie(header: string | undefined, name: string): string | null {
   return null;
 }
 
-function setSessionCookie(reply: FastifyReply, token: string): void {
+function setSessionCookie(reply: FastifyReply, token: string, secure: boolean): void {
   reply.header(
     "set-cookie",
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}`,
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure ? "; Secure" : ""}`,
   );
 }
 
-function clearSessionCookie(reply: FastifyReply): void {
+function clearSessionCookie(reply: FastifyReply, secure: boolean): void {
   reply.header(
     "set-cookie",
-    `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`,
+    `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secure ? "; Secure" : ""}`,
   );
 }
 
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-function hostnameFromHost(host: string): string | null {
-  try {
-    return new URL(`http://${host}`).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
+function apiPath(url: string): string {
+  const queryIndex = url.indexOf("?");
+  return queryIndex === -1 ? url : url.slice(0, queryIndex);
 }
 
-function hasTrustedOrigin(request: FastifyRequest): boolean {
-  const originHeader = request.headers.origin;
-
-  if (typeof originHeader !== "string") {
-    return true;
-  }
-
-  let origin: URL;
-
-  try {
-    origin = new URL(originHeader);
-  } catch {
-    return false;
-  }
-
-  if (origin.protocol !== "http:" && origin.protocol !== "https:") {
-    return false;
-  }
-
-  const hostHeader = request.headers.host;
-  const requestHostname = typeof hostHeader === "string" ? hostnameFromHost(hostHeader) : null;
-
-  if (!requestHostname) {
-    return false;
-  }
-
-  const originHostname = origin.hostname.toLowerCase();
-
-  return (
-    originHostname === requestHostname ||
-    (LOOPBACK_HOSTNAMES.has(originHostname) && LOOPBACK_HOSTNAMES.has(requestHostname))
-  );
+function isApiPath(path: string): boolean {
+  return path === "/v1" || path.startsWith("/v1/");
 }
 
-function requireTrustedOrigin(request: FastifyRequest): void {
-  if (!hasTrustedOrigin(request)) {
-    throw new HttpError(403, "invalid_origin", "That request did not come from the game's origin.");
+function saveRateLimitKey(store: SaveStore, request: FastifyRequest): string {
+  const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+
+  if (token) {
+    const session = store.sessionForToken(token);
+
+    if (session) {
+      return `player:${session.playerId}`;
+    }
   }
+
+  return `ip:${request.ip}`;
 }
 
 function bodyRecord(request: FastifyRequest): Record<string, unknown> {
@@ -259,6 +253,8 @@ function leaseValue(store: SaveStore, playerId: string): LeaseInfo | null {
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
+  const security = resolveSecurityOptions(options);
+  const now = options.now ?? (() => Date.now());
   const maxSlotBytes = options.maxSnapshotBytes ?? DEFAULT_MAX_SNAPSHOT_BYTES;
   const store = new SaveStore({
     path: options.dbPath ?? "data/rogueish.sqlite",
@@ -266,11 +262,66 @@ export function buildApp(options: BuildAppOptions = {}) {
     maxSnapshotBytes: maxSlotBytes,
     maxTotalBytes: options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES,
     leaseTtlMs: options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS,
-    now: options.now ?? (() => Date.now()),
+    now,
   });
   const app = Fastify({
     logger: false,
     bodyLimit: maxSlotBytes + 128_000,
+    trustProxy: security.trustProxy,
+  });
+  const identityLimiter = new FixedWindowRateLimiter(
+    security.rateLimit.identity.limit,
+    security.rateLimit.identity.windowMs,
+    security.rateLimit.maxEntries,
+    now,
+  );
+  const saveLimiter = new FixedWindowRateLimiter(
+    security.rateLimit.save.limit,
+    security.rateLimit.save.windowMs,
+    security.rateLimit.maxEntries,
+    now,
+  );
+
+  app.addHook("onRequest", async (request) => {
+    const path = apiPath(request.url);
+
+    if (!isApiPath(path)) {
+      return;
+    }
+
+    if (
+      MUTATING_METHODS.has(request.method) &&
+      !isTrustedOrigin(request.headers.origin, request.headers.host, security)
+    ) {
+      throw new HttpError(
+        403,
+        "invalid_origin",
+        "That request did not come from the game's origin.",
+      );
+    }
+
+    const identityRequest = IDENTITY_PATHS.has(path);
+    const limiter = identityRequest ? identityLimiter : saveLimiter;
+    const key = identityRequest ? `ip:${request.ip}` : saveRateLimitKey(store, request);
+    const decision = limiter.consume(key);
+
+    if (!decision.allowed) {
+      throw new HttpError(429, "rate_limited", "Too many requests; try again shortly.", {
+        "retry-after": String(decision.retryAfterSeconds),
+      });
+    }
+  });
+
+  app.addHook("onSend", async (_request, reply, payload) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      reply.header(name, value);
+    }
+
+    if (security.hsts) {
+      reply.header("strict-transport-security", HSTS_HEADER_VALUE);
+    }
+
+    return payload;
   });
 
   app.addHook("onClose", async () => {
@@ -346,6 +397,10 @@ export function buildApp(options: BuildAppOptions = {}) {
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof HttpError) {
+      for (const [name, value] of Object.entries(error.headers)) {
+        reply.header(name, value);
+      }
+
       const body: ApiError = { error: error.message, code: error.code };
       return reply.code(error.statusCode).send(body);
     }
@@ -386,7 +441,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       const playerId = store.registerPlayer(key);
       return { playerId, token: store.createSession(playerId) };
     });
-    setSessionCookie(reply, session.token);
+    setSessionCookie(reply, session.token, security.secureCookies);
     return reply.send({ playerId: session.playerId } satisfies PlayerResponse);
   });
 
@@ -400,7 +455,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     }
 
     const token = store.createSession(playerId);
-    setSessionCookie(reply, token);
+    setSessionCookie(reply, token, security.secureCookies);
     return reply.send({ playerId } satisfies PlayerResponse);
   });
 
@@ -428,7 +483,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     );
 
     instance.delete("/v1/player", async (request, reply) => {
-      requireTrustedOrigin(request);
       const session = requireSession(store, request);
 
       // Deleting the player removes every dependent row, including the
@@ -438,7 +492,7 @@ export function buildApp(options: BuildAppOptions = {}) {
         store.deletePlayer(session.playerId);
       });
 
-      clearSessionCookie(reply);
+      clearSessionCookie(reply, security.secureCookies);
       return reply.send({
         deleted: true,
         playerId: session.playerId,
