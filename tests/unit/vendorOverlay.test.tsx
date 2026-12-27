@@ -6,6 +6,7 @@ import { getVendorDefinition, VENDORS } from "../../src/content/vendors";
 import type { GameState } from "../../src/engine/game";
 import { createGame } from "../../src/engine/game";
 import { vendorServicePriceFor, vendorStock } from "../../src/engine/vendors";
+import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 const VENDOR_ID = "town_vendor";
 
@@ -216,5 +217,37 @@ describe("VendorOverlay", () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("moves focus inside, traps it, closes with Escape, and returns it to the opener", async () => {
+    const user = userEvent.setup();
+    const onCommand = vi.fn();
+    const onClose = vi.fn();
+    const Harness = createDialogHarness((close) => (
+      <VendorOverlay
+        game={vendorGame()}
+        vendorId={VENDOR_ID}
+        onCommand={onCommand}
+        onClose={() => {
+          onClose();
+          close();
+        }}
+      />
+    ));
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: getVendorDefinition(VENDOR_ID)!.name });
+
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+    await expectDialogFocusTrap(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });

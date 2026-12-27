@@ -1,5 +1,6 @@
 import { ENDING_TITLES } from "../content/endings";
 import type { RunSummary } from "../engine/runSummary";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type RunEndSummaryProps = {
   summary: RunSummary;
@@ -8,8 +9,18 @@ type RunEndSummaryProps = {
 };
 
 export function RunEndSummary({ summary, error, onClose }: RunEndSummaryProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>({ onEscape: onClose });
+
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="run-end-title">
+    <div
+      ref={dialogRef}
+      className="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="run-end-title"
+      aria-describedby="run-end-description"
+      tabIndex={-1}
+    >
       <div className="overlay-panel">
         <header className="overlay-header">
           <div>
@@ -22,7 +33,9 @@ export function RunEndSummary({ summary, error, onClose }: RunEndSummaryProps) {
             Close
           </button>
         </header>
-        <p className="overlay-copy">{summary.epilogue ?? summary.cause}</p>
+        <p id="run-end-description" className="overlay-copy">
+          {summary.epilogue ?? summary.cause}
+        </p>
         <ul className="site-list">
           <li className="site-card">
             <h3>{summary.label}</h3>

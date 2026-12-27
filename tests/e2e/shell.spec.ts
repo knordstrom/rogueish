@@ -412,6 +412,34 @@ test("slot quota is reported and the current run stays playable", async ({ page 
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
 });
 
+test("keyboard focus wraps and reclaims to controls scrolled out of view", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1024x768", "checks the 1024x768 layout");
+
+  await page.goto("/");
+  await startNewRun(page, "Run 1");
+  await startNewRun(page, "Run 2");
+  await startNewRun(page, "Run 3");
+  await waitForSaved(page);
+
+  await page.getByTestId("games-button").click();
+  const games = page.getByRole("dialog", { name: "Games" });
+  await expect(games).toBeVisible();
+  const close = games.getByRole("button", { name: "Close" });
+  const lastButton = games.getByRole("button").last();
+  await expect(close).toBeFocused();
+  await expect(lastButton).not.toBeInViewport();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(lastButton).toBeFocused();
+  await expect(lastButton).toBeInViewport();
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(close).toBeFocused();
+  await expect(close).toBeInViewport();
+});
+
 test("a window.open clone cannot share the live play lease", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);

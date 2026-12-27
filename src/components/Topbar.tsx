@@ -13,7 +13,6 @@ type TopbarProps = {
   paused?: boolean;
   busy?: boolean;
   newGameDisabled?: boolean;
-  inert?: boolean;
 };
 
 export function Topbar({
@@ -29,12 +28,11 @@ export function Topbar({
   paused = false,
   busy = false,
   newGameDisabled = false,
-  inert = false,
 }: TopbarProps) {
   const areaName = game ? game.areas[game.currentArea]!.map.name : "No run";
 
   return (
-    <header className="topbar" inert={inert ? true : undefined}>
+    <header className="topbar">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true">
           @

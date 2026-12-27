@@ -328,6 +328,11 @@ button {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
+.map-legend-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .map-legend-panel h2 {
   margin: 0 0 8px;
   color: #f1dfb8;
@@ -408,6 +413,11 @@ button {
   border-radius: 8px;
   background: rgba(8, 15, 22, 0.96);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.map-actions-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .map-actions-panel h2 {
@@ -525,6 +535,11 @@ button {
   overflow: auto;
   padding: 24px;
   background: rgba(4, 8, 12, 0.96);
+}
+
+.overlay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .overlay-panel {
@@ -1397,6 +1412,11 @@ button {
 
 .calling-card:hover {
   border-color: #55718b;
+}
+
+.calling-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .calling-card--selected {

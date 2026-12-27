@@ -1,11 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { generateCaveLevel, generateCavePlan } from "../../src/engine/cave";
 import type { GameState } from "../../src/engine/game";
+import { createGame } from "../../src/engine/game";
 import { Overmap } from "../../src/components/Overmap";
 import { ADVANCEMENT_VERSION } from "../../src/content/advancement";
 import { createCharacter, createClock } from "../../src/engine/character";
+import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 describe("overmap", () => {
   it("describes a discovered cave site with its depth and band", async () => {
@@ -80,5 +82,33 @@ describe("overmap", () => {
 
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus inside, traps it, closes with Escape, and returns it to the opener", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const Harness = createDialogHarness((close) => (
+      <Overmap
+        game={createGame(12345)}
+        onClose={() => {
+          onClose();
+          close();
+        }}
+      />
+    ));
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Overmap" });
+
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+    await expectDialogFocusTrap(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Overmap" })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });

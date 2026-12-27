@@ -4,6 +4,7 @@ import type { Command } from "../engine/commands";
 import type { GameState } from "../engine/game";
 import type { ItemStack } from "../engine/items";
 import { vendorServicePriceFor, vendorStock } from "../engine/vendors";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type VendorOverlayProps = {
   game: GameState;
@@ -23,6 +24,10 @@ function stackLabel(stack: ItemStack): string {
 
 export function VendorOverlay({ game, vendorId, onCommand, onClose }: VendorOverlayProps) {
   const vendor = getVendorDefinition(vendorId);
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    active: vendor !== undefined,
+    onEscape: onClose,
+  });
 
   if (!vendor) {
     return null;
@@ -32,10 +37,13 @@ export function VendorOverlay({ game, vendorId, onCommand, onClose }: VendorOver
 
   return (
     <div
+      ref={dialogRef}
       className="overlay vendor-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="vendor-heading"
+      aria-describedby="vendor-coins"
+      tabIndex={-1}
     >
       <div className="overlay-panel vendor-panel">
         <header className="overlay-header">
@@ -43,12 +51,12 @@ export function VendorOverlay({ game, vendorId, onCommand, onClose }: VendorOver
             <p className="overlay-kicker">Vendor</p>
             <h2 id="vendor-heading">{vendor.name}</h2>
           </div>
-          <button type="button" className="overlay-close" onClick={onClose} autoFocus>
+          <button type="button" className="overlay-close" onClick={onClose}>
             Close
           </button>
         </header>
 
-        <p className="vendor-coins">{`Coins: ${game.coins}`}</p>
+        <p id="vendor-coins" className="vendor-coins">{`Coins: ${game.coins}`}</p>
 
         <section className="vendor-section" aria-labelledby="vendor-stock-heading">
           <h3 id="vendor-stock-heading">Stock</h3>
