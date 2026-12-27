@@ -152,7 +152,7 @@ describe("App shell", () => {
     render(<App createSeed={() => 12345} sync={false} />);
 
     await completeNewGameWizard({ name: "Tester" });
-    fireEvent.keyDown(window, { key: "x" });
+    fireEvent.keyDown(window, { key: "q" });
     fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true });
     fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true });
     fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });

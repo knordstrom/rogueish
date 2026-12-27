@@ -49,6 +49,7 @@ export type Command =
   | { type: "force" }
   | { type: "sprint"; dx: number; dy: number }
   | { type: "toggleSneak" }
+  | { type: "look" }
   | { type: "craft"; recipeId: string }
   | {
       type: "chooseSkillNode";
@@ -118,6 +119,9 @@ export function dispatch(state: GameState, command: Command): GameState {
       return sprintGame(state, command.dx, command.dy);
     case "toggleSneak":
       return toggleSneakGame(state);
+    // Look is a presentation-mode signal owned by the UI; it must not mutate game state.
+    case "look":
+      return state;
     case "craft":
       return craftRecipeGame(state, command.recipeId);
     case "chooseSkillNode":

@@ -72,6 +72,29 @@ describe("HelpDialog", () => {
     expect(within(dialog).getByText(/play pauses and Help is disabled/)).toBeInTheDocument();
   });
 
+  it("documents look mode, its message bar, and what each square reveals", () => {
+    render(<HelpDialog onClose={vi.fn()} />);
+
+    const dialog = screen.getByRole("dialog", { name: "Help & Controls" });
+
+    expect(dialog).toHaveTextContent("X enters or exits look mode.");
+    expect(dialog).toHaveTextContent("press the same direction again to look one square farther");
+    expect(dialog).toHaveTextContent("Looking never moves your character or advances the turn");
+    expect(dialog).toHaveTextContent("Shift + direction looks instead of sprinting");
+    expect(dialog).toHaveTextContent("Here line under the map becomes the Look message");
+    expect(dialog).toHaveTextContent(
+      "Visible squares name their terrain, people, creatures, and items",
+    );
+    expect(dialog).toHaveTextContent("remembered terrain is named without its occupants");
+    expect(dialog).toHaveTextContent("hidden squares are reported as unseen");
+    expect(dialog).toHaveTextContent("squares that are off the map are reported as off-map");
+    expect(dialog).toHaveTextContent("Look is always in the Actions panel");
+    expect(dialog).toHaveTextContent(
+      "Opening Legend, Actions, Help, Display, Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode",
+    );
+    expect(dialog).toHaveTextContent("X is ignored while a dialog or other modal blocks play");
+  });
+
   it("moves focus inside, traps it, closes with Escape, and returns focus to the opener", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

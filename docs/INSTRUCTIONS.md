@@ -96,10 +96,10 @@ recipes away from a station. See [Crafting](#crafting).
 |---|---|
 | **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Display**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
 | **Map** | Your character, visible people, creatures, items, and terrain. Remembered terrain is dimmed. |
-| **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. |
+| **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. The line becomes the Look message while look mode is active. |
 | **Status panel** | HP, level, XP, insight, hunger stage and satiety, day, kills, coins, the **Rest** control and hint, and active effects. |
 | **Sidebar** | Five tabs: **Character**, **Pack**, **Journal**, **Log**, **Craft**. |
-| **Actions** | Bottom-right toggle listing what you can do now; the list stays live as you move. |
+| **Actions** | Bottom-right toggle listing what you can do now; the list stays live as you move and always includes **Look**. |
 | **Legend** | Toggle for the glyphs, colors, labels, and counts currently on screen. |
 
 The sidebar tabs are:
@@ -142,6 +142,7 @@ page only and the game still works. The dialog keeps keyboard focus inside it, *
 | Melee attack | Move into a monster | The move becomes an attack. |
 | Sprint | Shift + a movement key | Moves at sprint speed, cancels sneaking, and your next movement action is spent catching your breath. |
 | Sneak | **Z** | Toggles sneaking. |
+| Look | **X** | Enters or exits look mode; see [Looking around](#looking-around). Looking never moves your character or advances the turn. |
 | Interact | **E** | Uses the first applicable interaction; see [Interact with E](#interact-with-e). |
 | Pick up | **G** | Picks up everything on your tile. |
 | Throw | **T** | Throws the highest-damage carried thrown item at the nearest visible hostile. |
@@ -151,6 +152,28 @@ page only and the game still works. The dialog keeps keyboard focus inside it, *
 | Display settings | The top bar's **Display** button | Opens text size and reduced motion settings before a run or during one. Choices apply immediately. |
 | Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. **Games** ignores Escape while busy; the unsaved-tail recovery dialog has no close action. |
 | Use a button | Click | Sidebar tabs, dialogs, and map panels are clickable. |
+
+### Looking around
+
+**X** (or **Look** in the **Actions** panel) enters look mode without moving your character or
+advancing the turn. Look mode is transient interface state, not part of the run or its saves.
+
+- **Choose a square:** direction keys — arrows, **WASD**, vi keys, or the numpad (all eight
+  directions) — inspect the neighboring square. Press the same direction again to look one square
+  farther (2 squares away); pressing it again at 2 squares stays at 2. A different direction
+  returns to the neighboring square. Shift + direction also looks instead of sprinting.
+- **Message bar:** while you choose, the **Here** line under the map switches to a **Look** kicker
+  and a prompt. Once you select a square, it names the target. Visible squares name their terrain,
+  people, creatures, and items; remembered terrain is named without its occupants; hidden squares
+  are reported as unseen; and squares beyond the map are reported as off-map.
+- **Exit:** **X** or **Escape** leaves look mode and restores the **Here** line. **Escape** exits
+  look before closing an already-open **Legend** or **Actions** panel. Any other game shortcut
+  (**G**, **R**, **T**, **F**, **E**, or **Z**) leaves look mode and runs its normal command.
+- **Panels:** opening **Legend**, **Actions**, **Help**, **Display**, **Overmap**, **Games**, a skill
+  tree, or a sidebar tab, or choosing **Save now**, leaves look mode. Look remains available from an
+  already-open **Actions** panel, and entering look does not immediately exit it. **X** is ignored
+  while a dialog or other modal blocks play, and the **Actions** panel always includes **Look**, even
+  when no contextual action is available.
 
 ### Interact with E
 

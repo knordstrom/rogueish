@@ -75,6 +75,15 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
                 <dd>Z toggles sneaking.</dd>
               </div>
               <div className="help-key-row">
+                <dt>Look</dt>
+                <dd>
+                  X enters or exits look mode. Any movement key inspects the neighboring square;
+                  press the same direction again to look one square farther, or a different
+                  direction to start at one square. Looking never moves your character or advances
+                  the turn, and Shift + direction looks instead of sprinting. X or Escape exits.
+                </dd>
+              </div>
+              <div className="help-key-row">
                 <dt>Throw</dt>
                 <dd>
                   T throws the highest-damage carried thrown item at the nearest visible hostile.
@@ -149,6 +158,19 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             <p>
               The Here line under the map names your tile, area, site, and items underfoot. Overmap
               lists discovered areas and the connections you have walked.
+            </p>
+            <p>
+              While look mode is active, the Here line under the map becomes the Look message: it
+              prompts you to choose a direction, then describes the square you selected. Visible
+              squares name their terrain, people, creatures, and items; remembered terrain is named
+              without its occupants; hidden squares are reported as unseen; and squares that are off
+              the map are reported as off-map. Exiting look mode restores the Here line.
+            </p>
+            <p>
+              Look is always in the Actions panel, even when there is no contextual action, and
+              clicking it enters or exits look mode. Opening Legend, Actions, Help, Display,
+              Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode. X is
+              ignored while a dialog or other modal blocks play.
             </p>
           </section>
 

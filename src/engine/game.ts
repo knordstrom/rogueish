@@ -2182,5 +2182,12 @@ export function availableActions(state: GameState): AvailableAction[] {
     command: { type: "toggleSneak" },
   });
 
+  actions.push({
+    id: "look",
+    label: "Look",
+    shortcut: "X",
+    command: { type: "look" },
+  });
+
   return actions;
 }
