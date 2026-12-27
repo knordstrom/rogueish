@@ -3,7 +3,7 @@ import { QUEST_MARKERS } from "../content/questMarkers";
 import { buildDisplayGrid } from "../engine/display";
 import type { DisplayCell, View } from "../engine/display";
 import type { GameState } from "../engine/game";
-import { cameraTarget, CELL_SIZE, easeCamera } from "./camera";
+import { cameraTarget, CELL_SIZE, moveCamera } from "./camera";
 
 const FONT =
   'bold 11px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
@@ -12,6 +12,7 @@ const MARKER_FONT =
 
 type GameCanvasProps = {
   state: GameState | null;
+  reducedMotion?: boolean;
   onViewChange?: (view: View | null) => void;
 };
 
@@ -25,12 +26,14 @@ const CELL_OPACITY: Record<DisplayCell["tone"], { glyph: number; background: num
   hidden: { glyph: 0, background: 0 },
 };
 
-export function GameCanvas({ state, onViewChange }: GameCanvasProps) {
+export function GameCanvas({ state, reducedMotion = false, onViewChange }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(state);
   const onViewChangeRef = useRef(onViewChange);
+  const reducedMotionRef = useRef(reducedMotion);
   stateRef.current = state;
   onViewChangeRef.current = onViewChange;
+  reducedMotionRef.current = reducedMotion;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -79,6 +82,8 @@ export function GameCanvas({ state, onViewChange }: GameCanvasProps) {
 
       if (!current || viewportWidth <= 0 || viewportHeight <= 0) {
         context.clearRect(0, 0, viewportWidth, viewportHeight);
+        delete canvas.dataset.cameraTargetX;
+        delete canvas.dataset.cameraTargetY;
         cameraKey = "";
         camera = { x: 0, y: 0 };
         reportView(null);
@@ -101,11 +106,13 @@ export function GameCanvas({ state, onViewChange }: GameCanvasProps) {
         cameraKey = nextCameraKey;
         camera = target;
       } else {
-        camera = easeCamera(camera, target, deltaSeconds);
+        camera = moveCamera(camera, target, deltaSeconds, reducedMotionRef.current);
       }
 
       canvas.dataset.cameraX = String(Math.round(camera.x));
       canvas.dataset.cameraY = String(Math.round(camera.y));
+      canvas.dataset.cameraTargetX = String(Math.round(target.x));
+      canvas.dataset.cameraTargetY = String(Math.round(target.y));
       context.fillStyle = "#070c11";
       context.fillRect(0, 0, viewportWidth, viewportHeight);
 

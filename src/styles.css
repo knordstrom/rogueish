@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  font-size: 100%;
   font-family:
     Inter,
     "Segoe UI",
@@ -17,6 +18,42 @@
   --muted: #8fa3b7;
   --accent: #e6b45d;
   --accent-soft: rgba(230, 180, 93, 0.1);
+}
+
+:root[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
+:root[data-text-size="larger"] {
+  font-size: 125%;
+}
+
+/*
+ * Interface motion is controlled by the resolved preference. The media query is the
+ * pre-JavaScript default; the Full override excludes it.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
+    animation-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-delay: 0ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 * {
@@ -681,6 +718,83 @@ button {
   font-size: 0.74rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.display-overlay {
+  padding: clamp(14px, 3vw, 32px);
+}
+
+.display-panel {
+  width: min(100%, 760px);
+  gap: 18px;
+}
+
+.preference-group {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.preference-group legend {
+  padding: 0 6px;
+  color: #f1dfb8;
+  font-size: 0.9rem;
+}
+
+.preference-group p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.preference-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.preference-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: #cfe0ef;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.preference-option:hover {
+  border-color: #3e5a73;
+  background: rgba(62, 90, 115, 0.18);
+}
+
+.preference-option:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.preference-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #f5e9cf;
+}
+
+.preference-option input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.preference-group .preference-status {
+  margin-top: 10px;
+  color: #f1dfb8;
 }
 
 .site-list {

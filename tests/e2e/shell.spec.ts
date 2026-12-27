@@ -344,6 +344,244 @@ test("the town camera follows across a viewport boundary", async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
+test("Display settings scale interface text, persist, and fit both viewports", async ({ page }) => {
+  await page.goto("/");
+
+  const displayButton = page.getByRole("button", { name: "Display" });
+  const dialog = page.getByRole("dialog", { name: "Display settings" });
+  const root = page.locator("html");
+  const fontSize = () =>
+    page
+      .getByTestId("help-button")
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+
+  await expect(root).toHaveAttribute("data-text-size", "normal");
+  await displayButton.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: "Normal (default)", exact: true })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "System (default)", exact: true })).toBeChecked();
+  await expect(
+    dialog.getByText(/Map glyphs and their spacing on the map canvas keep their current size/),
+  ).toBeVisible();
+
+  const normalFont = await fontSize();
+  await dialog.getByRole("radio", { name: "Large", exact: true }).check();
+  await expect(root).toHaveAttribute("data-text-size", "large");
+  const largeFont = await fontSize();
+  expect(largeFont).toBeGreaterThan(normalFont);
+  await expectNoHorizontalOverflow(page);
+
+  await dialog.getByRole("radio", { name: "Larger", exact: true }).check();
+  await expect(root).toHaveAttribute("data-text-size", "larger");
+  const largerFont = await fontSize();
+  expect(largerFont).toBeGreaterThan(largeFont);
+  await expectNoHorizontalOverflow(page);
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(
+    await page.locator(".topbar").evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(displayButton).toBeFocused();
+
+  await page.reload();
+  await expect(root).toHaveAttribute("data-text-size", "larger");
+  await expectNoHorizontalOverflow(page);
+  await displayButton.click();
+  await expect(dialog.getByRole("radio", { name: "Larger", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await startNewRun(page);
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expectNoHorizontalOverflow(page);
+  expect(
+    await page.locator(".topbar").evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+});
+
+test("Display settings is keyboard accessible before and during a run and blocks game input", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const displayButton = page.getByRole("button", { name: "Display" });
+  const dialog = page.getByRole("dialog", { name: "Display settings" });
+
+  await displayButton.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: "Normal (default)", exact: true })).toBeFocused();
+  await expect(page.locator(".topbar")).toHaveAttribute("inert", "");
+  await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Help & Controls" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(displayButton).toBeFocused();
+
+  await startNewRun(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+
+  await displayButton.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("z");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+  await dialog.getByRole("radio", { name: "Reduced", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(displayButton).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 3");
+});
+
+test("System reduced motion snaps the map camera, and explicit Full uses easing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const root = page.locator("html");
+  const displayButton = page.getByRole("button", { name: "Display" });
+  const dialog = page.getByRole("dialog", { name: "Display settings" });
+
+  await expect(root).toHaveAttribute("data-motion", "reduced");
+  await displayButton.click();
+  await expect(dialog.getByRole("radio", { name: "System (default)", exact: true })).toBeChecked();
+  await expect(dialog.getByTestId("motion-status")).toHaveText(
+    "Following your browser. Reduced motion is on in this browser.",
+  );
+  await page.keyboard.press("Escape");
+
+  await startNewRun(page);
+  const canvas = page.locator("canvas");
+  await expect.poll(async () => Number(await canvas.getAttribute("data-camera-x"))).toBe(0);
+  await expect.poll(async () => Number(await canvas.getAttribute("data-camera-target-x"))).toBe(0);
+
+  await page.evaluate(() => {
+    const mapCanvas = document.querySelector("canvas");
+
+    if (!(mapCanvas instanceof HTMLCanvasElement)) {
+      throw new Error("Map canvas is missing");
+    }
+
+    const samples: Array<{ x: number; targetX: number }> = [];
+    (
+      window as unknown as { __cameraSamples: Array<{ x: number; targetX: number }> }
+    ).__cameraSamples = samples;
+    const observer = new MutationObserver(() => {
+      samples.push({
+        x: Number(mapCanvas.dataset.cameraX),
+        targetX: Number(mapCanvas.dataset.cameraTargetX),
+      });
+    });
+    observer.observe(mapCanvas, { attributes: true, attributeFilter: ["data-camera-x"] });
+  });
+
+  for (let step = 0; step < 16; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 16");
+  await page.waitForFunction(() => {
+    const samples =
+      (
+        window as unknown as {
+          __cameraSamples?: Array<{ x: number; targetX: number }>;
+        }
+      ).__cameraSamples ?? [];
+    return samples.some((sample) => sample.targetX > 0);
+  });
+
+  const snapped = await page.evaluate(() => {
+    const samples =
+      (
+        window as unknown as {
+          __cameraSamples?: Array<{ x: number; targetX: number }>;
+        }
+      ).__cameraSamples ?? [];
+    return samples.find((sample) => sample.targetX > 0) ?? null;
+  });
+  expect(snapped).not.toBeNull();
+  expect(snapped?.x).toBe(snapped?.targetX);
+
+  await displayButton.click();
+  await dialog.getByRole("radio", { name: "Full", exact: true }).check();
+  await expect(root).toHaveAttribute("data-motion", "full");
+  await page.keyboard.press("Escape");
+
+  const baselineTarget = Number(await canvas.getAttribute("data-camera-target-x"));
+  await page.evaluate(() => {
+    (
+      window as unknown as {
+        __cameraSamples?: Array<{ x: number; targetX: number }>;
+      }
+    ).__cameraSamples!.length = 0;
+  });
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction((baseline) => {
+    const samples =
+      (
+        window as unknown as {
+          __cameraSamples?: Array<{ x: number; targetX: number }>;
+        }
+      ).__cameraSamples ?? [];
+    return samples.some((sample) => sample.targetX !== baseline);
+  }, baselineTarget);
+
+  const eased = await page.evaluate((baseline) => {
+    const samples =
+      (
+        window as unknown as {
+          __cameraSamples?: Array<{ x: number; targetX: number }>;
+        }
+      ).__cameraSamples ?? [];
+    return samples.find((sample) => sample.targetX !== baseline) ?? null;
+  }, baselineTarget);
+  expect(eased).not.toBeNull();
+  expect(eased!.x).toBeLessThan(eased!.targetX);
+
+  expect(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("rogueish.displayPreferences") ?? "null"),
+    ),
+  ).toEqual({ textSize: "normal", motion: "full" });
+});
+
+test("explicit motion choices persist across reloads", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const root = page.locator("html");
+  const displayButton = page.getByRole("button", { name: "Display" });
+  const dialog = page.getByRole("dialog", { name: "Display settings" });
+
+  await displayButton.click();
+  await dialog.getByRole("radio", { name: "Full", exact: true }).check();
+  await expect(root).toHaveAttribute("data-motion", "full");
+  await page.reload();
+
+  await expect(root).toHaveAttribute("data-motion", "full");
+  await displayButton.click();
+  await expect(dialog.getByRole("radio", { name: "Full", exact: true })).toBeChecked();
+  await expect(dialog.getByTestId("motion-status")).toHaveText("Reduced motion is off.");
+  await page.keyboard.press("Escape");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await displayButton.click();
+  await dialog.getByRole("radio", { name: "Reduced", exact: true }).check();
+  await expect(root).toHaveAttribute("data-motion", "reduced");
+  await page.reload();
+
+  await expect(root).toHaveAttribute("data-motion", "reduced");
+  await displayButton.click();
+  await expect(dialog.getByRole("radio", { name: "Reduced", exact: true })).toBeChecked();
+  await expect(dialog.getByTestId("motion-status")).toHaveText("Reduced motion is on.");
+});
+
 test("a server save resumes a run and abandon clears it", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);

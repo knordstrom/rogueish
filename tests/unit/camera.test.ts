@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraTarget, clamp, easeCamera } from "../../src/ui/camera";
+import { cameraTarget, clamp, easeCamera, moveCamera } from "../../src/ui/camera";
 
 describe("camera", () => {
   it("centres the player and clamps at the map edges", () => {
@@ -7,6 +7,18 @@ describe("camera", () => {
     expect(cameraTarget({ x: 0, y: 0 }, 20, 20, 100, 100)).toEqual({ x: 0, y: 0 });
     expect(cameraTarget({ x: 19, y: 19 }, 20, 20, 100, 100)).toEqual({ x: 140, y: 140 });
     expect(cameraTarget({ x: 2, y: 2 }, 5, 5, 100, 100)).toEqual({ x: -20, y: -20 });
+  });
+
+  it("snaps to the target when reduced motion is active", () => {
+    const current = { x: 0, y: 0 };
+    const target = { x: 100, y: 100 };
+
+    expect(moveCamera(current, target, 1, true)).toEqual(target);
+    expect(moveCamera(current, target, 1, true)).toBe(target);
+
+    const eased = moveCamera(current, target, 1, false);
+    expect(eased).toEqual(easeCamera(current, target, 1));
+    expect(eased).not.toEqual(target);
   });
 
   it("eases toward the target and clamps clock input", () => {

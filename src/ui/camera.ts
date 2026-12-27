@@ -42,6 +42,15 @@ export function cameraTarget(
   };
 }
 
+export function moveCamera(
+  current: Point,
+  target: Point,
+  deltaSeconds: number,
+  reducedMotion = false,
+): Point {
+  return reducedMotion ? target : easeCamera(current, target, deltaSeconds);
+}
+
 export function easeCamera(
   current: Point,
   target: Point,
