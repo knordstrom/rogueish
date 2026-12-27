@@ -108,6 +108,18 @@ describe("session cookies", () => {
     expect(cookieHeader(plainCleared)).not.toContain("Secure");
   });
 
+  it("treats a malformed percent-encoded session cookie as unauthenticated", async () => {
+    const app = testApp();
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: { cookie: "rogueish_session=%E0%A4%A" },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ code: "unauthenticated" });
+  });
+
   it("uses Secure cookies by default in production mode", async () => {
     const app = testApp({ production: true, publicOrigin: "https://game.example" });
     const response = await registerResponse(app, freshKey(), { origin: "https://game.example" });
@@ -262,6 +274,26 @@ describe("mutating request origin checks", () => {
     expect(recovery.statusCode).toBe(200);
   });
 
+  it("applies production origin checks to percent-encoded API prefixes", async () => {
+    const app = testApp({ production: true, publicOrigin: "https://game.example" });
+
+    const missingOrigin = await app.inject({
+      method: "POST",
+      url: "/%76%31/players",
+      payload: { key: freshKey() },
+    });
+    expect(missingOrigin.statusCode).toBe(403);
+    expect(missingOrigin.json()).toMatchObject({ code: "invalid_origin" });
+
+    const allowed = await app.inject({
+      method: "POST",
+      url: "/%76%31/players",
+      headers: { origin: "https://game.example" },
+      payload: { key: freshKey() },
+    });
+    expect(allowed.statusCode).toBe(200);
+  });
+
   it("accepts trusted origins in production without a public origin", async () => {
     const app = testApp({ production: true, trustedOrigins: ["https://game.example"] });
 
@@ -283,6 +315,17 @@ describe("mutating request origin checks", () => {
       headers: { cookie, origin: "https://evil.example" },
     });
     expect(list.statusCode).toBe(200);
+  });
+
+  it("rejects trusting every proxy hop in production", () => {
+    expect(() =>
+      buildApp({
+        dbPath: ":memory:",
+        production: true,
+        publicOrigin: "https://game.example",
+        trustProxy: true,
+      }),
+    ).toThrow(/TRUST_PROXY|trust proxy/i);
   });
 
   it("requires trusted origins in production and HTTPS origins", () => {
@@ -560,6 +603,19 @@ describe("readSecurityEnv", () => {
     expect(() => readSecurityEnv({ ROGUEISH_PUBLIC_ORIGIN: "not an origin" })).toThrow(
       /ROGUEISH_PUBLIC_ORIGIN/,
     );
+  });
+
+  it("rejects an environment trustProxy=true request in production", () => {
+    expect(() =>
+      buildApp({
+        ...readSecurityEnv({
+          ROGUEISH_PRODUCTION: "true",
+          ROGUEISH_PUBLIC_ORIGIN: "https://game.example",
+          ROGUEISH_TRUST_PROXY: "true",
+        }),
+        dbPath: ":memory:",
+      }),
+    ).toThrow(/TRUST_PROXY=true is not allowed in production/);
   });
 
   it("builds a production app from the environment", async () => {

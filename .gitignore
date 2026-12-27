@@ -10,3 +10,7 @@ test-results/
 .DS_Store
 .playwright/
 server/data/
+.certs/
+backups/
+*.key
+*.pem

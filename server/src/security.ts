@@ -188,6 +188,12 @@ export function resolveSecurityOptions(options: SecurityOptions = {}): ResolvedS
     throw new Error("secure cookies cannot be disabled in production mode.");
   }
 
+  if (production && (options.trustProxy === true || options.trustProxy === "true")) {
+    throw new Error(
+      "ROGUEISH_TRUST_PROXY=true is not allowed in production mode; list trusted proxy addresses or CIDRs explicitly.",
+    );
+  }
+
   const rateLimit = options.rateLimit ?? {};
   const identity = {
     limit: positiveInteger(
