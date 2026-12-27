@@ -167,5 +167,6 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-**I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered. The next step is
-**I16 — Accessibility, polish, release** in [`docs/PLAN.md`](docs/PLAN.md).
+**I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered. I16 feature work
+is in `main`, and I16 release validation remains open. See the
+[I16 release validation checklist](docs/PLAN.md#i16-release-validation-checklist).
