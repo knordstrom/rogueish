@@ -117,6 +117,62 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
             next: "fetch_progress",
             conditions: [{ kind: "quest", questId: "side_fetch", status: "active" }],
           },
+          {
+            id: "herbs_offer",
+            text: "Need something taken to the shop?",
+            next: "offer_herbs",
+            conditions: [{ kind: "quest", questId: "side_herbs", status: "available" }],
+          },
+          {
+            id: "herbs_progress",
+            text: "About that bundle for the shop...",
+            next: "herbs_progress",
+            conditions: [{ kind: "quest", questId: "side_herbs", status: "active" }],
+          },
+          {
+            id: "medicine_offer",
+            text: "Does the scout need anything?",
+            next: "offer_medicine",
+            conditions: [{ kind: "quest", questId: "side_medicine", status: "available" }],
+          },
+          {
+            id: "medicine_progress",
+            text: "About the medicine for the scout...",
+            next: "medicine_progress",
+            conditions: [{ kind: "quest", questId: "side_medicine", status: "active" }],
+          },
+          {
+            id: "package_deliver",
+            text: "I have the parcel from the shop.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_package", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_package" }],
+          },
+          {
+            id: "package_progress",
+            text: "About the parcel from the shop...",
+            next: "package_progress",
+            conditions: [{ kind: "quest", questId: "side_package", status: "active" }],
+          },
+          {
+            id: "silk_offer",
+            text: "Do you need thread for the winter coats?",
+            next: "offer_silk",
+            conditions: [{ kind: "quest", questId: "side_silk", status: "available" }],
+          },
+          {
+            id: "silk_progress",
+            text: "About the silk for the coats...",
+            next: "silk_progress",
+            conditions: [{ kind: "quest", questId: "side_silk", status: "active" }],
+          },
+          {
+            id: "silk_deliver",
+            text: "I have the silk wrap.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_silk", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_silk" }],
+          },
           CHAT_CHOICE,
           LEAVE_CHOICE,
         ],
@@ -134,6 +190,45 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
           { id: "not_now", text: "Not right now.", next: null },
         ],
       },
+      offer_herbs: {
+        id: "offer_herbs",
+        text: "Take the shop a wild herb, a cave mushroom, or some hardwood. They will settle up with you.",
+        choices: [
+          {
+            id: "accept_herbs",
+            text: "I will carry the bundle.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_herbs" }],
+          },
+          { id: "not_now", text: "Not right now.", next: null },
+        ],
+      },
+      offer_medicine: {
+        id: "offer_medicine",
+        text: "The scout past the ring has been pushing too hard. Take them a bandage or a cup of herbal tea.",
+        choices: [
+          {
+            id: "accept_medicine",
+            text: "I will take it down.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_medicine" }],
+          },
+          { id: "not_now", text: "Not right now.", next: null },
+        ],
+      },
+      offer_silk: {
+        id: "offer_silk",
+        text: "Two lengths of nest-silk would mend every winter coat on this street. Bring them here and I will pay for the trouble.",
+        choices: [
+          {
+            id: "accept_silk",
+            text: "I will find the silk.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_silk" }],
+          },
+          { id: "not_now", text: "Not right now.", next: null },
+        ],
+      },
       accepted: {
         id: "accepted",
         text: "Good. The journal will keep track of what I asked for.",
@@ -142,6 +237,26 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
       fetch_progress: {
         id: "fetch_progress",
         text: "Still need those supplies. No rush; the fence is not going anywhere.",
+        choices: [{ id: "close", text: "I will be back.", next: null }],
+      },
+      herbs_progress: {
+        id: "herbs_progress",
+        text: "The shopkeeper is still waiting on that bundle.",
+        choices: [{ id: "close", text: "I will be back.", next: null }],
+      },
+      medicine_progress: {
+        id: "medicine_progress",
+        text: "The scout will be glad of something clean to bind a wound.",
+        choices: [{ id: "close", text: "I will be back.", next: null }],
+      },
+      package_progress: {
+        id: "package_progress",
+        text: "The parcel from the shop is for me. I can wait a little longer.",
+        choices: [{ id: "close", text: "I will be back.", next: null }],
+      },
+      silk_progress: {
+        id: "silk_progress",
+        text: "Two lengths of nest-silk would mend the coats. The nest-silk is farther down than the fence.",
         choices: [{ id: "close", text: "I will be back.", next: null }],
       },
       ...CHAT_NODES,
@@ -173,6 +288,63 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
             next: "deliver_progress",
             conditions: [{ kind: "quest", questId: "side_deliver", status: "active" }],
           },
+          {
+            id: "herbs_deliver",
+            text: "Here is the bundle from the neighbor.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_herbs", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_herbs" }],
+          },
+          {
+            id: "package_offer",
+            text: "Need a parcel delivered down the street?",
+            next: "offer_package",
+            conditions: [{ kind: "quest", questId: "side_package", status: "available" }],
+          },
+          {
+            id: "package_progress",
+            text: "About the parcel for the neighbor...",
+            next: "package_progress",
+            conditions: [{ kind: "quest", questId: "side_package", status: "active" }],
+          },
+          {
+            id: "vendor_hunt_offer",
+            text: "Is there a bounty on the creatures below?",
+            next: "offer_vendor_hunt",
+            conditions: [{ kind: "quest", questId: "side_vendor_hunt", status: "available" }],
+          },
+          {
+            id: "vendor_hunt_progress",
+            text: "About the bounty...",
+            next: "vendor_hunt_progress",
+            conditions: [{ kind: "quest", questId: "side_vendor_hunt", status: "active" }],
+          },
+          {
+            id: "resin_offer",
+            text: "Need anything sealed before the next storm?",
+            next: "offer_resin",
+            conditions: [{ kind: "quest", questId: "side_resin", status: "available" }],
+          },
+          {
+            id: "resin_progress",
+            text: "About the resin for the roof...",
+            next: "resin_progress",
+            conditions: [{ kind: "quest", questId: "side_resin", status: "active" }],
+          },
+          {
+            id: "resin_deliver",
+            text: "Here is the cave resin.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_resin", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_resin" }],
+          },
+          {
+            id: "salt_deliver",
+            text: "Here is the cave salt from the scout.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_salt", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_salt" }],
+          },
           CHAT_CHOICE,
           LEAVE_CHOICE,
         ],
@@ -190,6 +362,45 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
           { id: "not_now", text: "Not today.", next: null },
         ],
       },
+      offer_package: {
+        id: "offer_package",
+        text: "I have a parcel for the neighbor down the street. It will not carry itself.",
+        choices: [
+          {
+            id: "accept_package",
+            text: "I will deliver it.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_package" }],
+          },
+          { id: "not_now", text: "Not today.", next: null },
+        ],
+      },
+      offer_vendor_hunt: {
+        id: "offer_vendor_hunt",
+        text: "The route below the ring is getting teeth. Clear two creatures and I will make it worth your while.",
+        choices: [
+          {
+            id: "accept_vendor_hunt",
+            text: "I will clear them.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_vendor_hunt" }],
+          },
+          { id: "not_now", text: "Not today.", next: null },
+        ],
+      },
+      offer_resin: {
+        id: "offer_resin",
+        text: "I need two lumps of cave resin to seal the roof before the next storm. Bring them here and I will make it worth the climb.",
+        choices: [
+          {
+            id: "accept_resin",
+            text: "I will bring the resin.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_resin" }],
+          },
+          { id: "not_now", text: "Not today.", next: null },
+        ],
+      },
       accepted: {
         id: "accepted",
         text: "The supplies are for the scout in the first cave. Mind the teeth.",
@@ -198,6 +409,21 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
       deliver_progress: {
         id: "deliver_progress",
         text: "The supplies are for the scout in the first cave. I am not going to carry them myself.",
+        choices: [{ id: "close", text: "Understood.", next: null }],
+      },
+      package_progress: {
+        id: "package_progress",
+        text: "The neighbor is waiting on that parcel. It is not going to walk itself over.",
+        choices: [{ id: "close", text: "Understood.", next: null }],
+      },
+      vendor_hunt_progress: {
+        id: "vendor_hunt_progress",
+        text: "Two creatures fewer on the route. That is the bargain.",
+        choices: [{ id: "close", text: "Understood.", next: null }],
+      },
+      resin_progress: {
+        id: "resin_progress",
+        text: "Two lumps of cave resin for the roof. The cave walls sweat it, if you know where to look.",
         choices: [{ id: "close", text: "Understood.", next: null }],
       },
       ...CHAT_NODES,
@@ -242,6 +468,37 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
             next: "visit_progress",
             conditions: [{ kind: "quest", questId: "side_visit", status: "active" }],
           },
+          {
+            id: "deliver_medicine",
+            text: "I have medicine from the neighbor.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_medicine", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_medicine" }],
+          },
+          {
+            id: "deep_hunt_offer",
+            text: "Need more creatures cleared?",
+            next: "offer_deep_hunt",
+            conditions: [{ kind: "quest", questId: "side_deep_hunt", status: "available" }],
+          },
+          {
+            id: "deep_hunt_progress",
+            text: "About the deeper tunnels...",
+            next: "deep_hunt_progress",
+            conditions: [{ kind: "quest", questId: "side_deep_hunt", status: "active" }],
+          },
+          {
+            id: "salt_offer",
+            text: "Can you carry salt up to the shop?",
+            next: "offer_salt",
+            conditions: [{ kind: "quest", questId: "side_salt", status: "available" }],
+          },
+          {
+            id: "salt_progress",
+            text: "About the salt for the town...",
+            next: "salt_progress",
+            conditions: [{ kind: "quest", questId: "side_salt", status: "active" }],
+          },
           CHAT_CHOICE,
           LEAVE_CHOICE,
         ],
@@ -272,6 +529,32 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
           { id: "not_now", text: "Not now.", next: null },
         ],
       },
+      offer_deep_hunt: {
+        id: "offer_deep_hunt",
+        text: "Three creatures in the deeper tunnels. Clear them and I will sleep easier.",
+        choices: [
+          {
+            id: "accept_deep_hunt",
+            text: "I will clear three.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_deep_hunt" }],
+          },
+          { id: "not_now", text: "Not now.", next: null },
+        ],
+      },
+      offer_salt: {
+        id: "offer_salt",
+        text: "Two pinches of cave salt would keep the town's winter stores longer. Bring them up to the shop and it will pay you for the trouble.",
+        choices: [
+          {
+            id: "accept_salt",
+            text: "I will carry the salt up.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_salt" }],
+          },
+          { id: "not_now", text: "Not now.", next: null },
+        ],
+      },
       accepted: {
         id: "accepted",
         text: "The journal will remember it for you. Come back in one piece.",
@@ -285,6 +568,16 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
       visit_progress: {
         id: "visit_progress",
         text: "Emberfall is down past the first drop. Its people are worth finding.",
+        choices: [{ id: "close", text: "I will find it.", next: null }],
+      },
+      deep_hunt_progress: {
+        id: "deep_hunt_progress",
+        text: "Three creatures. The deeper tunnels are still too loud.",
+        choices: [{ id: "close", text: "I will.", next: null }],
+      },
+      salt_progress: {
+        id: "salt_progress",
+        text: "Two pinches of cave salt, up at the shop. The dry galleries sweat it in pale flakes.",
         choices: [{ id: "close", text: "I will find it.", next: null }],
       },
       ...CHAT_NODES,

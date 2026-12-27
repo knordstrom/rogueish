@@ -320,6 +320,84 @@ export const MAIN_QUESTS: Record<string, QuestDefinition> = {
     completionText:
       "The Hollow Warden turns from the Resonator and asks what you will do with the Current.",
   },
+  the_still_shrine: {
+    id: "the_still_shrine",
+    name: "The Still Shrine",
+    summary:
+      "The scout has marked a shrine off the old galleries that still keeps a light. See what answers there.",
+    hint: "Reach the Still Shrine in the caves.",
+    autoStart: true,
+    prerequisites: ["first_crossing"],
+    objectives: [
+      {
+        id: "reach_shrine",
+        text: "Reach the Still Shrine",
+        type: "visit",
+        count: 1,
+        site: "shrine",
+      },
+    ],
+    reward: {
+      xpBand: "standard",
+      itemId: "bitterroot_tonic",
+      itemCount: 2,
+      coins: 20,
+    },
+    completionText:
+      "The shrine's flame bends toward you and steadies. Something below has noticed.",
+  },
+  the_sunken_mirror: {
+    id: "the_sunken_mirror",
+    name: "The Sunken Mirror",
+    summary:
+      "At the bottom of the Drowned Galleries, a lake keeps a reflection that does not match the ceiling. Find what lies beneath the stone lip.",
+    hint: "Reach the Sunken Mirror in the caves.",
+    autoStart: true,
+    prerequisites: ["emberfall"],
+    objectives: [
+      {
+        id: "reach_lake",
+        text: "Reach the Sunken Mirror",
+        type: "visit",
+        count: 1,
+        site: "lake",
+      },
+    ],
+    reward: {
+      xpBand: "standard",
+      itemId: "cave_pearl",
+      itemCount: 1,
+      coins: 30,
+    },
+    completionText:
+      "The water stills long enough to show your own face, and then the dark behind it.",
+  },
+  the_hollow_nest: {
+    id: "the_hollow_nest",
+    name: "The Hollow Nest",
+    summary:
+      "Below the Rooted Deep, something has built a nest out of old iron and shed bone. The scout wants it seen before it grows.",
+    hint: "Reach the Hollow Nest in the caves.",
+    autoStart: true,
+    prerequisites: ["current_falters"],
+    objectives: [
+      {
+        id: "reach_nest",
+        text: "Reach the Hollow Nest",
+        type: "visit",
+        count: 1,
+        site: "nest",
+      },
+    ],
+    reward: {
+      xpBand: "major",
+      itemId: "chitin_jerkin",
+      itemCount: 1,
+      coins: 40,
+    },
+    completionText:
+      "The nest is empty, but the walls remember warmth. Whatever made it is not far.",
+  },
   first_crossing: {
     id: "first_crossing",
     name: "First Crossing",
@@ -353,8 +431,22 @@ export const MAIN_QUESTS: Record<string, QuestDefinition> = {
   },
 };
 
+export type SideQuestTemplateId =
+  | "side_fetch"
+  | "side_deliver"
+  | "side_hunt"
+  | "side_visit"
+  | "side_herbs"
+  | "side_package"
+  | "side_medicine"
+  | "side_deep_hunt"
+  | "side_vendor_hunt"
+  | "side_resin"
+  | "side_silk"
+  | "side_salt";
+
 export interface SideQuestTemplate {
-  id: "side_fetch" | "side_deliver" | "side_hunt" | "side_visit";
+  id: SideQuestTemplateId;
   name: string;
   summary: string;
   hint: string;
@@ -432,6 +524,133 @@ export const SIDE_QUEST_TEMPLATES: Record<SideQuestTemplate["id"], SideQuestTemp
     rewardItemId: "linen_bandage",
     rewardItemCount: 2,
     coins: 15,
+  },
+  side_herbs: {
+    id: "side_herbs",
+    name: "A Bundle for the Shop",
+    summary: "The neighbor wants a bundle of cave greens carried to the shopkeeper in Millbrook.",
+    hint: "Bring wild herbs, cave mushrooms, or hardwood to the shopkeeper in town.",
+    giverNpcId: "town_neighbor",
+    prerequisites: ["first_crossing"],
+    objectiveType: "deliver",
+    count: 1,
+    itemPool: ["wild_herbs", "cave_mushroom", "hardwood"],
+    deliverNpcId: "town_vendor",
+    xpBand: "minor",
+    rewardItemId: "spore_bread",
+    rewardItemCount: 2,
+    coins: 10,
+  },
+  side_package: {
+    id: "side_package",
+    name: "A Parcel for the Neighbor",
+    summary: "The shopkeeper has a parcel that should go to the neighbor down the street.",
+    hint: "Deliver the parcel to the neighbor in town.",
+    giverNpcId: "town_vendor",
+    prerequisites: ["first_crossing"],
+    objectiveType: "deliver",
+    count: 2,
+    itemPool: ["spore_bread", "smoked_eel", "cave_salt"],
+    deliverNpcId: "town_neighbor",
+    xpBand: "minor",
+    rewardItemId: "linen_bandage",
+    rewardItemCount: 2,
+    coins: 8,
+  },
+  side_medicine: {
+    id: "side_medicine",
+    name: "Medicine for the Scout",
+    summary: "The neighbor has a poultice and tea ready for the scout beyond the ring.",
+    hint: "Bring a bandage or herbal tea to the scout in the first cave.",
+    giverNpcId: "town_neighbor",
+    prerequisites: ["first_crossing"],
+    objectiveType: "deliver",
+    count: 1,
+    itemPool: ["linen_bandage", "herbal_tea"],
+    deliverNpcId: "cave_scout",
+    xpBand: "standard",
+    rewardItemId: "glowcap",
+    rewardItemCount: 2,
+    coins: 12,
+  },
+  side_deep_hunt: {
+    id: "side_deep_hunt",
+    name: "Quiet the Deeper Tunnels",
+    summary: "The scout wants three more creatures cleared from the tunnels below the entrance.",
+    hint: "Defeat three creatures in the Under.",
+    giverNpcId: "cave_scout",
+    prerequisites: ["first_crossing"],
+    objectiveType: "kill",
+    count: 3,
+    xpBand: "standard",
+    rewardItemId: "smoked_eel",
+    rewardItemCount: 2,
+    coins: 18,
+  },
+  side_vendor_hunt: {
+    id: "side_vendor_hunt",
+    name: "A Contract for the Dark",
+    summary: "The shopkeeper is paying for two creatures cleared from the route below the ring.",
+    hint: "Defeat two creatures in the Under.",
+    giverNpcId: "town_vendor",
+    prerequisites: ["first_crossing"],
+    objectiveType: "kill",
+    count: 2,
+    xpBand: "standard",
+    rewardItemId: "bone_knife",
+    rewardItemCount: 1,
+    coins: 20,
+  },
+  side_resin: {
+    id: "side_resin",
+    name: "Resin for Repairs",
+    summary:
+      "The shopkeeper needs two lumps of cave resin to seal a leaking roof before the next storm.",
+    hint: "Bring two lumps of cave resin to the shopkeeper in town.",
+    giverNpcId: "town_vendor",
+    prerequisites: ["first_crossing"],
+    objectiveType: "deliver",
+    count: 2,
+    itemPool: ["resin_lump"],
+    deliverNpcId: "town_vendor",
+    xpBand: "standard",
+    rewardItemId: "miners_hat",
+    rewardItemCount: 1,
+    coins: 12,
+  },
+  side_silk: {
+    id: "side_silk",
+    name: "Warm Threads",
+    summary:
+      "The neighbor wants two lengths of nest-silk to mend winter coats before the cold settles in.",
+    hint: "Bring two lengths of silk wrap to the neighbor in town.",
+    giverNpcId: "town_neighbor",
+    prerequisites: ["first_crossing"],
+    objectiveType: "deliver",
+    count: 2,
+    itemPool: ["silk_wrap"],
+    deliverNpcId: "town_neighbor",
+    xpBand: "standard",
+    rewardItemId: "linen_bandage",
+    rewardItemCount: 2,
+    coins: 12,
+  },
+  side_salt: {
+    id: "side_salt",
+    name: "Salt for the Cellar",
+    summary:
+      "The scout wants two pinches of cave salt sent up to the shopkeeper for the town's winter stores.",
+    hint: "Bring two pinches of cave salt to the shopkeeper in town.",
+    giverNpcId: "cave_scout",
+    prerequisites: ["first_crossing"],
+    objectiveType: "deliver",
+    count: 2,
+    itemPool: ["cave_salt"],
+    deliverNpcId: "town_vendor",
+    xpBand: "standard",
+    rewardItemId: "bitterroot_tonic",
+    rewardItemCount: 1,
+    coins: 18,
   },
 };
 

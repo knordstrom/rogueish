@@ -27,6 +27,7 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "pocket_knife", weight: 1 },
       { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
       { itemId: "iron_maul", weight: 1 },
+      { itemId: "wild_berry", weight: 2 },
     ],
   },
   home: {
@@ -39,6 +40,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "pocket_knife", weight: 1 },
       { itemId: "throwing_stone", weight: 1, minCount: 1, maxCount: 3 },
       { itemId: "leather_armor", weight: 1 },
+      { itemId: "wool_sweater", weight: 1 },
+      { itemId: "wild_berry", weight: 2 },
     ],
   },
   house: {
@@ -50,6 +53,7 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "copper_wire", weight: 1 },
       { itemId: "candle", weight: 1 },
       { itemId: "linen_bandage", weight: 1, minCount: 1, maxCount: 2 },
+      { itemId: "wild_berry", weight: 1 },
     ],
   },
   cave: {
@@ -64,6 +68,11 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "candle", weight: 2 },
       { itemId: "hand_torch", weight: 1 },
       { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
+      { itemId: "glowcap", weight: 3 },
+      { itemId: "resin_lump", weight: 2 },
+      { itemId: "bone_knife", weight: 1 },
+      { itemId: "miners_hat", weight: 1 },
+      { itemId: "hunting_spear", weight: 1 },
     ],
   },
   settlement: {
@@ -80,6 +89,11 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "oil_lantern", weight: 1 },
       { itemId: "leather_armor", weight: 1 },
       { itemId: "iron_maul", weight: 1 },
+      { itemId: "spore_bread", weight: 2 },
+      { itemId: "smoked_eel", weight: 2 },
+      { itemId: "silk_wrap", weight: 2 },
+      { itemId: "cave_salt", weight: 1 },
+      { itemId: "iron_ringmail", weight: 1 },
     ],
   },
   shrine: {
@@ -90,6 +104,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "lucky_coin", weight: 1 },
       { itemId: "oil_lantern", weight: 1 },
       { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
+      { itemId: "bitterroot_tonic", weight: 1 },
+      { itemId: "glowcap", weight: 2 },
     ],
   },
   lake: {
@@ -99,6 +115,10 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "cave_mushroom", weight: 3, minCount: 1, maxCount: 2 },
       { itemId: "empty_bottle", weight: 2 },
       { itemId: "copper_wire", weight: 1 },
+      { itemId: "smoked_eel", weight: 3 },
+      { itemId: "cave_pearl", weight: 1 },
+      { itemId: "glowcap", weight: 2 },
+      { itemId: "cave_salt", weight: 2 },
     ],
   },
   resonator: {
@@ -120,6 +140,9 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "linen_bandage", weight: 1 },
       { itemId: "bone_spear", weight: 1 },
       { itemId: "leather_armor", weight: 1 },
+      { itemId: "chitin_jerkin", weight: 1 },
+      { itemId: "silk_wrap", weight: 2 },
+      { itemId: "hunting_spear", weight: 1 },
     ],
   },
 };

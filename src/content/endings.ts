@@ -32,6 +32,29 @@ const SIDE_EPILOGUES = [
   ["side_deliver", "The supplies you carried keep the scout's first fire lit."],
   ["side_hunt", "The Shallows are quieter than they have been in years."],
   ["side_visit", "The scout finally has a name for the light that returned."],
+  ["side_herbs", "The shop's shelves carry a little more green for the winter ahead."],
+  [
+    "side_package",
+    "The parcel reaches the neighbor's door, and the street remembers who carried it.",
+  ],
+  ["side_medicine", "The medicine you carried keeps the scout's watch a little steadier."],
+  [
+    "side_deep_hunt",
+    "The deeper tunnels are quieter, and the Shallows' families sleep easier for it.",
+  ],
+  [
+    "side_vendor_hunt",
+    "The route below the ring is safer, and the shopkeeper's coin purse remembers you.",
+  ],
+  ["side_resin", "The shopkeeper's roof holds, sealed with resin hauled up from the dark."],
+  [
+    "side_silk",
+    "The neighbor's mended coats keep out a winter that no longer has to be faced alone.",
+  ],
+  [
+    "side_salt",
+    "A pinch of cave salt makes the town's winter stores taste like a place worth returning to.",
+  ],
 ] as const;
 
 export function endingEpilogue(

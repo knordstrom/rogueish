@@ -112,5 +112,5 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-**I0 — Foundation** through **I13 — The Unmaking** are delivered. The next step is
-**I14 — Content breadth pass** in [`docs/PLAN.md`](docs/PLAN.md).
+**I0 — Foundation** through **I14 — Content breadth pass** are delivered. The next step is
+**I15 — Bots, playtests, and balance** in [`docs/PLAN.md`](docs/PLAN.md).
