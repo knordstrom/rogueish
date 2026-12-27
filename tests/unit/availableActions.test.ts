@@ -134,7 +134,6 @@ describe("available actions", () => {
     expect(look).toEqual({
       id: "look",
       label: "Look",
-      shortcut: "X",
       command: { type: "look" },
     });
     expect(dispatch(state, look!.command)).toBe(state);

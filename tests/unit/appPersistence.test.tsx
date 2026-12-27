@@ -57,7 +57,7 @@ describe("App persistence and pack", () => {
     expect(within(pack).getByRole("button", { name: "Unequip Light" })).toBeInTheDocument();
 
     await user.click(within(pack).getByRole("button", { name: "Drop Field ration ×2" }));
-    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "," });
     expect(within(pack).getByText("Nothing within reach.")).toBeInTheDocument();
 
     await user.click(within(pack).getByRole("button", { name: "Drop Field ration ×2" }));

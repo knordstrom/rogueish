@@ -53,11 +53,11 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             <dl className="help-keys">
               <div className="help-key-row">
                 <dt>Move</dt>
-                <dd>Arrow keys, WASD, vi h j k l, or numpad 2 4 6 8.</dd>
+                <dd>Arrow keys or numpad 8 2 4 6.</dd>
               </div>
               <div className="help-key-row">
                 <dt>Move diagonally</dt>
-                <dd>vi y u b n or numpad 7 9 1 3.</dd>
+                <dd>Numpad 7 9 1 3.</dd>
               </div>
               <div className="help-key-row">
                 <dt>Melee attack</dt>
@@ -66,34 +66,41 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
               <div className="help-key-row">
                 <dt>Sprint</dt>
                 <dd>
-                  Shift + a movement key. Sprinting cancels sneaking, and your next move is spent
-                  catching your breath.
+                  Shift + a movement key (not a separate key). Sprinting cancels sneaking, and your
+                  next move is spent catching your breath.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Wait</dt>
+                <dd>
+                  5 or . spends one turn without resting. While recovering from a sprint, waiting
+                  catches your breath instead.
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Sneak</dt>
-                <dd>Z toggles sneaking.</dd>
+                <dd>z toggles sneaking.</dd>
               </div>
               <div className="help-key-row">
                 <dt>Look</dt>
                 <dd>
-                  X enters or exits look mode. Any movement key inspects the neighboring square;
+                  l enters or exits look mode. Any movement key inspects the neighboring square;
                   press the same direction again to look one square farther, or a different
                   direction to start at one square. Looking never moves your character or advances
-                  the turn, and Shift + direction looks instead of sprinting. X or Escape exits.
+                  the turn, and Shift + direction looks instead of sprinting. l or Escape exits.
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Throw</dt>
                 <dd>
-                  T throws the highest-damage carried thrown item at the nearest visible hostile.
+                  t throws the highest-damage carried thrown item at the nearest visible hostile.
                   Choose a specific item with Throw in Pack.
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Fire</dt>
                 <dd>
-                  F fires your equipped ranged weapon at the nearest visible hostile, spending one
+                  f fires your equipped ranged weapon at the nearest visible hostile, spending one
                   matching ammo.
                 </dd>
               </div>
@@ -106,19 +113,19 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
               <div className="help-key-row">
                 <dt>Interact</dt>
                 <dd>
-                  E interacts with what is available: talk to a person, study, reflect, groom at a
+                  a interacts with what is available: talk to a person, study, reflect, groom at a
                   mirror, force a door, lift furniture, mine or forage, or climb. Walking into a
                   fence, ledge, or rubble also attempts a climb. Actions names what is available.
                 </dd>
               </div>
               <div className="help-key-row">
                 <dt>Pick up</dt>
-                <dd>G picks up everything on your tile.</dd>
+                <dd>, or ; picks up everything on your tile.</dd>
               </div>
               <div className="help-key-row">
                 <dt>Rest</dt>
                 <dd>
-                  R rests at a bed or campfire. It costs 20 satiety, skips to the next day, and
+                  r rests at a bed or campfire. It costs 20 satiety, skips to the next day, and
                   restores HP unless starving; a hostile in sight blocks rest. Rest is locked again
                   until you fight, craft, or move to a new area.
                 </dd>
@@ -135,6 +142,25 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
 
           <section className="help-section" aria-labelledby="help-pack">
             <h3 id="help-pack">Pack and equipment</h3>
+            <dl className="help-keys">
+              <div className="help-key-row">
+                <dt>Inventory</dt>
+                <dd>
+                  i opens the Pack tab. d, u, and w also open the Pack tab for Drop, Use, and Equip;
+                  none of them acts on an item until you choose one in the tab.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Eat</dt>
+                <dd>
+                  e eats the first carried food and spends a turn. Choose a specific food in Pack.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Recipes</dt>
+                <dd>R opens the Craft tab to see known recipes.</dd>
+              </div>
+            </dl>
             <p>
               Open the Pack tab to manage equipment and carried stacks. The four equipment slots are
               Weapon, Body, Light, and Charm.
@@ -169,7 +195,7 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             <p>
               Look is always in the Actions panel, even when there is no contextual action, and
               clicking it enters or exits look mode. Opening Legend, Actions, Help, Display,
-              Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode. X is
+              Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode. l is
               ignored while a dialog or other modal blocks play.
             </p>
           </section>

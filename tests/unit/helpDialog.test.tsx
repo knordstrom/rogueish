@@ -27,12 +27,18 @@ describe("HelpDialog", () => {
     expect(within(dialog).getByText(/optionally\s+enter a world seed/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Leave the seed blank for a random world/)).toBeInTheDocument();
     expect(within(dialog).getByText(/grandmother's notes/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Arrow keys or numpad 8 2 4 6.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Numpad 7 9 1 3.")).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/Arrow keys, WASD, vi h j k l, or numpad 2 4 6 8/),
+      within(dialog).getByText(/Shift \+ a movement key \(not a separate key\)/),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/Shift \+ a movement key/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Z toggles sneaking.")).toBeInTheDocument();
-    expect(within(dialog).getByText(/picks up everything on your tile/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/5 or \. spends one turn without resting/)).toBeInTheDocument();
+    expect(within(dialog).getByText("z toggles sneaking.")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent(/WASD|vi h j k l/);
+    expect(
+      within(dialog).getByText(/, or ; picks up everything on your tile\./),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/a interacts with what is available/)).toBeInTheDocument();
     expect(
       within(dialog).getByText(
         /talk to a person, study, reflect, groom at a mirror, force a door, lift furniture, mine or forage, or climb/,
@@ -42,7 +48,11 @@ describe("HelpDialog", () => {
     expect(
       within(dialog).getByText(/Walking into a fence, ledge, or rubble also attempts a climb/),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/highest-damage carried thrown item/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/t throws the highest-damage carried thrown item/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/f fires your equipped ranged weapon/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/r rests at a bed or campfire/)).toBeInTheDocument();
     expect(within(dialog).getByText(/costs 20 satiety/)).toBeInTheDocument();
     expect(
       within(dialog).getByText(
@@ -54,6 +64,14 @@ describe("HelpDialog", () => {
       within(dialog).getByText(
         /Games ignores Escape while busy, and the unsaved-tail recovery dialog/,
       ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/i opens the Pack tab/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/d, u, and w also open the Pack tab/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/e eats the first carried food and spends a turn/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/R opens the Craft tab to see known recipes/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/Weapon, Body, Light, and Charm/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Eat, Drink, or Perform for food/)).toBeInTheDocument();
@@ -77,7 +95,7 @@ describe("HelpDialog", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Help & Controls" });
 
-    expect(dialog).toHaveTextContent("X enters or exits look mode.");
+    expect(dialog).toHaveTextContent("l enters or exits look mode.");
     expect(dialog).toHaveTextContent("press the same direction again to look one square farther");
     expect(dialog).toHaveTextContent("Looking never moves your character or advances the turn");
     expect(dialog).toHaveTextContent("Shift + direction looks instead of sprinting");
@@ -92,7 +110,7 @@ describe("HelpDialog", () => {
     expect(dialog).toHaveTextContent(
       "Opening Legend, Actions, Help, Display, Overmap, Games, a skill tree, or a sidebar tab, or saving now, leaves look mode",
     );
-    expect(dialog).toHaveTextContent("X is ignored while a dialog or other modal blocks play");
+    expect(dialog).toHaveTextContent("l is ignored while a dialog or other modal blocks play");
   });
 
   it("moves focus inside, traps it, closes with Escape, and returns focus to the opener", async () => {

@@ -1,8 +1,51 @@
 import { useMemo } from "react";
 import type { Ref } from "react";
+import { nearestVisibleMonster } from "../engine/combat";
 import type { Command } from "../engine/commands";
 import { availableActions } from "../engine/game";
 import type { GameState } from "../engine/game";
+import {
+  ACTIONS,
+  actionForCommand,
+  actionLabel,
+  bindingLabelForAction,
+  keyLabelsForAction,
+} from "../ui/keymap";
+
+const MOVE_HINT = (["moveUp", "moveDown", "moveLeft", "moveRight"] as const)
+  .map((action) => keyLabelsForAction(action).join("/"))
+  .join(" ");
+
+const DIAGONAL_HINT = (["moveUpLeft", "moveUpRight", "moveDownLeft", "moveDownRight"] as const)
+  .map((action) => keyLabelsForAction(action).join("/"))
+  .join(" ");
+
+const PACK_KEY_HINT = (["inventory", "drop", "use", "equip"] as const)
+  .map((action) => keyLabelsForAction(action).join(" or "))
+  .join(" ");
+
+const SPRINT_MODIFIER = ACTIONS.sprint.modifier ?? "Shift";
+const ACTION_HINT = `${SPRINT_MODIFIER} + move: sprint. Wait: ${keyLabelsForAction("wait").join(" or ")} · Pick up: ${keyLabelsForAction("pickup").join(" or ")}`;
+
+const PANEL_HINT = `Pack: ${PACK_KEY_HINT} · ${actionLabel("recipes")}: ${bindingLabelForAction("recipes")} · ${actionLabel("fire")}: ${bindingLabelForAction("fire")} · ${actionLabel("help")}: ${bindingLabelForAction("help")}`;
+
+function shortcutLabel(command: Command, game: GameState): string | null {
+  const action = actionForCommand(command);
+
+  if (!action) {
+    return null;
+  }
+
+  if (
+    command.type === "fire" &&
+    command.targetId !== undefined &&
+    command.targetId !== nearestVisibleMonster(game)?.id
+  ) {
+    return null;
+  }
+
+  return bindingLabelForAction(action);
+}
 
 type ActionsPanelProps = {
   game: GameState;
@@ -41,33 +84,35 @@ export function ActionsPanel({ game, open, onToggle, onAction, toggleRef }: Acti
         <p className="actions-subtitle">Available now</p>
         {actions.length > 0 ? (
           <ul className="actions-list">
-            {actions.map((action) => (
-              <li key={action.id}>
-                <button
-                  type="button"
-                  className="action-button"
-                  aria-label={action.label}
-                  onClick={() => onAction(action.command)}
-                >
-                  <span>{action.label}</span>
-                  {action.shortcut ? (
-                    <kbd className="action-shortcut">{action.shortcut}</kbd>
-                  ) : null}
-                </button>
-              </li>
-            ))}
+            {actions.map((action) => {
+              const shortcut = shortcutLabel(action.command, game);
+
+              return (
+                <li key={action.id}>
+                  <button
+                    type="button"
+                    className="action-button"
+                    aria-label={action.label}
+                    onClick={() => onAction(action.command)}
+                  >
+                    <span>{action.label}</span>
+                    {shortcut ? <kbd className="action-shortcut">{shortcut}</kbd> : null}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="actions-empty">No actions available.</p>
         )}
         <p className="actions-hint">
-          Move: arrows, WASD, vi, or numpad.
+          Move: {MOVE_HINT} · diagonals {DIAGONAL_HINT}.
           <br />
-          Shift + move: sprint.
+          {ACTION_HINT}
+          <br />
+          {PANEL_HINT}
           <br />
           Items: use and equip from the Pack tab.
-          <br />
-          F: fire an equipped ranged weapon with matching ammo.
         </p>
       </section>
     </div>

@@ -3,6 +3,7 @@ import {
   equipInventoryItem,
   moveGame,
   pickupItems,
+  quickEatGame,
   restGame,
   forceGame,
   interactGame,
@@ -15,6 +16,7 @@ import {
   toggleSneakGame,
   unequipInventorySlot,
   activateInventoryItem,
+  waitGame,
   chooseSkillNodeGame,
   chooseSpecializationGame,
   chooseDialogueGame,
@@ -37,11 +39,13 @@ export type Command =
   | { type: "drop"; index: number }
   | { type: "equip"; index: number }
   | { type: "use"; index: number }
+  | { type: "quickEat" }
   | { type: "unequip"; slot: keyof Equipment }
   | { type: "throw"; index: number; targetId?: string }
   | { type: "throwNearest" }
   | { type: "fire"; targetId?: string }
   | { type: "rest" }
+  | { type: "wait" }
   | { type: "interact" }
   | { type: "study" }
   | { type: "reflect" }
@@ -95,6 +99,8 @@ export function dispatch(state: GameState, command: Command): GameState {
       return equipInventoryItem(state, command.index);
     case "use":
       return activateInventoryItem(state, command.index);
+    case "quickEat":
+      return quickEatGame(state);
     case "unequip":
       return unequipInventorySlot(state, command.slot);
     case "throw":
@@ -105,6 +111,8 @@ export function dispatch(state: GameState, command: Command): GameState {
       return fireRangedWeaponGame(state, command.targetId);
     case "rest":
       return restGame(state);
+    case "wait":
+      return waitGame(state);
     case "interact":
       return interactGame(state);
     case "study":

@@ -1344,6 +1344,25 @@ export function activateInventoryItem(state: GameState, index: number): GameStat
   return state;
 }
 
+/**
+ * Eat the first carried item whose definition marks it as food. This uses the
+ * same turn and effect path as activating that item from the pack, without a
+ * prompt.
+ */
+export function quickEatGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const index = state.inventory.findIndex((stack) => getItemDefinition(stack.id)?.use === "eat");
+
+  if (index < 0) {
+    return state;
+  }
+
+  return activateInventoryItem(state, index);
+}
+
 export function drinkInventoryItem(state: GameState, index: number, name: string): GameState {
   if (!isPlayerAlive(state) || state.deathCause !== null) {
     return state;
@@ -2007,10 +2026,32 @@ export function restGame(state: GameState): GameState {
   return endPlayerTurn(rested, { rest: true, skipMonsters: true });
 }
 
+/**
+ * Spend one turn waiting. This runs the normal turn pipeline (clock, monster
+ * phase, and hunger) without any campfire rest benefits. Waiting during sprint
+ * recovery consumes the recovery turn just like a move does.
+ */
+export function waitGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  if (state.sprintRecovery) {
+    const recovering = addCombatLog(
+      { ...state, sprintRecovery: false },
+      "You catch your breath.",
+      "info",
+      state.turns + 1,
+    );
+    return endPlayerTurn(recovering);
+  }
+
+  return endPlayerTurn(state);
+}
+
 export interface AvailableAction {
   id: string;
   label: string;
-  shortcut?: string;
   command: Command;
 }
 
@@ -2042,63 +2083,54 @@ export function availableActions(state: GameState): AvailableAction[] {
     actions.push({
       id: "talk",
       label: `Talk to ${npc.name}`,
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (tileAt(area, state.player.x, state.player.y) === "reflect") {
     actions.push({
       id: "reflect",
       label: "Reflect",
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (study) {
     actions.push({
       id: "study",
       label: `Study the ${tileName(study.tile).toLowerCase()}`,
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (reflectSpot(state)) {
     actions.push({
       id: "reflect",
       label: "Reflect",
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (mirrorSpot(state)) {
     actions.push({
       id: "groom",
       label: "Groom at the mirror",
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (findAdjacentTile(state, (tile) => tile === "forceDoor")) {
     actions.push({
       id: "force",
       label: "Force the door",
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (findAdjacentTile(state, (tile) => tile === "furniture")) {
     actions.push({
       id: "lift",
       label: "Lift the furniture",
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (harvest && !nodeHarvestedToday(state, harvest.position)) {
     actions.push({
       id: harvest.tile === "oreVein" ? "mine" : "forage",
       label: harvest.tile === "oreVein" ? "Mine the ore vein" : "Forage the herb patch",
-      shortcut: "E",
       command: { type: "interact" },
     });
   } else if (climb) {
     actions.push({
       id: "climb",
       label: `Climb the ${tileName(climb.tile).toLowerCase()}`,
-      shortcut: "E",
       command: { type: "interact" },
     });
   }
@@ -2111,14 +2143,12 @@ export function availableActions(state: GameState): AvailableAction[] {
     actions.push({
       id: "pickup",
       label: `Pick up ${itemStackLabel(here[0]!.stack)}`,
-      shortcut: "G",
       command: { type: "pickup" },
     });
   } else if (here.length > 1) {
     actions.push({
       id: "pickup",
       label: `Pick up ${here.length} items`,
-      shortcut: "G",
       command: { type: "pickup" },
     });
   }
@@ -2129,7 +2159,6 @@ export function availableActions(state: GameState): AvailableAction[] {
     actions.push({
       id: "rest",
       label: restSpot === "bed" ? "Rest in the bed" : "Rest at the campfire",
-      shortcut: "R",
       command: { type: "rest" },
     });
   }
@@ -2155,21 +2184,18 @@ export function availableActions(state: GameState): AvailableAction[] {
     actions.push({
       id: "throw",
       label: "Throw at the nearest visible hostile",
-      shortcut: "T",
       command: { type: "throwNearest" },
     });
   }
 
   if (canFireRangedWeapon(state)) {
     const targets = visibleMonsters(state);
-    const nearest = nearestVisibleMonster(state);
 
     for (const target of targets) {
       const name = getMonsterDefinition(target.species)?.name ?? target.species;
       actions.push({
         id: `fire:${target.id}`,
         label: `Fire at the ${name.toLowerCase()}`,
-        ...(target.id === nearest?.id ? { shortcut: "F" } : {}),
         command: { type: "fire", targetId: target.id },
       });
     }
@@ -2178,14 +2204,12 @@ export function availableActions(state: GameState): AvailableAction[] {
   actions.push({
     id: "sneak",
     label: state.sneaking ? "Stop sneaking" : "Sneak",
-    shortcut: "Z",
     command: { type: "toggleSneak" },
   });
 
   actions.push({
     id: "look",
     label: "Look",
-    shortcut: "X",
     command: { type: "look" },
   });
 

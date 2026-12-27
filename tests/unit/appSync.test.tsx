@@ -400,7 +400,7 @@ describe("App save service", () => {
     fireEvent.keyDown(window, { key: "z" });
     const sidebar = screen.getByTestId("tabbed-sidebar");
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
-    expect(within(sidebar).getByRole("button", { name: "Sneak: off (Z)" })).toHaveAttribute(
+    expect(within(sidebar).getByRole("button", { name: "Sneak: off (z)" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -416,7 +416,7 @@ describe("App save service", () => {
     await waitFor(() => expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2"));
 
     fireEvent.keyDown(window, { key: "z" });
-    expect(within(sidebar).getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+    expect(within(sidebar).getByRole("button", { name: "Sneak: on (z)" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -497,13 +497,13 @@ describe("App save service", () => {
     await createRun();
     await waitForSaved();
 
-    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "," });
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
 
     await user.click(screen.getByTestId("games-button"));
     expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "ArrowRight" });
-    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "," });
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() =>

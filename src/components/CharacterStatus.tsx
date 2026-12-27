@@ -2,6 +2,7 @@ import { ADVANCEMENT, nextLevelThreshold } from "../content/advancement";
 import { restBlockReason, restSpotNear } from "../engine/game";
 import { HUNGER_STAGE_LABELS, hungerStageFor } from "../engine/hunger";
 import type { GameState } from "../engine/game";
+import { bindingLabelForAction } from "../ui/keymap";
 
 type CharacterStatusProps = {
   game: GameState;
@@ -21,8 +22,11 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
   const blocker = restBlockReason(game);
   const spot = restSpotNear(game);
   const hunger = hungerStageFor(game);
+  const restKey = bindingLabelForAction("rest");
   const restHint =
-    blocker === null ? `Rest at the ${spot ?? "bed"} or campfire (R).` : REST_REASONS[blocker];
+    blocker === null
+      ? `Rest at the ${spot ?? "bed"} or campfire (${restKey}).`
+      : REST_REASONS[blocker];
 
   return (
     <section
@@ -75,9 +79,9 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           className="rest-button"
           onClick={onRest}
           disabled={blocker !== null}
-          aria-label="Rest (R)"
+          aria-label={`Rest (${restKey})`}
         >
-          Rest (R)
+          Rest ({restKey})
         </button>
       </div>
       {game.sneaking || game.sprintRecovery || game.wellFedTurns > 0 || game.resistanceTurns > 0 ? (

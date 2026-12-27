@@ -5,7 +5,7 @@ import { createGame, moveGame } from "../../src/engine/game";
 import { makeArena } from "./combatUtils";
 
 const LOOK_PROMPT =
-  "Choose a direction to look. Press the same direction again to look one square farther; X or Escape exits.";
+  "Choose a direction to look. Press the same direction again to look one square farther; l or Escape exits.";
 
 describe("SiteMessage", () => {
   it("shows the surface and area under the player", () => {
