@@ -1,6 +1,14 @@
 import { ENDING_TITLES, endingEpilogue } from "../content/endings";
 import type { EndingId } from "../content/endings";
+import type { PlayLogEntry } from "./character";
 import type { GameState } from "./game";
+
+const RECENT_ACTION_LIMIT = 10;
+const ENDING_REASONS: Record<EndingId, string> = {
+  bind: "You chose to bind the Current.",
+  seal: "You chose to seal the Resonator.",
+};
+const FALLBACK_REASON = "The run ended.";
 
 export interface RunSummary {
   label: string;
@@ -11,12 +19,17 @@ export interface RunSummary {
   turns: number;
   day: number;
   cause: string;
+  reason: string;
+  recentActions: PlayLogEntry[];
   ending: EndingId | null;
   epilogue: string | null;
 }
 
 export function createRunSummary(game: GameState, label: string): RunSummary {
   const epilogue = game.ending ? endingEpilogue(game, game.ending) : null;
+  const cause = game.ending
+    ? `${ENDING_TITLES[game.ending]}. ${epilogue}`
+    : (game.deathCause ?? FALLBACK_REASON);
 
   return {
     label,
@@ -26,9 +39,9 @@ export function createRunSummary(game: GameState, label: string): RunSummary {
     kills: game.character.kills,
     turns: game.turns,
     day: game.clock.day,
-    cause: game.ending
-      ? `${ENDING_TITLES[game.ending]}. ${epilogue}`
-      : (game.deathCause ?? "The run ended."),
+    cause,
+    reason: game.ending ? ENDING_REASONS[game.ending] : cause,
+    recentActions: (game.playLog ?? []).slice(-RECENT_ACTION_LIMIT),
     ending: game.ending,
     epilogue,
   };

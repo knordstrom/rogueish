@@ -653,6 +653,49 @@ button {
   outline-offset: 2px;
 }
 
+.run-end-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-end-section-title {
+  margin: 0;
+  color: #cfe0ef;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+}
+
+.run-end-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(230, 180, 93, 0.45);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.run-end-reason-title {
+  margin: 0;
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.run-end-reason-copy {
+  margin: 0;
+  color: #f5e9cf;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.run-end-actions-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .help-overlay {
   padding: clamp(14px, 3vw, 32px);
 }

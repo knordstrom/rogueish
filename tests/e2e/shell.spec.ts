@@ -1077,8 +1077,83 @@ test("reaches the Act 4 ending from a saved Resonator run", async ({ page }) => 
   await page.keyboard.press("a");
   await expect(page.getByRole("dialog")).toContainText("Hollow Warden");
   await page.getByRole("button", { name: /Bind the Current/ }).click();
-  await expect(page.getByRole("heading", { name: "The Current Bound" })).toBeVisible();
+
+  const summary = page.getByRole("dialog", { name: "The Current Bound" });
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText("Ending", { exact: true })).toBeVisible();
+  await expect(summary.getByRole("heading", { name: "What happened" })).toBeVisible();
+  await expect(summary).toContainText(
+    "The Current folds back into the Hollow Warden's emptied frame.",
+  );
+  await expect(summary.getByRole("heading", { name: "Why it ended" })).toBeVisible();
+  await expect(summary).toContainText("You chose to bind the Current.");
+  await expect(summary).toContainText("Level 2 · 220 XP · 2 insight");
+  await expect(summary).toContainText("0 kills · 13 turns · day 1");
+
+  const actions = summary.getByRole("region", { name: "Last 10 play-log entries" });
+  const actionItems = actions.getByRole("listitem");
+  await expect(actionItems).toHaveCount(10);
+  await expect(actionItems.first()).toContainText("T5");
+  await expect(actionItems.first()).toContainText("Wait");
+  await expect(actionItems.last()).toContainText("T13");
+  await expect(actionItems.last()).toContainText(
+    "Dialogue: Bind the Current into the Warden and end the drain.",
+  );
+  await expect(actions).not.toContainText("Study the desk");
+  await expect(summary.getByRole("button", { name: "Close" })).toBeFocused();
   await expectNoHorizontalOverflow(page);
+
+  await summary.getByRole("button", { name: "Close" }).click();
+  await expect(games).toBeVisible();
+  await expect(games.getByTestId("game-slot")).toHaveCount(0);
+});
+
+test("shows the run-end reason and last play-log entries for a dead saved run", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "New game" })).toBeEnabled();
+
+  const snapshot = JSON.parse(readFileSync("tests/e2e/act4-snapshot.json", "utf8")) as {
+    game: { character: Record<string, unknown>; deathCause: string | null };
+  };
+  snapshot.game.character = { ...snapshot.game.character, hp: 0 };
+  snapshot.game.deathCause = "Slain by a cave rat.";
+
+  const created = await page.request.post("/v1/games", {
+    headers: { "idempotency-key": "run-end-death-e2e-seed" },
+    data: { label: "Dead Run", snapshot },
+  });
+  expect(created.ok()).toBe(true);
+
+  await page.reload();
+  const games = page.getByRole("dialog", { name: "Games" });
+  await expect(games).toBeVisible();
+  await expect(games.getByTestId("game-slot")).toHaveCount(1);
+  await games.getByRole("button", { name: "Play Dead Run" }).click();
+
+  const summary = page.getByRole("dialog", { name: "The run ends" });
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText("Run ended", { exact: true })).toBeVisible();
+  await expect(summary).toHaveAccessibleDescription("This run has ended.");
+  await expect(summary.getByRole("heading", { name: "Why it ended" })).toBeVisible();
+  await expect(summary.getByText("Slain by a cave rat.")).toHaveCount(1);
+  await expect(summary).toContainText("Level 2 · 110 XP · 2 insight");
+  await expect(summary).toContainText("0 kills · 12 turns · day 1");
+
+  const actions = summary.getByRole("region", { name: "Last 10 play-log entries" });
+  const actionItems = actions.getByRole("listitem");
+  await expect(actionItems).toHaveCount(10);
+  await expect(actionItems.first()).toContainText("T3");
+  await expect(actionItems.first()).toContainText("Study the desk");
+  await expect(actionItems.last()).toContainText("T12");
+  await expect(actionItems.last()).toContainText("Dialogue: I will find it.");
+  await expect(actions).not.toContainText("Pick up Field ration");
+  await expectNoHorizontalOverflow(page);
+
+  await page.keyboard.press("Escape");
+  await expect(games).toBeVisible();
+  await expect(games.getByTestId("game-slot")).toHaveCount(0);
 });
 
 test("the first cave encounter can be attacked with a thrown stone", async ({ page }) => {

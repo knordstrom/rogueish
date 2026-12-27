@@ -325,8 +325,11 @@ panel shows both the stage name and the exact value.
 
 ### Death
 
-When HP reaches 0, the run ends. The summary shows the cause, level, XP, insight, kills, turns, and
-day. The active slot and its save are cleared; your other slots are untouched. If the save service
+When HP reaches 0, the run ends and the run-end summary opens. It starts with what happened — a
+neutral opening for a death — and a **Why it ended** reason giving the death cause. It also shows
+level, XP, insight, kills, turns, and day, then the last 10 entries from the saved Play log in
+chronological order with their turns (fewer if the run was shorter, or an empty state if there are
+none). The active slot and its save are cleared; your other slots are untouched. If the save service
 could not confirm the clear, the summary reports that error. Choose **New game** to start again.
 
 ## Pack and equipment
@@ -507,7 +510,11 @@ automatically when their prerequisites are met, but they are not required for th
 
 At the Resonator the Hollow Warden asks what the Current should become. With all six parts in hand,
 choose **Bind** or **Seal**. Both endings consume the six parts, set their ending flag, clear the run,
-and show an ending summary. The epilogue varies by ending, calling, and completed side quests.
+and show the run-end summary. It starts with the ending epilogue, which varies by ending, calling, and
+completed side quests, and a **Why it ended** reason naming the Bind or Seal choice. The summary also
+shows level, XP, insight, kills, turns, and day, followed by the last 10 Play log entries in
+chronological order with their turns (fewer if the run was shorter, or an empty state if there are
+none).
 
 Town NPCs and the first-cave scout offer side quests through dialogue. Side quests are not automatic:
 talk to the person and accept the quest.
