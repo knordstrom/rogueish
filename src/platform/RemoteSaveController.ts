@@ -9,6 +9,7 @@ import { isSaveApiError } from "./api";
 import type { RemoteApi } from "./api";
 import {
   clearActiveSlotId,
+  clearPlayerKey,
   generatePlayerKey,
   loadActiveSlotId,
   loadPlayerKey,
@@ -27,12 +28,32 @@ import {
   saveLocalTail,
 } from "./localSave";
 import type { CachedSnapshot } from "./localSave";
+import {
+  clearPlayerDeletionMarker,
+  loadPlayerDeletionMarker,
+  newPlayerDeletionAttemptId,
+  parsePlayerDeletionMessage,
+  PLAYER_DELETION_CHANNEL,
+  PLAYER_DELETION_MARKER_KEY,
+  storePlayerDeletionMarker,
+} from "./playerDeletion";
+import type { PlayerDeletionMessage } from "./playerDeletion";
 import { createSave, parseSave } from "./saveFormat";
 import type { CurrentSave } from "./saveFormat";
 
 const AUTOSAVE_DELAY_MS = 300;
+const UNCONFIRMED_DELETION_ERROR =
+  "Player deletion could not be confirmed. Check again when the save service is reachable.";
+const DELETION_CLEANUP_ERROR =
+  "The server deletion is confirmed, but local cleanup could not finish. Check deletion status to retry.";
+const DELETION_STOPPED_MESSAGE = "Your data was not deleted. You can try again.";
 
 export type RemoteSaveStatus = "connecting" | "saved" | "saving" | "paused" | "offline";
+
+export type PlayerDeletionState =
+  | { status: "pending" }
+  | { status: "unconfirmed" }
+  | { status: "deleted"; playerId: string | null };
 
 export interface RemoteSaveState {
   game: GameState | null;
@@ -54,6 +75,12 @@ export interface RemoteSaveState {
   legacyImportAvailable: boolean;
   connected: boolean;
   runSummary: RunSummary | null;
+  /**
+   * The player-deletion state machine. A pending or unconfirmed state blocks play and writes
+   * until the server-side outcome is known; `deleted` is the confirmed success state that offers
+   * a fresh identity.
+   */
+  playerDeletion: PlayerDeletionState | null;
 }
 
 export interface RemoteSaveOptions {
@@ -88,6 +115,7 @@ const INITIAL_STATE: RemoteSaveState = {
   legacyImportAvailable: false,
   connected: false,
   runSummary: null,
+  playerDeletion: null,
 };
 
 function errorMessage(error: unknown): string {
@@ -129,6 +157,8 @@ export class RemoteSaveController {
   private heartbeatTimer: number | null = null;
   private heartbeatInFlight = false;
   private deathInProgress = false;
+  private deletionChannel: BroadcastChannel | null = null;
+  private ownDeletionAttemptId: string | null = null;
 
   constructor(options: RemoteSaveOptions) {
     this.api = options.api;
@@ -154,6 +184,7 @@ export class RemoteSaveController {
     }
 
     this.started = true;
+    this.listenForPlayerDeletion();
     void this.connect();
   }
 
@@ -162,6 +193,9 @@ export class RemoteSaveController {
     this.activeEpoch += 1;
     this.clearSaveTimer();
     this.stopHeartbeat();
+    this.deletionChannel?.close();
+    this.deletionChannel = null;
+    window.removeEventListener("storage", this.handlePlayerDeletionStorage);
     this.listeners.clear();
   }
 
@@ -186,6 +220,290 @@ export class RemoteSaveController {
     });
   }
 
+  private listenForPlayerDeletion(): void {
+    if (typeof BroadcastChannel !== "undefined") {
+      this.deletionChannel = new BroadcastChannel(PLAYER_DELETION_CHANNEL);
+      this.deletionChannel.onmessage = (event: MessageEvent<unknown>) => {
+        const message = parsePlayerDeletionMessage(event.data);
+
+        if (message) {
+          this.handlePlayerDeletionMessage(message);
+        }
+      };
+    }
+
+    window.addEventListener("storage", this.handlePlayerDeletionStorage);
+  }
+
+  private handlePlayerDeletionStorage = (event: StorageEvent): void => {
+    if (event.key !== PLAYER_DELETION_MARKER_KEY) {
+      return;
+    }
+
+    if (event.newValue !== null) {
+      const marker = loadPlayerDeletionMarker();
+
+      if (marker?.playerKey) {
+        this.handlePlayerDeletionMessage({
+          type: "started",
+          playerKey: marker.playerKey,
+          attemptId: marker.attemptId,
+        });
+      }
+
+      return;
+    }
+
+    if (
+      this.state.playerDeletion?.status === "pending" ||
+      this.state.playerDeletion?.status === "unconfirmed"
+    ) {
+      void this.resolvePlayerDeletion();
+    }
+  };
+
+  private deletionMessageMatchesPlayer(playerKey: string): boolean {
+    if (!playerKey) {
+      return false;
+    }
+
+    if (loadPlayerDeletionMarker()?.playerKey === playerKey) {
+      return true;
+    }
+
+    const current = this.state.playerKey || loadPlayerKey() || "";
+    return current.length === 0 || current === playerKey;
+  }
+
+  private handlePlayerDeletionMessage(message: PlayerDeletionMessage): void {
+    if (!this.deletionMessageMatchesPlayer(message.playerKey)) {
+      return;
+    }
+
+    if (this.state.playerDeletion?.status === "deleted") {
+      return;
+    }
+
+    if (message.type === "started") {
+      this.adoptExternalDeletionPending(message.playerKey);
+      return;
+    }
+
+    if (message.type === "unconfirmed") {
+      this.adoptExternalDeletionPending(message.playerKey);
+      this.update({
+        playerDeletion: { status: "unconfirmed" },
+        gamesOpen: true,
+        tail: null,
+        runSummary: null,
+        connected: false,
+        status: "offline",
+        error: message.error ?? UNCONFIRMED_DELETION_ERROR,
+      });
+      return;
+    }
+
+    if (message.type === "committed") {
+      void this.completeDeletedPlayer(
+        message.playerKey,
+        message.playerId ?? null,
+        message.attemptId,
+        false,
+      );
+      return;
+    }
+
+    this.handleExternalDeletionAborted();
+  }
+
+  private adoptExternalDeletionPending(playerKey: string): void {
+    if (
+      this.state.playerDeletion?.status === "deleted" ||
+      this.state.playerDeletion?.status === "pending"
+    ) {
+      return;
+    }
+
+    const current = this.state.playerKey || loadPlayerKey() || "";
+
+    if (current && current !== playerKey) {
+      return;
+    }
+
+    this.activeEpoch += 1;
+    this.actionLock = false;
+    this.clearSaveTimer();
+    this.stopHeartbeat();
+    this.dirtyGame = null;
+    this.failedSave = null;
+    this.update({
+      playerKey: playerKey || this.state.playerKey,
+      game: null,
+      slots: [],
+      lease: null,
+      activeSlotId: null,
+      activeLabel: null,
+      revision: null,
+      fencingToken: null,
+      limits: null,
+      tail: null,
+      legacyImportAvailable: false,
+      runSummary: null,
+      playerDeletion: { status: "pending" },
+      gamesOpen: true,
+      busy: false,
+      error: null,
+      pauseReason: null,
+      connected: false,
+      status: "saved",
+    });
+  }
+
+  private blockForPendingPlayerDeletionMarker(): boolean {
+    const marker = loadPlayerDeletionMarker();
+
+    if (!marker) {
+      return false;
+    }
+
+    if (this.state.playerDeletion) {
+      return true;
+    }
+
+    if (this.ownDeletionAttemptId && marker.attemptId === this.ownDeletionAttemptId) {
+      return true;
+    }
+
+    const playerKey = marker.playerKey || loadPlayerKey() || "";
+
+    if (!playerKey) {
+      return true;
+    }
+
+    if (this.state.playerKey && this.state.playerKey !== playerKey) {
+      return false;
+    }
+
+    this.adoptExternalDeletionPending(playerKey);
+    return true;
+  }
+
+  private handleExternalDeletionAborted(): void {
+    if (!this.state.playerDeletion || this.state.playerDeletion.status === "deleted") {
+      return;
+    }
+
+    this.ownDeletionAttemptId = null;
+    this.update({
+      playerDeletion: null,
+      error: null,
+      busy: false,
+      connected: false,
+      status: "connecting",
+    });
+    void this.connect();
+  }
+
+  private broadcastPlayerDeletion(message: PlayerDeletionMessage): void {
+    this.deletionChannel?.postMessage(message);
+  }
+
+  private async resolvePlayerDeletionKey(
+    playerKey: string,
+  ): Promise<"deleted" | "alive" | "unreachable"> {
+    try {
+      await this.api.createSession(playerKey);
+      return "alive";
+    } catch (error) {
+      if (isSaveApiError(error) && error.code === "unknown_player") {
+        return "deleted";
+      }
+
+      return "unreachable";
+    }
+  }
+
+  private clearLocalPlayerIdentity(): void {
+    clearPlayerKey();
+    clearActiveSlotId();
+  }
+
+  private async completeDeletedPlayer(
+    playerKey: string,
+    playerId: string | null,
+    attemptId: string,
+    notify: boolean,
+  ): Promise<void> {
+    this.activeEpoch += 1;
+    this.clearSaveTimer();
+    this.stopHeartbeat();
+    this.dirtyGame = null;
+    this.failedSave = null;
+    this.actionLock = false;
+    this.ownDeletionAttemptId = null;
+
+    // Keep the marker and recovery code until every local cache is gone. A failed or
+    // interrupted cleanup must leave the persistent marker behind so the next load or
+    // status check resolves the deletion instead of rediscovering stale local data.
+    try {
+      await Promise.all([clearLocalGame({ strict: true }), clearLocalSyncCache({ strict: true })]);
+      this.clearLocalPlayerIdentity();
+      clearPlayerDeletionMarker();
+    } catch {
+      if (notify) {
+        this.broadcastPlayerDeletion({
+          type: "unconfirmed",
+          playerKey,
+          attemptId,
+          error: DELETION_CLEANUP_ERROR,
+        });
+      }
+      this.update({
+        playerDeletion: { status: "unconfirmed" },
+        gamesOpen: true,
+        tail: null,
+        runSummary: null,
+        connected: false,
+        status: "offline",
+        pauseReason: null,
+        error: DELETION_CLEANUP_ERROR,
+        busy: false,
+      });
+      return;
+    }
+
+    if (notify) {
+      this.broadcastPlayerDeletion({
+        type: "committed",
+        playerKey,
+        attemptId,
+        playerId,
+      });
+    }
+
+    this.update({
+      game: null,
+      slots: [],
+      lease: null,
+      activeSlotId: null,
+      activeLabel: null,
+      revision: null,
+      fencingToken: null,
+      limits: null,
+      playerKey: "",
+      status: "saved",
+      pauseReason: null,
+      busy: false,
+      gamesOpen: true,
+      error: null,
+      tail: null,
+      legacyImportAvailable: false,
+      connected: false,
+      runSummary: null,
+      playerDeletion: { status: "deleted", playerId },
+    });
+  }
+
   private async connect(): Promise<void> {
     if (this.connecting || this.stopped) {
       return;
@@ -194,11 +512,73 @@ export class RemoteSaveController {
     this.connecting = true;
     this.update({ status: "connecting", connected: false, error: null });
 
+    if (loadPlayerDeletionMarker()) {
+      this.update({ playerDeletion: { status: "pending" }, gamesOpen: true });
+    }
+
     try {
       const instance = await resolveClientInstanceId();
 
       if (this.stopped) {
         return;
+      }
+
+      const pendingDeletion = loadPlayerDeletionMarker();
+
+      if (pendingDeletion) {
+        const markerKey = pendingDeletion.playerKey || loadPlayerKey() || "";
+
+        if (!markerKey) {
+          this.update({
+            playerDeletion: { status: "unconfirmed" },
+            gamesOpen: true,
+            connected: false,
+            status: "offline",
+            error: UNCONFIRMED_DELETION_ERROR,
+          });
+          return;
+        }
+
+        this.update({ playerKey: markerKey });
+        const outcome = await this.resolvePlayerDeletionKey(markerKey);
+
+        if (this.stopped) {
+          return;
+        }
+
+        if (outcome === "deleted") {
+          await this.completeDeletedPlayer(markerKey, null, pendingDeletion.attemptId, true);
+          return;
+        }
+
+        if (outcome === "unreachable") {
+          this.broadcastPlayerDeletion({
+            type: "unconfirmed",
+            playerKey: markerKey,
+            attemptId: pendingDeletion.attemptId,
+            error: UNCONFIRMED_DELETION_ERROR,
+          });
+          this.update({
+            playerDeletion: { status: "unconfirmed" },
+            gamesOpen: true,
+            tail: null,
+            runSummary: null,
+            connected: false,
+            status: "offline",
+            error: UNCONFIRMED_DELETION_ERROR,
+            playerKey: markerKey,
+          });
+          return;
+        }
+
+        clearPlayerDeletionMarker();
+        this.broadcastPlayerDeletion({
+          type: "aborted",
+          playerKey: markerKey,
+          attemptId: pendingDeletion.attemptId,
+        });
+        this.update({ playerDeletion: null, error: null });
+        storePlayerKey(markerKey);
       }
 
       let key = loadPlayerKey();
@@ -331,7 +711,7 @@ export class RemoteSaveController {
   }
 
   reconnect(): void {
-    if (this.connecting || this.stopped || this.state.busy) {
+    if (this.connecting || this.stopped || this.state.busy || this.state.playerDeletion) {
       return;
     }
 
@@ -347,17 +727,19 @@ export class RemoteSaveController {
   }
 
   closeGames(): void {
-    if (!this.state.busy) {
+    if (!this.state.busy && !this.state.playerDeletion) {
       this.update({ gamesOpen: false });
     }
   }
 
   applyGame(updater: (current: GameState) => GameState): void {
     if (
+      this.blockForPendingPlayerDeletionMarker() ||
       !this.state.game ||
       !this.state.activeSlotId ||
       this.state.status === "paused" ||
       this.state.busy ||
+      this.state.playerDeletion ||
       this.state.gamesOpen ||
       this.state.tail
     ) {
@@ -467,7 +849,12 @@ export class RemoteSaveController {
   }
 
   private scheduleSave(): void {
-    if (this.stopped || this.actionLock || this.state.status === "paused") {
+    if (
+      this.stopped ||
+      this.actionLock ||
+      this.state.status === "paused" ||
+      this.blockForPendingPlayerDeletionMarker()
+    ) {
       return;
     }
 
@@ -483,7 +870,8 @@ export class RemoteSaveController {
       this.stopped ||
       this.actionLock ||
       this.state.status === "paused" ||
-      this.state.status === "offline"
+      this.state.status === "offline" ||
+      this.blockForPendingPlayerDeletionMarker()
     ) {
       return;
     }
@@ -525,6 +913,10 @@ export class RemoteSaveController {
   }
 
   private async performSave(game: GameState): Promise<void> {
+    if (this.blockForPendingPlayerDeletionMarker()) {
+      return;
+    }
+
     const slotId = this.state.activeSlotId;
     const revision = this.state.revision;
     const fencingToken = this.state.fencingToken;
@@ -603,6 +995,8 @@ export class RemoteSaveController {
   private async beginAction(): Promise<boolean> {
     if (
       this.state.busy ||
+      this.state.playerDeletion ||
+      this.blockForPendingPlayerDeletionMarker() ||
       this.state.status === "paused" ||
       this.state.status === "connecting" ||
       this.state.status === "offline"
@@ -743,6 +1137,7 @@ export class RemoteSaveController {
     if (
       this.heartbeatInFlight ||
       this.stopped ||
+      this.blockForPendingPlayerDeletionMarker() ||
       !this.state.activeSlotId ||
       this.state.status === "paused" ||
       this.state.status === "offline"
@@ -789,6 +1184,10 @@ export class RemoteSaveController {
       return;
     }
 
+    if (this.blockForPendingPlayerDeletionMarker()) {
+      return;
+    }
+
     const slotId = this.state.activeSlotId;
 
     if (!slotId) {
@@ -831,6 +1230,10 @@ export class RemoteSaveController {
 
   async saveNow(): Promise<void> {
     if (this.state.busy) {
+      return;
+    }
+
+    if (this.blockForPendingPlayerDeletionMarker()) {
       return;
     }
 
@@ -1102,7 +1505,223 @@ export class RemoteSaveController {
     }
   }
 
+  /**
+   * Permanently deletes the authenticated player's server data. A local intent marker is written
+   * before the request so a lost response, a failed session, or a reload can never silently revive
+   * the old recovery code. Every failure is reconciled through the session endpoint: a live
+   * player means the deletion did not commit, an unknown player means it did, and an unreachable
+   * service leaves an explicit unconfirmed state until a later check resolves it.
+   */
+  async deletePlayer(): Promise<void> {
+    if (this.state.busy || this.connecting || this.stopped) {
+      return;
+    }
+
+    if (!this.state.connected) {
+      this.update({ error: "Reconnect to the save service before deleting all player data." });
+      return;
+    }
+
+    this.actionLock = true;
+    this.clearSaveTimer();
+    this.stopHeartbeat();
+    this.update({ busy: true, error: null });
+
+    let outcome: "deleted" | "alive" | "unconfirmed" | "stopped" = "stopped";
+
+    try {
+      if (this.savePromise) {
+        await this.savePromise;
+      }
+
+      if (this.stopped) {
+        outcome = "stopped";
+        return;
+      }
+
+      const playerKey = this.state.playerKey || loadPlayerKey() || "";
+
+      if (!playerKey) {
+        this.update({ error: "The current recovery code is unavailable, so nothing was deleted." });
+        outcome = "alive";
+        return;
+      }
+
+      const attemptId = newPlayerDeletionAttemptId();
+      this.ownDeletionAttemptId = attemptId;
+      storePlayerDeletionMarker({ playerKey, attemptId });
+      this.broadcastPlayerDeletion({ type: "started", playerKey, attemptId });
+
+      try {
+        const response = await this.api.deletePlayer();
+        await this.completeDeletedPlayer(playerKey, response.playerId, attemptId, true);
+        outcome = "deleted";
+      } catch {
+        if (this.stopped) {
+          outcome = "stopped";
+          return;
+        }
+
+        const resolution = await this.resolvePlayerDeletionKey(playerKey);
+
+        if (this.stopped) {
+          outcome = "stopped";
+          return;
+        }
+
+        if (resolution === "deleted") {
+          await this.completeDeletedPlayer(playerKey, null, attemptId, true);
+          outcome = "deleted";
+        } else if (resolution === "alive") {
+          clearPlayerDeletionMarker();
+          this.ownDeletionAttemptId = null;
+          this.broadcastPlayerDeletion({ type: "aborted", playerKey, attemptId });
+          this.update({ error: DELETION_STOPPED_MESSAGE });
+          outcome = "alive";
+        } else {
+          this.broadcastPlayerDeletion({
+            type: "unconfirmed",
+            playerKey,
+            attemptId,
+            error: UNCONFIRMED_DELETION_ERROR,
+          });
+          this.update({
+            playerDeletion: { status: "unconfirmed" },
+            gamesOpen: true,
+            tail: null,
+            runSummary: null,
+            connected: false,
+            status: "offline",
+            pauseReason: null,
+            error: UNCONFIRMED_DELETION_ERROR,
+            busy: false,
+          });
+          outcome = "unconfirmed";
+        }
+      }
+    } catch (error) {
+      if (!this.stopped) {
+        this.update({ error: errorMessage(error) });
+      }
+      outcome = "alive";
+    } finally {
+      if (outcome === "alive" || outcome === "stopped") {
+        this.actionLock = false;
+        this.finishAction();
+      } else {
+        this.actionLock = false;
+      }
+    }
+  }
+
+  /**
+   * Re-checks an ambiguous deletion with the retained recovery code. The session endpoint reports
+   * whether the player still exists without requiring a session. If it is gone, local data is
+   * cleared and the success state is shown; if it still exists, the marker is cleared and play is
+   * restored; if the service is still unreachable, the explicit unconfirmed state remains.
+   */
+  async resolvePlayerDeletion(): Promise<void> {
+    if (this.state.busy || this.connecting || this.stopped) {
+      return;
+    }
+
+    const deletion = this.state.playerDeletion;
+
+    if (!deletion || deletion.status === "deleted") {
+      return;
+    }
+
+    const marker = loadPlayerDeletionMarker();
+
+    if (deletion.status === "pending" && marker) {
+      return;
+    }
+
+    const playerKey = marker?.playerKey || this.state.playerKey || loadPlayerKey() || "";
+
+    if (!playerKey) {
+      return;
+    }
+
+    this.update({ busy: true, error: null });
+
+    try {
+      const resolution = await this.resolvePlayerDeletionKey(playerKey);
+
+      if (this.stopped) {
+        return;
+      }
+
+      if (resolution === "deleted") {
+        await this.completeDeletedPlayer(playerKey, null, marker?.attemptId ?? "", true);
+      } else if (resolution === "alive") {
+        clearPlayerDeletionMarker();
+        this.ownDeletionAttemptId = null;
+        this.broadcastPlayerDeletion({
+          type: "aborted",
+          playerKey,
+          attemptId: marker?.attemptId ?? "",
+        });
+        this.update({ playerDeletion: null, error: null });
+        await this.connect();
+      } else {
+        this.update({
+          playerDeletion: { status: "unconfirmed" },
+          gamesOpen: true,
+          tail: null,
+          runSummary: null,
+          connected: false,
+          status: "offline",
+          error: UNCONFIRMED_DELETION_ERROR,
+        });
+      }
+    } finally {
+      this.update({ busy: false });
+    }
+  }
+
+  /**
+   * Registers a brand-new player after a confirmed deletion. The key is created by the normal
+   * connect flow because deletePlayer removed the stored one, so the fresh identity can never
+   * point at the deleted player's rows or reuse the invalidated recovery code.
+   */
+  async continueWithFreshIdentity(): Promise<void> {
+    if (
+      this.state.playerDeletion?.status !== "deleted" ||
+      this.state.busy ||
+      this.connecting ||
+      this.stopped
+    ) {
+      return;
+    }
+
+    this.update({ busy: true, error: null });
+
+    try {
+      await this.connect();
+
+      if (this.stopped) {
+        return;
+      }
+
+      if (this.state.connected) {
+        this.update({ playerDeletion: null, gamesOpen: true });
+      }
+    } finally {
+      this.update({ busy: false });
+    }
+  }
+
   async useRecoveryCode(code: string): Promise<void> {
+    if (this.state.playerDeletion) {
+      this.update({ error: "Continue with a new identity before using a recovery code." });
+      return;
+    }
+
+    if (this.blockForPendingPlayerDeletionMarker()) {
+      return;
+    }
+
     if (this.state.busy || this.state.activeSlotId) {
       this.update({ error: "Park the current run before changing the recovery code." });
       return;
@@ -1193,7 +1812,7 @@ export class RemoteSaveController {
   async saveTailAsNewSlot(): Promise<void> {
     const tail = this.state.tail;
 
-    if (!tail || this.state.busy) {
+    if (!tail || this.state.busy || this.blockForPendingPlayerDeletionMarker()) {
       return;
     }
 

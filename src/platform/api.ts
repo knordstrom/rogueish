@@ -5,6 +5,7 @@ import type {
   CreateGameResponse,
   DeleteGameRequest,
   DeleteGameResponse,
+  DeletePlayerResponse,
   LeaseRequest,
   LeaseResponse,
   ListGamesResponse,
@@ -173,6 +174,16 @@ export async function deleteGame(
   );
 }
 
+/**
+ * Deletes the authenticated player and every server row that belongs to it, and clears the
+ * session cookie. This deliberately sends one request with no idempotency key: the server deletes
+ * the idempotency records and session along with the player, so an automatic retry cannot be
+ * authenticated and must not be attempted. The caller decides whether the failure is ambiguous.
+ */
+export async function deletePlayer(): Promise<DeletePlayerResponse> {
+  return request<DeletePlayerResponse>("/v1/player", { method: "DELETE" });
+}
+
 export async function leaseGame(
   id: string,
   body: LeaseRequest,
@@ -205,6 +216,7 @@ export interface RemoteApi {
   loadGame: typeof loadGame;
   saveGame: typeof saveGame;
   deleteGame: typeof deleteGame;
+  deletePlayer: typeof deletePlayer;
   leaseGame: typeof leaseGame;
   switchGame: typeof switchGame;
 }
@@ -217,6 +229,7 @@ export const browserApi: RemoteApi = {
   loadGame,
   saveGame,
   deleteGame,
+  deletePlayer,
   leaseGame,
   switchGame,
 };

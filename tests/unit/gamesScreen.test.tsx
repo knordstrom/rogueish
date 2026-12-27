@@ -35,6 +35,9 @@ const callbacks = () => ({
   onPlay: vi.fn(),
   onPark: vi.fn(),
   onDelete: vi.fn(),
+  onDeletePlayer: vi.fn(),
+  onContinueAfterDeletion: vi.fn(),
+  onResolvePlayerDeletion: vi.fn(),
   onUseRecoveryCode: vi.fn(),
   onImportLocalSave: vi.fn(),
   onReconnect: vi.fn(),
@@ -54,6 +57,7 @@ function renderGames(overrides: Partial<React.ComponentProps<typeof GamesScreen>
       busy={false}
       error={null}
       legacyImportAvailable={false}
+      playerDeletion={null}
       {...handlers}
       {...overrides}
     />,
@@ -172,6 +176,7 @@ describe("GamesScreen focus management", () => {
         busy={busy}
         error={null}
         legacyImportAvailable={false}
+        playerDeletion={null}
         {...handlers}
         onClose={() => {
           handlers.onClose();
@@ -212,6 +217,7 @@ describe("GamesScreen focus management", () => {
       status: "saved" as RemoteSaveStatus,
       error: null,
       legacyImportAvailable: false,
+      playerDeletion: null,
       ...callbacks(),
     };
     const { rerender } = render(<GamesScreen {...props} busy={false} />);
@@ -240,6 +246,188 @@ describe("GamesScreen focus management", () => {
     await user.keyboard("{Escape}");
     expect(handlers.onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+  });
+});
+
+describe("GamesScreen delete-all player data", () => {
+  function renderLive(overrides: Partial<React.ComponentProps<typeof GamesScreen>> = {}) {
+    const handlers = callbacks();
+    const props: React.ComponentProps<typeof GamesScreen> = {
+      slots: [baseSlot],
+      lease: null,
+      limits,
+      activeSlotId: null,
+      currentClientInstanceId: "tab-mine",
+      playerKey: "recovery-code",
+      status: "saved",
+      busy: false,
+      error: null,
+      legacyImportAvailable: false,
+      playerDeletion: null,
+      ...handlers,
+      ...overrides,
+    };
+    const view = render(<GamesScreen {...props} />);
+    return { handlers, props, view };
+  }
+
+  it("requires an explicit confirmation, focuses Cancel, traps focus, and cancels safely", async () => {
+    const user = userEvent.setup();
+    const { handlers } = renderLive();
+    const gamesDialog = screen.getByRole("dialog", { name: "Games" });
+    const danger = screen.getByRole("button", { name: "Delete all player data" });
+
+    expect(screen.getByRole("heading", { name: "Danger zone" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Delete all player data?" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(danger);
+
+    const confirm = screen.getByRole("dialog", { name: "Delete all player data?" });
+    expect(confirm).toHaveAccessibleDescription(/all game slots/);
+    expect(confirm).toHaveAccessibleDescription(/not the same as deleting one slot/);
+    expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(gamesDialog).toHaveAttribute("inert");
+    expect(gamesDialog).toHaveAttribute("aria-hidden", "true");
+
+    await expectDialogFocusTrap(confirm, user);
+    await user.keyboard("{Escape}");
+
+    expect(
+      screen.queryByRole("dialog", { name: "Delete all player data?" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+    expect(gamesDialog).not.toHaveAttribute("inert");
+    expect(gamesDialog).not.toHaveAttribute("aria-hidden");
+    await waitFor(() => expect(danger).toHaveFocus());
+    expect(handlers.onDeletePlayer).not.toHaveBeenCalled();
+    expect(handlers.onDelete).not.toHaveBeenCalled();
+    expect(handlers.onClose).not.toHaveBeenCalled();
+  });
+
+  it("routes confirmation once and shows busy and error states in the confirmation", async () => {
+    const user = userEvent.setup();
+    const { handlers, props, view } = renderLive();
+
+    await user.click(screen.getByRole("button", { name: "Delete all player data" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete all player data?" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete all data permanently" }));
+
+    expect(handlers.onDeletePlayer).toHaveBeenCalledOnce();
+    expect(handlers.onDelete).not.toHaveBeenCalled();
+
+    view.rerender(<GamesScreen {...props} busy />);
+
+    expect(
+      within(confirm).getByRole("button", { name: "Deleting all player data..." }),
+    ).toBeDisabled();
+    expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Delete all player data?" })).toBeInTheDocument();
+
+    view.rerender(<GamesScreen {...props} error="The save service is unreachable." />);
+
+    expect(within(confirm).getByRole("alert")).toHaveTextContent(
+      "The save service is unreachable.",
+    );
+    expect(
+      within(confirm).getByRole("button", { name: "Delete all data permanently" }),
+    ).toBeEnabled();
+    expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(handlers.onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows a success state that invalidates the old code and continues with a fresh identity", async () => {
+    const user = userEvent.setup();
+    const { handlers, props, view } = renderLive();
+
+    await user.click(screen.getByRole("button", { name: "Delete all player data" }));
+    expect(screen.getByRole("dialog", { name: "Delete all player data?" })).toBeInTheDocument();
+
+    view.rerender(
+      <GamesScreen {...props} playerDeletion={{ status: "deleted", playerId: "player-1" }} />,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Delete all player data?" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("heading", { name: "All player data deleted" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/old recovery code is invalid/i);
+    expect(
+      screen.queryByRole("button", { name: "Delete all player data" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Run" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("player-key")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New game" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue with a new identity" })).toHaveFocus(),
+    );
+    expect(handlers.onContinueAfterDeletion).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Continue with a new identity" }));
+
+    expect(handlers.onContinueAfterDeletion).toHaveBeenCalledOnce();
+    expect(handlers.onDeletePlayer).not.toHaveBeenCalled();
+  });
+
+  it("shows continuing busy and error states after deletion", () => {
+    const { props, view } = renderLive({
+      playerDeletion: { status: "deleted", playerId: null },
+    });
+
+    view.rerender(<GamesScreen {...props} busy error="The save service is unreachable." />);
+
+    expect(screen.getByRole("button", { name: "Creating a new identity..." })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("The save service is unreachable.");
+  });
+
+  it("shows an explicit unconfirmed state and lets the player check again", async () => {
+    const user = userEvent.setup();
+    const { handlers } = renderLive({
+      playerDeletion: { status: "unconfirmed" },
+      error:
+        "Player deletion could not be confirmed. Check again when the save service is reachable.",
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Deletion could not be confirmed" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/will not be registered again/);
+    expect(screen.getByRole("status")).toHaveTextContent(/local saves will not be imported/);
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with a new identity" }),
+    ).not.toBeInTheDocument();
+    const check = screen.getByRole("button", { name: "Check deletion status" });
+    expect(check).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not be confirmed/);
+
+    await user.click(check);
+
+    expect(handlers.onResolvePlayerDeletion).toHaveBeenCalledOnce();
+    expect(handlers.onContinueAfterDeletion).not.toHaveBeenCalled();
+  });
+
+  it("shows another tab's pending deletion without offering an action", () => {
+    renderLive({ playerDeletion: { status: "pending" } });
+
+    expect(screen.getByRole("heading", { name: "Deletion in progress" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Another tab started deleting/);
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check deletion status" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with a new identity" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("disables the danger-zone action while offline", () => {
+    renderLive({ status: "offline", playerKey: "" });
+
+    expect(screen.getByRole("button", { name: "Delete all player data" })).toBeDisabled();
   });
 });
 

@@ -28,6 +28,10 @@ export function storePlayerKey(key: string): void {
   window.localStorage.setItem(PLAYER_KEY_STORAGE, key);
 }
 
+export function clearPlayerKey(): void {
+  window.localStorage.removeItem(PLAYER_KEY_STORAGE);
+}
+
 export function getOrCreatePlayerKey(): string {
   const existing = loadPlayerKey();
 

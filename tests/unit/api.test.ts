@@ -6,6 +6,7 @@ import {
   createGame,
   createSession,
   deleteGame,
+  deletePlayer,
   getGames,
   isSaveApiError,
   leaseGame,
@@ -120,6 +121,59 @@ describe("browser save API", () => {
       key: "unit-test-player-code-0123456789abcdef0123456789abcdef",
     });
     expect(browserApi.getGames).toBeTypeOf("function");
+  });
+
+  it("deletes the player with credentials and without an idempotency retry key", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse(200, { deleted: true, playerId: "player-1" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await deletePlayer();
+
+    expect(result).toEqual({ deleted: true, playerId: "player-1" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [input, init] = fetchMock.mock.calls[0]!;
+    const request = requestInfo(input, init);
+    expect(request).toMatchObject({
+      url: "/v1/player",
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    expect(request.headers.has(IDEMPOTENCY_HEADER)).toBe(false);
+    expect(browserApi.deletePlayer).toBeTypeOf("function");
+  });
+
+  it("does not retry a delete-player failure and maps a 401 session error", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse(401, {
+        error: "A session is required.",
+        code: "unauthenticated",
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await deletePlayer().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SaveApiError);
+    expect(error).toMatchObject({
+      statusCode: 401,
+      code: "unauthenticated",
+      message: "A session is required.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports an unreachable delete-player service after one attempt", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError("offline");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await deletePlayer().catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: "network_error", statusCode: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("maps structured errors and does not retry them", async () => {

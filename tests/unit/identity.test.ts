@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearActiveSlotId,
+  clearPlayerKey,
   closeTabIdentityChannel,
   generatePlayerKey,
   getOrCreatePlayerKey,
@@ -30,6 +31,9 @@ describe("player identity", () => {
     expect(loadPlayerKey()).toBeNull();
     storePlayerKey(first);
     expect(loadPlayerKey()).toBe(first);
+    clearPlayerKey();
+    expect(loadPlayerKey()).toBeNull();
+    storePlayerKey(first);
 
     window.localStorage.clear();
     const created = getOrCreatePlayerKey();

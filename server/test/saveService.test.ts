@@ -14,7 +14,7 @@ import {
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
-import type { SaveEnvelope, SlotSummary } from "@rogueish/shared";
+import type { DeletePlayerResponse, SaveEnvelope, SlotSummary } from "@rogueish/shared";
 import { buildApp } from "../src/app.js";
 
 type App = ReturnType<typeof buildApp>;
@@ -984,6 +984,246 @@ describe("delete and atomic switch", () => {
       payload: { fromSlotId: null, clientInstanceId: instance },
     });
     expect(missingTarget.statusCode).toBe(404);
+  });
+});
+
+describe("player deletion", () => {
+  it("deletes the authenticated player, cascades every dependent row, and clears the cookie", async () => {
+    const { app, dbPath } = testApp();
+    const client = await register(app);
+    const recovery = await recoverySession(app, client.key);
+    const other = await register(app);
+    const slot = await createSlot(app, client, { label: "Doomed" });
+    const otherSlot = await createSlot(app, other, { label: "Kept" });
+    const instance = randomUUID();
+    const lease = await acquire(app, client, slot.id, instance);
+    const token = (lease.body.lease as { fencingToken: number }).fencingToken;
+    expect((await save(app, client, slot.id, instance, token, 1)).statusCode).toBe(200);
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: { cookie: client.cookie, origin: "http://localhost" },
+    });
+
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json<DeletePlayerResponse>()).toEqual({
+      deleted: true,
+      playerId: client.playerId,
+    });
+    const setCookie = deleted.headers["set-cookie"];
+    const cookieHeader = Array.isArray(setCookie) ? setCookie[0] : setCookie;
+    expect(cookieHeader).toContain("rogueish_session=;");
+    expect(cookieHeader).toContain("Max-Age=0");
+
+    const database = new DatabaseSync(dbPath);
+    const ownedRows = (table: string, column: string): number =>
+      (
+        database
+          .prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE ${column} = ?`)
+          .get(client.playerId) as { count: number }
+      ).count;
+
+    expect(ownedRows("players", "id")).toBe(0);
+    expect(ownedRows("sessions", "player_id")).toBe(0);
+    expect(ownedRows("slots", "player_id")).toBe(0);
+    expect(ownedRows("leases", "player_id")).toBe(0);
+    expect(ownedRows("idempotency", "player_id")).toBe(0);
+    const otherSlots = database
+      .prepare("SELECT id FROM slots WHERE player_id = ?")
+      .all(other.playerId) as Array<{ id: string }>;
+    const otherSessions = database
+      .prepare("SELECT token_hash FROM sessions WHERE player_id = ?")
+      .all(other.playerId) as Array<{ token_hash: string }>;
+    database.close();
+    expect(otherSlots.map((row) => row.id)).toEqual([otherSlot.id]);
+    expect(otherSessions).toHaveLength(1);
+
+    const stale = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(client),
+    });
+    expect(stale.statusCode).toBe(401);
+    const recoveredStale = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(recovery),
+    });
+    expect(recoveredStale.statusCode).toBe(401);
+    const intact = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(other),
+    });
+    expect(intact.json<{ slots: SlotSummary[] }>().slots.map((item) => item.id)).toEqual([
+      otherSlot.id,
+    ]);
+  });
+
+  it("rejects a stale session after deletion and lets the old key register a fresh player", async () => {
+    const { app } = testApp();
+    const key = randomBytes(32).toString("base64url");
+    const client = await register(app, key);
+    const oldSlot = await createSlot(app, client, { label: "Old" });
+    const idempotency = randomUUID();
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: auth(client, idempotency),
+    });
+    expect(deleted.statusCode).toBe(200);
+
+    const recovery = await app.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: { key },
+    });
+    expect(recovery.statusCode).toBe(401);
+
+    const fresh = await register(app, key);
+    expect(fresh.playerId).not.toBe(client.playerId);
+    expect(fresh.cookie).not.toBe(client.cookie);
+
+    const freshList = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(fresh),
+    });
+    expect(freshList.json<{ slots: SlotSummary[] }>().slots).toHaveLength(0);
+
+    const staleRetry = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: auth(client, idempotency),
+    });
+    expect(staleRetry.statusCode).toBe(401);
+    expect(staleRetry.json()).toMatchObject({ code: "unauthenticated" });
+
+    const freshSlot = await createSlot(app, fresh, { label: "Fresh" });
+    const oldLoad = await app.inject({
+      method: "GET",
+      url: `/v1/games/${oldSlot.id}`,
+      headers: auth(fresh),
+    });
+    expect(oldLoad.statusCode).toBe(404);
+
+    const staleWithoutReplay = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: auth(client, randomUUID()),
+    });
+    expect(staleWithoutReplay.statusCode).toBe(401);
+
+    const survived = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(fresh),
+    });
+    expect(survived.json<{ slots: SlotSummary[] }>().slots.map((item) => item.id)).toEqual([
+      freshSlot.id,
+    ]);
+  });
+
+  it("requires a session and a trusted origin, leaving the data intact when refused", async () => {
+    const { app } = testApp();
+    const client = await register(app);
+    const slot = await createSlot(app, client);
+
+    const anonymous = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: { origin: "http://localhost" },
+    });
+    expect(anonymous.statusCode).toBe(401);
+
+    const foreign = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: { ...auth(client, randomUUID()), origin: "https://evil.example" },
+    });
+    expect(foreign.statusCode).toBe(403);
+    expect(foreign.json()).toMatchObject({ code: "invalid_origin" });
+
+    const malformed = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: { ...auth(client, randomUUID()), origin: "not a url" },
+    });
+    expect(malformed.statusCode).toBe(403);
+
+    const wrongScheme = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: { ...auth(client, randomUUID()), origin: "file:///tmp/player" },
+    });
+    expect(wrongScheme.statusCode).toBe(403);
+
+    const badJson = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: {
+        ...auth(client, randomUUID()),
+        origin: "http://localhost",
+        "content-type": "application/json",
+      },
+      payload: "{not json",
+    });
+    expect(badJson.statusCode).toBe(400);
+
+    const intact = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(client),
+    });
+    expect(intact.statusCode).toBe(200);
+    expect(intact.json<{ slots: SlotSummary[] }>().slots.map((item) => item.id)).toEqual([slot.id]);
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: "/v1/player",
+      headers: {
+        ...auth(client, randomUUID()),
+        host: "127.0.0.1:3100",
+        origin: "http://localhost:5173",
+        "content-type": "application/json",
+      },
+    });
+    expect(deleted.statusCode).toBe(200);
+  });
+
+  it("deletes only the authenticated player even when another player id is supplied", async () => {
+    const { app } = testApp();
+    const attacker = await register(app);
+    const victim = await register(app);
+    const victimSlot = await createSlot(app, victim);
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/v1/player?playerId=${victim.playerId}`,
+      headers: auth(attacker, randomUUID()),
+      payload: { playerId: victim.playerId },
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json<DeletePlayerResponse>().playerId).toBe(attacker.playerId);
+
+    const attackerList = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(attacker),
+    });
+    expect(attackerList.statusCode).toBe(401);
+
+    const victimList = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(victim),
+    });
+    expect(victimList.statusCode).toBe(200);
+    expect(victimList.json<{ slots: SlotSummary[] }>().slots.map((item) => item.id)).toEqual([
+      victimSlot.id,
+    ]);
   });
 });
 

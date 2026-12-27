@@ -456,7 +456,10 @@ Playing elsewhere, Leased, or Idle. The slot count and its limit are shown at th
 | **New game** | Creates a new server-backed slot after the character wizard. |
 | **Play** | Loads that slot. If another slot is active, the game saves it and switches to the new one. |
 | **Park** | Confirms the active save, releases the slot, and returns to the Games screen. |
-| **Delete** | Deletes a slot. |
+| **Delete** | Deletes one slot. |
+| **Delete all player data** | Opens the danger-zone confirmation and, if confirmed, permanently deletes the player, every slot, and the recovery code. |
+| **Check deletion status** | After an unconfirmed deletion, checks whether the server still knows the recovery code and resolves the pending deletion. |
+| **Continue with a new identity** | After a confirmed deletion, registers a fresh player and recovery code. |
 | **Take over** | Starts a slot shown as Playing elsewhere, taking the play lease from another browser. |
 | **Copy code** | Copies your player recovery code. |
 | **Use a recovery code** | Switches to the player identified by a recovery code; park the active run first. |
@@ -469,6 +472,68 @@ Playing elsewhere, Leased, or Idle. The slot count and its limit are shown at th
   in another browser to reach the same slots.
 - **Abandon** in the top bar deletes the current server slot if the active lease and revision still
   match. It is the deliberate way to discard a live run.
+
+### Delete all player data
+
+Use **Games → Danger zone → Delete all player data** to permanently erase the player from the save
+service. The **Delete** action on a slot card removes only that one slot. **Delete all player data**
+removes the player, every slot (including the active run), its leases, sessions, and server-side
+save records. That includes the recovery code, so the old code cannot restore anything afterward.
+
+1. Open **Games** and choose **Delete all player data** in the **Danger zone**.
+2. In the **Delete all player data?** dialog, choose **Delete all data permanently**. Choose
+   **Cancel** or press **Escape** to keep everything.
+3. Wait for the server to confirm. The Games dialog then reports **All player data deleted** and
+   that the old recovery code is invalid.
+4. Choose **Continue with a new identity** to register a fresh player and receive a new recovery
+   code. The Games list is empty and ready for a new run.
+
+While the request is running, the confirmation dialog shows **Deleting all player data...** and its
+controls are disabled. Before sending the delete request, the client saves a local
+deletion-pending marker and pauses autosave, heartbeat, and other writes. Other open tabs for the
+same player receive the same pending state, pause writes, and show **Deletion in progress** so
+their old in-memory run or tail cannot overwrite the deletion. The danger-zone action is
+unavailable while the client is offline or still connecting.
+
+If the delete request does not receive a clear confirmation, the client asks the session endpoint
+whether the retained recovery code still belongs to a player:
+
+- **Player still exists:** the deletion did not commit. The marker is cleared, the confirmation
+  dialog shows **Your data was not deleted. You can try again.**, and you can retry or cancel.
+- **Recovery code is unknown:** the server deletion committed even though its response was lost.
+  The client treats the deletion as confirmed, clears all local data, and shows **All player data
+  deleted**.
+- **Save service still unreachable:** the Games dialog shows **Deletion could not be confirmed**.
+  Play and writes stay paused, and the stored recovery code is held back. Choose **Check deletion
+  status** to try again.
+
+The client waits for the local save and cache cleanup to finish before it removes the recovery code
+or the deletion marker. If that cleanup fails after the server has already deleted the player, the
+dialog stays on **Deletion could not be confirmed** rather than reporting success; **Check deletion
+status** retries the local cleanup.
+
+A reload with a pending marker follows the same resolution before anything else. It does not
+register the old recovery code again and does not import an older local save while the outcome is
+unknown. If the player is gone it clears local data and shows the success state; if the player
+still exists it resumes the normal connection; if the service is still unreachable it stays in the
+**Deletion could not be confirmed** state. The relay of the pending state between tabs uses a
+BroadcastChannel plus the shared local marker, so a deletion that started in one tab also pauses
+other tabs that are currently open.
+
+After the server confirms, the client clears the stored recovery code, the active slot, the cached
+confirmed save, the cached tail, any older local save, and the deletion marker. The old recovery
+code is invalid, and reloading the page starts a fresh identity instead of restoring the deleted
+player. Other tabs clear their in-memory player state and local caches when the deletion commits;
+if the attempt is later confirmed not to have committed, other tabs reload the player's slots. If
+registering the fresh identity fails, the success message stays with the error and **Continue with
+a new identity** retries the registration.
+
+**Limitation:** a tab that is suspended or offline when a deletion starts can miss the live
+BroadcastChannel and storage notifications. While the marker remains, its saves and heartbeats
+refuse to write; once the tab resumes, it reconciles through the shared marker and its next save
+or reload. A tab that is completely unable to receive those notifications may keep stale
+in-memory data until its next server request fails, but the invalidated session prevents that
+stale data from being written back to the server.
 
 ## More information
 

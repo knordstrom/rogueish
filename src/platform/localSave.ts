@@ -146,7 +146,7 @@ export async function loadLocalGame(): Promise<GameState | null> {
   return save?.game ?? null;
 }
 
-export function clearLocalGame(): Promise<void> {
+export function clearLocalGame(options: { strict?: boolean } = {}): Promise<void> {
   if (!hasIndexedDb()) {
     return Promise.resolve();
   }
@@ -154,7 +154,10 @@ export function clearLocalGame(): Promise<void> {
   return enqueue(async () => {
     try {
       await deleteEnvelope();
-    } catch {
+    } catch (error) {
+      if (options.strict) {
+        throw error;
+      }
       // A failed cache clear must not take the running game down.
     }
   });
@@ -247,7 +250,7 @@ export function clearLocalTail(): Promise<void> {
   });
 }
 
-export function clearLocalSyncCache(): Promise<void> {
+export function clearLocalSyncCache(options: { strict?: boolean } = {}): Promise<void> {
   if (!hasIndexedDb()) {
     return Promise.resolve();
   }
@@ -256,7 +259,10 @@ export function clearLocalSyncCache(): Promise<void> {
     try {
       await deleteValue(LOCAL_CONFIRMED_KEY);
       await deleteValue(LOCAL_TAIL_KEY);
-    } catch {
+    } catch (error) {
+      if (options.strict) {
+        throw error;
+      }
       // Cache cleanup must not take the running game down.
     }
   });
