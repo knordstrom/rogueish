@@ -1,5 +1,7 @@
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
-import { getItemDefinition } from "../content/items";
+import { getSkillNode } from "../content/skills";
+import { QUALITY_NAMES, getItemDefinition } from "../content/items";
+import { STARTING_RECIPE_IDS, getRecipeDefinition } from "../content/recipes";
 import { tileName } from "../content/tileNames";
 import { STARTING_COINS } from "../content/economy";
 import { CALLINGS } from "../content/callings";
@@ -50,7 +52,10 @@ import {
   openDialogue as openDialogueState,
 } from "./dialogue";
 import { buyVendorItem, buyVendorService, sellInventoryItem } from "./vendors";
+import { applyHunger, hungerStage, restHealsAtSatiety, wellFedBonus } from "./hunger";
+import { consumeRecipeInputs, craftQuality, recipeStatus } from "./crafting";
 import type { Command } from "./commands";
+import { Rng, deriveSeed } from "./rng";
 
 export interface AreaState {
   map: AreaMap;
@@ -81,6 +86,10 @@ export interface GameState {
   portalActive: boolean;
   coins: number;
   flags: Record<string, boolean>;
+  satiety: number;
+  wellFedTurns: number;
+  knownRecipes: string[];
+  nodeHarvests: Record<string, number>;
   npcs: NpcStates;
   quests: QuestLog;
   dialogue: { npcId: string; nodeId: string } | null;
@@ -219,6 +228,10 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
     portalActive,
     coins: STARTING_COINS,
     flags: {},
+    satiety: ADVANCEMENT.hunger.startingSatiety,
+    wellFedTurns: 0,
+    knownRecipes: [...STARTING_RECIPE_IDS],
+    nodeHarvests: {},
     npcs: createNpcsForWorld(normalizedSeed, world.areas, {
       town: [`${world.startPlayer.x},${world.startPlayer.y}`],
     }),
@@ -254,11 +267,10 @@ function endPlayerTurn(state: GameState, options: TurnOptions = {}): GameState {
   const clock = options.rest ? nextDayClock(state.clock) : advanceClock(state.clock);
   const visible = withVision({ ...state, turns, clock }, state.currentArea, state.player);
 
-  if (options.rest || options.skipMonsters) {
-    return visible;
-  }
+  const ended =
+    options.rest || options.skipMonsters ? visible : runMonsterTurn(visible, options.pursuit);
 
-  return runMonsterTurn(visible, options.pursuit);
+  return applyHunger(ended, { rest: options.rest });
 }
 
 function addCombatLog(
@@ -484,7 +496,7 @@ function climbAttempt(
     `interaction:${state.currentArea}:${state.turns}:climb:${target.x},${target.y}`,
     abilityValue,
     challenge,
-    effectiveSkillCheckBonus(state.character, "athletics"),
+    effectiveSkillCheckBonus(state.character, "athletics") + wellFedBonus(state),
   );
   const name = tile === "fence" ? "fence" : tile === "ledge" ? "ledge" : "rubble";
   let next = addCombatLog(
@@ -738,7 +750,8 @@ function actionCheck(
   skill?: SkillId,
 ): { state: GameState; success: boolean } {
   const value = state.character.abilities[ability].value;
-  const bonus = skill ? effectiveSkillCheckBonus(state.character, skill) : 0;
+  const bonus =
+    (skill ? effectiveSkillCheckBonus(state.character, skill) : 0) + wellFedBonus(state);
   const check = abilityCheck(state.seed, label, value, challenge, bonus);
   let next = awardAbilityPractice(state, ability, challenge, { turn });
 
@@ -945,6 +958,29 @@ export function chooseSkillNodeGame(
     };
   }
 
+  const node = getSkillNode(nodeId);
+  const learned = (node?.recipes ?? []).filter((recipeId) => !next.knownRecipes.includes(recipeId));
+
+  if (learned.length > 0) {
+    next = {
+      ...next,
+      knownRecipes: [...next.knownRecipes, ...learned],
+    };
+
+    for (const recipeId of learned) {
+      const recipe = getRecipeDefinition(recipeId);
+
+      next = {
+        ...next,
+        log: appendLog(next.log, {
+          turn: state.turns,
+          message: `Recipe learned: ${recipe?.name ?? recipeId}.`,
+          tone: "training",
+        }),
+      };
+    }
+  }
+
   return next;
 }
 
@@ -1102,6 +1138,10 @@ export function interactGame(state: GameState): GameState {
 
   if (findAdjacentTile(state, (tile) => tile === "furniture")) {
     return liftGame(state);
+  }
+
+  if (findHarvestNode(state)) {
+    return harvestGame(state);
   }
 
   for (const [dx, dy] of [
@@ -1323,7 +1363,7 @@ export function performInventoryItem(state: GameState, index: number): GameState
     `social:${state.currentArea}:${state.turns}:perform:${stack.id}`,
     value,
     challenge,
-    effectiveSkillCheckBonus(state.character, "performance"),
+    effectiveSkillCheckBonus(state.character, "performance") + wellFedBonus(state),
   );
   let next = {
     ...state,
@@ -1353,16 +1393,46 @@ export function eatInventoryItem(state: GameState, index: number, name: string):
   }
 
   const turn = state.turns + 1;
+  const definition = getItemDefinition(stack.id);
   const offset = ADVANCEMENT.abilities.challenges.eat[stack.id] ?? 0;
-  let next = {
+  const quality = stack.quality === "fine" ? 1.25 : stack.quality === "masterwork" ? 1.5 : 1;
+  const restored = Math.round((definition?.satiety ?? 0) * quality);
+  const healed = Math.round((definition?.heal ?? 0) * quality);
+  const satiety = Math.min(ADVANCEMENT.hunger.maxSatiety, state.satiety + restored);
+  const meal = definition?.tags.includes("meal") === true;
+  let next: GameState = {
     ...state,
+    satiety,
+    wellFedTurns: meal ? ADVANCEMENT.hunger.mealBuffTurns : state.wellFedTurns,
     inventory: removeOne(state.inventory, index),
+    character:
+      healed > 0
+        ? { ...state.character, hp: Math.min(state.character.maxHp, state.character.hp + healed) }
+        : state.character,
     log: appendLog(state.log, {
       turn,
-      message: `You eat the ${name}.`,
+      message: `You eat the ${name}.${restored > 0 ? ` Satiety: ${hungerStage(satiety).toLowerCase()}.` : ""}${meal ? " You feel well fed." : ""}`,
       tone: "info",
     }),
   };
+  if (definition?.risk && definition.risk > 0) {
+    const rng = new Rng(deriveSeed(state.seed, `raw-food:${stack.id}:${turn}`));
+
+    if (rng.next() < definition.risk) {
+      const hp = Math.max(0, next.character.hp - 2);
+      next = {
+        ...next,
+        character: { ...next.character, hp },
+        deathCause: hp <= 0 ? "Sickened by raw cave food." : next.deathCause,
+        log: appendLog(next.log, {
+          turn,
+          message: "The raw food turns your stomach. You lose 2 health.",
+          tone: "danger",
+        }),
+      };
+    }
+  }
+
   next = awardAbilityPractice(next, "healthiness", baseChallenge(offset), { turn });
   return finishItemAction(next);
 }
@@ -1424,6 +1494,201 @@ export function throwNearestInventoryItem(state: GameState): GameState {
   return throwInventoryItem(state, bestIndex);
 }
 
+function harvestNodeKey(areaId: string, position: Position): string {
+  return `${areaId}:${position.x},${position.y}`;
+}
+
+function findHarvestNode(
+  state: GameState,
+): { position: Position; tile: "oreVein" | "herbPatch" } | null {
+  const found = findAdjacentTile(state, (tile) => tile === "oreVein" || tile === "herbPatch");
+
+  return found ? { position: found.position, tile: found.tile as "oreVein" | "herbPatch" } : null;
+}
+
+function nodeHarvestedToday(state: GameState, position: Position): boolean {
+  return state.nodeHarvests[harvestNodeKey(state.currentArea, position)] === state.clock.day;
+}
+
+export function harvestGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const node = findHarvestNode(state);
+
+  if (!node) {
+    return state;
+  }
+
+  if (nodeHarvestedToday(state, node.position)) {
+    return {
+      ...state,
+      log: appendLog(state.log, {
+        turn: state.turns,
+        message:
+          node.tile === "oreVein"
+            ? "This ore vein has already been worked today."
+            : "This herb patch has already been picked today.",
+        tone: "info",
+      }),
+    };
+  }
+
+  const turn = state.turns + 1;
+  const mining = node.tile === "oreVein";
+  const ability = mining ? "strength" : "wisdom";
+  const challenge = baseChallenge(1);
+  const result = actionCheck(
+    state,
+    ability,
+    challenge,
+    `harvest:${state.currentArea}:${node.position.x},${node.position.y}:${turn}`,
+    turn,
+    mining ? undefined : "survival",
+  );
+  let next = result.state;
+  const area = state.areas[state.currentArea]!;
+  const tile = tileAt(area, node.position.x, node.position.y);
+
+  if (result.success) {
+    const itemId = mining ? "iron_ore" : "wild_herbs";
+    next = {
+      ...next,
+      inventory: addStack(next.inventory, { id: itemId, count: 1, quality: "plain" }),
+      nodeHarvests: {
+        ...next.nodeHarvests,
+        [harvestNodeKey(state.currentArea, node.position)]: state.clock.day,
+      },
+      log: appendLog(next.log, {
+        turn,
+        message: mining
+          ? "You break the ore free and pocket a piece of iron ore."
+          : "You gather a careful bundle of wild herbs.",
+        tone: "info",
+      }),
+    };
+    next = advanceQuests(next, { type: "collect", itemId, count: 1 });
+  } else {
+    next = {
+      ...next,
+      log: appendLog(next.log, {
+        turn,
+        message: mining
+          ? `You work the ${tileName(tile).toLowerCase()} but fail to break anything free.`
+          : `You search the ${tileName(tile).toLowerCase()} but find nothing usable.`,
+        tone: "info",
+      }),
+    };
+  }
+
+  return finishItemAction(next);
+}
+
+export function craftRecipeGame(state: GameState, recipeId: string): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null || state.dialogue || state.vendorOpen) {
+    return state;
+  }
+
+  const recipe = getRecipeDefinition(recipeId);
+
+  if (!recipe) {
+    return state;
+  }
+
+  const status = recipeStatus(state, recipe);
+
+  if (!status.canCraft) {
+    return state;
+  }
+
+  const turn = state.turns + 1;
+  const challenge = baseChallenge(recipe.difficulty);
+  const abilityValue = state.character.abilities[recipe.ability].value;
+  const check = abilityCheck(
+    state.seed,
+    `craft:${recipe.id}:${turn}`,
+    abilityValue,
+    challenge,
+    effectiveSkillCheckBonus(state.character, recipe.skill) + wellFedBonus(state),
+  );
+  let next: GameState = {
+    ...state,
+    restLocked: false,
+    inventory: consumeRecipeInputs(state.inventory, recipe),
+  };
+  next = awardAbilityPractice(next, recipe.ability, challenge, { turn });
+  next = awardSkillPractice(next, recipe.skill, challenge, { turn });
+  next = awardCheckLuck(next, check, abilityValue, { turn });
+
+  if (check.success) {
+    const quality = craftQuality(check);
+    const definition = getItemDefinition(recipe.output);
+    next = {
+      ...next,
+      inventory: addStack(next.inventory, {
+        id: recipe.output,
+        count: recipe.outputCount,
+        quality,
+      }),
+      log: appendLog(next.log, {
+        turn,
+        message: `You craft ${recipe.outputCount}× ${definition?.name ?? recipe.output}${
+          quality === "plain" ? "" : ` (${QUALITY_NAMES[quality].toLowerCase()})`
+        }.`,
+        tone: "reward",
+      }),
+    };
+    next = advanceQuests(next, {
+      type: "craft",
+      skillId: recipe.skill,
+      recipeId: recipe.id,
+      site: state.cavePlan.levels[state.currentArea]?.site ?? undefined,
+      itemTags: definition?.tags ?? [],
+    });
+  } else if (check.criticalFailure) {
+    const hp = Math.max(0, next.character.hp - ADVANCEMENT.crafting.mishapDamage);
+    next = {
+      ...next,
+      character: { ...next.character, hp },
+      deathCause: hp <= 0 ? "Killed in a crafting mishap." : next.deathCause,
+      log: appendLog(next.log, {
+        turn,
+        message:
+          recipe.skill === "cooking"
+            ? `The ${recipe.name.toLowerCase()} spoils and the pan spits. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`
+            : `The ${recipe.name.toLowerCase()} cracks in the heat. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`,
+        tone: "danger",
+      }),
+    };
+  } else {
+    next = {
+      ...next,
+      log: appendLog(next.log, {
+        turn,
+        message: `You fail to make ${recipe.name.toLowerCase()}. The ingredients are spent.`,
+        tone: "info",
+      }),
+    };
+  }
+
+  if (!isPlayerAlive(next) || next.deathCause !== null) {
+    return next;
+  }
+
+  let ended = next;
+
+  for (let turnIndex = 0; turnIndex < recipe.turns; turnIndex += 1) {
+    ended = endPlayerTurn(ended);
+
+    if (!isPlayerAlive(ended) || ended.deathCause !== null) {
+      break;
+    }
+  }
+
+  return ended;
+}
+
 export function restSpotNear(state: GameState): "bed" | "campfire" | null {
   const area = state.areas[state.currentArea]!;
 
@@ -1470,17 +1735,19 @@ export function restGame(state: GameState): GameState {
   }
 
   const spot = restSpotNear(state) ?? "bed";
+  const heals = restHealsAtSatiety(state);
   const rested: GameState = {
     ...state,
-    character: { ...state.character, hp: state.character.maxHp },
+    character: { ...state.character, hp: heals ? state.character.maxHp : state.character.hp },
     restLocked: true,
     sprintRecovery: false,
     log: appendLog(state.log, {
       turn: state.turns + 1,
-      message:
-        spot === "bed"
+      message: heals
+        ? spot === "bed"
           ? "You sleep in the bed until the next day."
-          : "You rest by the campfire until the next day.",
+          : "You rest by the campfire until the next day."
+        : "You rest until the next day, but hunger keeps you from recovering.",
       tone: "rest",
     }),
   };
@@ -1516,6 +1783,7 @@ export function availableActions(state: GameState): AvailableAction[] {
   const actions: AvailableAction[] = [];
   const npc = adjacentNpc(state);
   const study = npc ? null : findAdjacentTile(state, isStudyTile);
+  const harvest = npc || study ? null : findHarvestNode(state);
   const climb = npc || study || state.sprintRecovery ? null : climbableSpot(state);
 
   if (npc) {
@@ -1564,6 +1832,13 @@ export function availableActions(state: GameState): AvailableAction[] {
     actions.push({
       id: "lift",
       label: "Lift the furniture",
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (harvest && !nodeHarvestedToday(state, harvest.position)) {
+    actions.push({
+      id: harvest.tile === "oreVein" ? "mine" : "forage",
+      label: harvest.tile === "oreVein" ? "Mine the ore vein" : "Forage the herb patch",
       shortcut: "E",
       command: { type: "interact" },
     });

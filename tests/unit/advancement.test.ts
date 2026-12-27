@@ -23,7 +23,7 @@ import {
 describe("advancement configuration", () => {
   it("is valid, covers every level, and exposes the level curve", () => {
     expect(validateAdvancementConfig(ADVANCEMENT)).toEqual([]);
-    expect(ADVANCEMENT_VERSION).toBe(4);
+    expect(ADVANCEMENT_VERSION).toBe(5);
 
     const { startingLevel, maxLevel, levelThresholds } = ADVANCEMENT.character;
     expect(levelThresholds).toHaveLength(maxLevel - startingLevel + 1);
@@ -101,6 +101,15 @@ describe("advancement configuration", () => {
     expect(ADVANCEMENT.social.groom).toBeGreaterThanOrEqual(0);
     expect(ADVANCEMENT.social.persuade).toBeGreaterThanOrEqual(0);
     expect(ADVANCEMENT.social.trade).toBeGreaterThanOrEqual(0);
+    expect(ADVANCEMENT.hunger.maxSatiety).toBeGreaterThan(0);
+    expect(ADVANCEMENT.hunger.turnBurn).toBeGreaterThan(0);
+    expect(ADVANCEMENT.hunger.restBurn).toBeGreaterThan(0);
+    expect(ADVANCEMENT.hunger.mealBuffTurns).toBeGreaterThan(0);
+    expect(ADVANCEMENT.hunger.mealBuffBonus).toBeGreaterThanOrEqual(0);
+    expect(ADVANCEMENT.crafting.masterworkMargin).toBeGreaterThanOrEqual(
+      ADVANCEMENT.crafting.fineMargin,
+    );
+    expect(ADVANCEMENT.crafting.mishapDamage).toBeGreaterThanOrEqual(0);
 
     expect(Object.keys(classes.callings).sort()).toEqual([...CALLING_IDS].sort());
 
@@ -127,7 +136,7 @@ describe("advancement configuration", () => {
     expect(validateAdvancementConfig([])).toEqual(["advancement config must be an object"]);
 
     const base = JSON.parse(JSON.stringify(ADVANCEMENT)) as typeof ADVANCEMENT;
-    const invalid = [
+    const invalid: unknown[] = [
       { ...base, version: 0 },
       { ...base, character: undefined },
       { ...base, character: { ...base.character, startingLevel: 0 } },
@@ -389,6 +398,20 @@ describe("advancement configuration", () => {
         xp: { ...base.xp, quests: { ...base.xp.quests, minor: 0 } },
       },
     ];
+
+    invalid.push(
+      { ...base, hunger: undefined },
+      { ...base, hunger: { ...base.hunger, maxSatiety: 0 } },
+      { ...base, hunger: { ...base.hunger, satedThreshold: 200 } },
+      { ...base, hunger: { ...base.hunger, startingSatiety: 200 } },
+      { ...base, hunger: { ...base.hunger, famishedMovementPenalty: -1 } },
+      { ...base, hunger: { ...base.hunger, mealBuffTurns: 0 } },
+      { ...base, hunger: { ...base.hunger, mealBuffBonus: -1 } },
+      { ...base, crafting: undefined },
+      { ...base, crafting: { ...base.crafting, fineMargin: -1 } },
+      { ...base, crafting: { ...base.crafting, masterworkMargin: 0 } },
+      { ...base, crafting: { ...base.crafting, mishapDamage: -1 } },
+    );
 
     for (const config of invalid) {
       expect(validateAdvancementConfig(config).length).toBeGreaterThan(0);

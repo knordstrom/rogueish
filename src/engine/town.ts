@@ -295,6 +295,9 @@ export function generateWorld(seed: number): GeneratedWorld {
   paintTownBorder(town);
   paintHomeLot(town);
   setTile(town, 28, 47, "campfire");
+  setTile(town, 31, 47, "forge");
+  setTile(town, 20, 46, "herbPatch");
+  setTile(town, 31, 49, "herbPatch");
   setTile(town, 28, 55, "ledge");
   paintReflectSite(town);
 

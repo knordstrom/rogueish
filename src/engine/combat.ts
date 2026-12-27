@@ -9,6 +9,7 @@ import type { GameState } from "./game";
 import type { LogTone } from "./character";
 import { appendLog, gainExperience } from "./character";
 import { encumbranceEvasionPenalty } from "./encumbrance";
+import { wellFedBonus } from "./hunger";
 import { effectiveSkillCheckBonus } from "./classes";
 import type { SkillId } from "../content/skills";
 import { Rng, deriveSeed } from "./rng";
@@ -78,14 +79,16 @@ export function playerDefense(state: GameState): number {
     evasion +
       (definition?.defense ?? 0) -
       encumbranceEvasionPenalty(state) +
-      effectiveSkillCheckBonus(state.character, "defense"),
+      effectiveSkillCheckBonus(state.character, "defense") +
+      wellFedBonus(state),
   );
 }
 
 export function playerAttackBonus(state: GameState, skill?: SkillId): number {
   return (
     derivedStats(state.character.abilities).accuracy +
-    (skill ? effectiveSkillCheckBonus(state.character, skill) : 0)
+    (skill ? effectiveSkillCheckBonus(state.character, skill) : 0) +
+    wellFedBonus(state)
   );
 }
 

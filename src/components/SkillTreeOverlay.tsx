@@ -1,4 +1,5 @@
 import { ADVANCEMENT } from "../content/advancement";
+import { getRecipeDefinition } from "../content/recipes";
 import { getSkillInfo } from "../content/skills";
 import type { SkillId, SkillNode } from "../content/skills";
 import { effectiveSkillCheckBonus } from "../engine/classes";
@@ -156,6 +157,14 @@ export function SkillTreeOverlay({ game, skillId, onCommand, onClose }: SkillTre
                         <p className="skill-node-effect">
                           Skill checks +{ADVANCEMENT.skills.nodeCheckBonuses[tier - 1]}
                         </p>
+                        {node.recipes && node.recipes.length > 0 ? (
+                          <p className="skill-node-effect">
+                            Unlocks:{" "}
+                            {node.recipes
+                              .map((recipeId) => getRecipeDefinition(recipeId)?.name ?? recipeId)
+                              .join(", ")}
+                          </p>
+                        ) : null}
                         <p className="skill-node-status">{pickStatus(game, skillId, node)}</p>
                         <div className="skill-node-actions">
                           {chosen ? (

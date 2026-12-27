@@ -1,6 +1,7 @@
 import { ADVANCEMENT } from "../content/advancement";
 import { derivedStats } from "./abilities";
 import type { GameState } from "./game";
+import { hungerMovementPenalty, hungerStageFor } from "./hunger";
 import { totalWeight } from "./items";
 
 export type MoveMode = "walk" | "sprint" | "sneak";
@@ -35,6 +36,8 @@ export function movementAllowanceFor(state: GameState, mode: MoveMode): number {
   if (mode === "sneak") {
     allowance = Math.min(allowance, stats.sneakAllowance);
   }
+
+  allowance = Math.max(1, allowance - hungerMovementPenalty(hungerStageFor(state)));
 
   return Math.max(1, allowance);
 }

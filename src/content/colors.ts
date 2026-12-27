@@ -35,6 +35,9 @@ export const TILE_COLORS: Record<Tile, string> = {
   ledge: "#cfa878",
   rubble: "#9a9a9a",
   forceDoor: "#f0c36a",
+  forge: "#e07a3f",
+  oreVein: "#c2a46b",
+  herbPatch: "#7fbf7a",
 };
 
 /** Brown skin-tone palette used for the player and, in I9, townspeople. */

@@ -1,11 +1,13 @@
 import type { QuestXpBand } from "./advancement";
+import type { ItemTag } from "./items";
 import type { MonsterId } from "./monsters";
 import type { SkillId } from "./skills";
 import type { SpecialSite } from "../engine/cave";
 import type { Tile } from "../engine/tiles";
 import type { NpcId } from "./npcs";
 
-export type QuestObjectiveType = "visit" | "talk" | "collect" | "kill" | "deliver" | "skill";
+export type QuestObjectiveType =
+  "visit" | "talk" | "collect" | "kill" | "deliver" | "skill" | "craft";
 
 export interface QuestObjective {
   id: string;
@@ -20,6 +22,8 @@ export interface QuestObjective {
   requiresItemId?: string;
   species?: MonsterId;
   skillId?: SkillId;
+  recipeId?: string;
+  itemTag?: ItemTag;
 }
 
 export interface QuestReward {
@@ -75,6 +79,82 @@ export const MAIN_QUESTS: Record<string, QuestDefinition> = {
       coins: 15,
     },
     completionEffect: "activatePortal",
+  },
+  emberfall: {
+    id: "emberfall",
+    name: "The Emberfall Table",
+    summary:
+      "The first crossing opens onto a settlement in the Under. Someone there still knows how to make a meal.",
+    hint: "Reach the settlement of Emberfall in the second cave.",
+    autoStart: true,
+    prerequisites: ["first_crossing"],
+    objectives: [
+      {
+        id: "reach_emberfall",
+        text: "Reach the settlement of Emberfall",
+        type: "visit",
+        count: 1,
+        site: "settlement",
+      },
+    ],
+    reward: {
+      xpBand: "standard",
+      itemId: "field_ration",
+      itemCount: 2,
+      coins: 20,
+    },
+  },
+  emberfall_kitchen: {
+    id: "emberfall_kitchen",
+    name: "The Emberfall Kitchen",
+    summary:
+      "Emberfall's kitchen has stood cold too long. Cook something warm and prove the hearth still works.",
+    hint: "Cook any meal at Emberfall's kitchen or campfire.",
+    autoStart: true,
+    prerequisites: ["emberfall"],
+    objectives: [
+      {
+        id: "cook_in_emberfall",
+        text: "Cook a meal",
+        type: "craft",
+        count: 1,
+        skillId: "cooking",
+        site: "settlement",
+        itemTag: "meal",
+      },
+    ],
+    reward: {
+      xpBand: "standard",
+      itemId: "wild_herbs",
+      itemCount: 2,
+      coins: 10,
+    },
+  },
+  emberfall_forge: {
+    id: "emberfall_forge",
+    name: "The Emberfall Forge",
+    summary:
+      "A forge needs a first spark. Forge a weapon at Emberfall and show the settlement it can still make iron.",
+    hint: "Forge a weapon at Emberfall's forge.",
+    autoStart: true,
+    prerequisites: ["emberfall"],
+    objectives: [
+      {
+        id: "forge_in_emberfall",
+        text: "Forge a weapon",
+        type: "craft",
+        count: 1,
+        skillId: "weaponsmithing",
+        site: "settlement",
+        itemTag: "weapon",
+      },
+    ],
+    reward: {
+      xpBand: "standard",
+      itemId: "iron_ore",
+      itemCount: 2,
+      coins: 10,
+    },
   },
   first_crossing: {
     id: "first_crossing",

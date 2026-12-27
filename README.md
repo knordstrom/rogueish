@@ -76,8 +76,28 @@ The **Journal** tab lists active and completed quests with objective progress, h
 control, and a tracked marker; quest givers and turn-ins carry a `!` or `?` marker on the map. Town
 NPCs and the first-cave scout offer dialogue and side quests, and the town shop buys and sells items,
 restocks daily, and serves healing meals. Quest rewards pay XP, coins, and items exactly once. The
-four social and field callings (Street Musician, Scholar, Athlete, Scrounger) have working Adept
-specialization signatures that add a bonus to their named skill checks.
+four social and field callings (Street Musician, Scholar, Athlete, Scrounger) and the Hearth Cook and
+Garage Smith have working Adept specialization signatures for their named skill checks.
+
+The **Craft** tab lists known recipes with inputs, output, exact station, and check; craft near a
+kitchen, campfire, garage, or forge. Cooking and Weaponsmithing each have eight recipes across five
+recipe tiers, with the recipe-tier-2 Hearth Feast and Tempered Ingot as their finale parts. Tier-1
+recipes work from starting knowledge and can use the cook kit or field forge kit; tier-2 and above
+recipes need their station and unlock from either branch of the matching tree tier. Good margins make
+fine and masterwork items, failures spend the ingredients, and a critical failure is a mishap that
+costs health. Crafting trains its skill and abilities; cooking and forging raise Cooking and
+Weaponsmithing and offer their waiting tree picks. The Hearth Cook and Garage Smith callings start
+with ingredients and the matching portable kit.
+
+Satiety is shown in the status panel along with HP. Each turn burns satiety; hungry stops natural
+healing, famished slows movement, and starving deals damage over time. Meals and rations restore
+satiety and health (quality matters); a cooked meal also grants a well-fed check bonus for a while,
+while eating raw cave food carries a risk. The status bar shows the current stage, exact value, and
+the well-fed effect. Resting still
+restores HP and advances the day, but also burns satiety and cannot restore HP while starving.
+Kitchens, campfires, garages, and forges are world stations in both worlds; herb patches and ore
+veins are daily resource nodes, with mining training Strength and foraging training Survival. The
+second act opens at Emberfall, whose arrival starts the settlement's food and forge quests.
 
 **Games** lists the player's slots with each character's calling, class rank and stage, level, act,
 seed, and last-played time, and provides park, play, delete, import, and recovery-code controls.
@@ -85,8 +105,8 @@ seed, and last-played time, and provides park, play, delete, import, and recover
 input until the lease and save are confirmed. The save service keeps the server-confirmed snapshot and
 a separate unconfirmed local tail, so a refresh loads only the confirmed state and offers an
 interrupted tail as a new slot. **Abandon** deletes the current server slot conditionally on the
-active lease and revision. I5, I6, I7, and I8 snapshots are read by the service and migrated by the
-client to the current I9 schema when loaded.
+active lease and revision. I5, I6, I7, I8, and I9 snapshots are read by the service and migrated by
+the client to the current I10 schema when loaded.
 
 ## Engineering team
 

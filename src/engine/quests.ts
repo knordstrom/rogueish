@@ -2,6 +2,7 @@ import { questXp } from "../content/advancement";
 import type { QuestDefinition, QuestObjective, SideQuestTemplate } from "../content/quests";
 import { MAIN_QUESTS, SIDE_QUEST_TEMPLATES } from "../content/quests";
 import { getItemDefinition } from "../content/items";
+import type { ItemTag } from "../content/items";
 import { getNpcTemplate } from "../content/npcs";
 import type { NpcId } from "../content/npcs";
 import type { SkillId } from "../content/skills";
@@ -37,7 +38,15 @@ export type QuestEvent =
   | { type: "collect"; itemId: string; count?: number }
   | { type: "kill"; species?: string; count?: number }
   | { type: "deliver"; npcId: string; itemId: string; questId?: string; count?: number }
-  | { type: "skill"; skillId: SkillId; count?: number };
+  | { type: "skill"; skillId: SkillId; count?: number }
+  | {
+      type: "craft";
+      skillId: SkillId;
+      recipeId?: string;
+      site?: SpecialSite;
+      itemTags?: readonly ItemTag[];
+      count?: number;
+    };
 
 const ROLE_LABELS: Record<string, string> = {
   neighbor: "the neighbor",
@@ -378,35 +387,25 @@ export function completeQuest(state: GameState, questId: string): GameState {
 }
 
 export function startAutoQuests(state: GameState): GameState {
-  const catalog = questCatalog(state.seed);
   let next = state;
+  let progressed = true;
 
-  for (const definition of Object.values(catalog)) {
-    if (!definition.autoStart || questStatus(next, definition.id) !== "available") {
-      continue;
+  while (progressed) {
+    progressed = false;
+    const catalog = questCatalog(next.seed);
+
+    for (const definition of Object.values(catalog)) {
+      if (!definition.autoStart || questStatus(next, definition.id) !== "available") {
+        continue;
+      }
+
+      const accepted = acceptQuest(next, definition.id);
+
+      if (accepted !== next) {
+        next = accepted;
+        progressed = true;
+      }
     }
-
-    const progress = syncSeenObjectives(
-      next,
-      definition,
-      Object.fromEntries(definition.objectives.map((objective) => [objective.id, 0])),
-    );
-    next = {
-      ...next,
-      quests: {
-        ...next.quests,
-        accepted: {
-          ...next.quests.accepted,
-          [definition.id]: { progress },
-        },
-        tracked: next.quests.tracked ?? definition.id,
-      },
-      log: appendLog(next.log, {
-        turn: next.turns,
-        message: `Quest started: ${definition.name}.`,
-        tone: "reward",
-      }),
-    };
   }
 
   return next;
@@ -450,6 +449,15 @@ function objectiveMatches(objective: QuestObjective, event: QuestEvent): boolean
     case "skill": {
       const skill = event as Extract<QuestEvent, { type: "skill" }>;
       return objective.skillId === skill.skillId;
+    }
+    case "craft": {
+      const craft = event as Extract<QuestEvent, { type: "craft" }>;
+      return (
+        objective.skillId === craft.skillId &&
+        (!objective.recipeId || objective.recipeId === craft.recipeId) &&
+        (!objective.site || objective.site === craft.site) &&
+        (!objective.itemTag || (craft.itemTags ?? []).includes(objective.itemTag))
+      );
     }
   }
 }

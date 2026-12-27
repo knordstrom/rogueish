@@ -24,6 +24,8 @@ export interface ArenaOptions {
   deathCause?: string | null;
   sneaking?: boolean;
   sprintRecovery?: boolean;
+  satiety?: number;
+  seed?: number;
   tiles?: Array<{ x: number; y: number; tile: Tile }>;
 }
 
@@ -67,7 +69,7 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
   const monsters = overrides.monsters ?? (overrides.monster ? [overrides.monster] : []);
 
   return {
-    seed: 12345,
+    seed: overrides.seed ?? 12345,
     areas: {
       arena: {
         map,
@@ -100,5 +102,9 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     dialogue: null,
     vendorOpen: null,
     vendorSales: {},
+    satiety: overrides.satiety ?? 100,
+    wellFedTurns: 0,
+    knownRecipes: ["warm_ration", "mushroom_skillet", "ash_club", "iron_knife"],
+    nodeHarvests: {},
   };
 }

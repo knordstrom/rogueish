@@ -74,6 +74,7 @@ function walkToTransition(state: GameState, target: Position): GameState {
   // hostiles so a blocked step cannot desynchronise the precomputed path.
   let current: GameState = {
     ...state,
+    satiety: 100,
     monsters: {
       ...state.monsters,
       [state.currentArea]: [],
@@ -123,6 +124,8 @@ function walkToTransition(state: GameState, target: Position): GameState {
 
   for (const step of path) {
     current = moveGame(current, step.x - current.player.x, step.y - current.player.y);
+    // This helper exercises navigation over long stair paths, not hunger.
+    current = { ...current, satiety: 100 };
   }
 
   return current;
@@ -196,6 +199,10 @@ function makeState(
     dialogue: null,
     vendorOpen: null,
     vendorSales: {},
+    satiety: 100,
+    wellFedTurns: 0,
+    knownRecipes: ["warm_ration", "mushroom_skillet", "ash_club", "iron_knife"],
+    nodeHarvests: {},
   };
 }
 

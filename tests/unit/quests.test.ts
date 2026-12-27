@@ -124,6 +124,68 @@ describe("I9 quests and Act 1", () => {
     );
   });
 
+  it("completes an auto-started Emberfall quest whose visit is already seen", () => {
+    let state = atCaveScout(actOneToCave());
+    state = { ...state, visited: [...state.visited, "cave-settlement"] };
+    state = interactGame(state);
+    state = { ...state, dialogue: null };
+
+    expect(questStatus(state, "emberfall")).toBe("completed");
+    expect(questStatus(state, "emberfall_kitchen")).toBe("active");
+    expect(questStatus(state, "emberfall_forge")).toBe("active");
+  });
+
+  it("opens Emberfall and starts its food and forge quests", () => {
+    let state = atCaveScout(actOneToCave());
+    state = interactGame(state);
+    state = { ...state, dialogue: null };
+
+    expect(questStatus(state, "emberfall")).toBe("active");
+    expect(questStatus(state, "emberfall_kitchen")).toBe("locked");
+    expect(questStatus(state, "emberfall_forge")).toBe("locked");
+
+    state = advanceQuests(state, { type: "visit", site: "settlement" });
+    expect(questStatus(state, "emberfall")).toBe("completed");
+    expect(questStatus(state, "emberfall_kitchen")).toBe("active");
+    expect(questStatus(state, "emberfall_forge")).toBe("active");
+
+    state = advanceQuests(state, {
+      type: "craft",
+      skillId: "cooking",
+      recipeId: "herbal_tea",
+      site: "settlement",
+      itemTags: ["food", "supply"],
+    });
+    expect(questStatus(state, "emberfall_kitchen")).toBe("active");
+
+    state = advanceQuests(state, {
+      type: "craft",
+      skillId: "cooking",
+      recipeId: "warm_ration",
+      site: "settlement",
+      itemTags: ["food", "meal"],
+    });
+    expect(questStatus(state, "emberfall_kitchen")).toBe("completed");
+
+    state = advanceQuests(state, {
+      type: "craft",
+      skillId: "weaponsmithing",
+      recipeId: "tempered_ingot",
+      site: "settlement",
+      itemTags: ["material", "metal", "finale"],
+    });
+    expect(questStatus(state, "emberfall_forge")).toBe("active");
+
+    state = advanceQuests(state, {
+      type: "craft",
+      skillId: "weaponsmithing",
+      recipeId: "iron_knife",
+      site: "settlement",
+      itemTags: ["weapon", "tool", "metal"],
+    });
+    expect(questStatus(state, "emberfall_forge")).toBe("completed");
+  });
+
   it("accepts and delivers a fetch quest exactly once and trains dialogue skills", () => {
     let state = atTownNeighbor();
     expect(questMarkerForNpc(state, "town_neighbor")).toBe("available");

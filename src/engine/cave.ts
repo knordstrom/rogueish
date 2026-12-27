@@ -241,6 +241,9 @@ function placeSiteDetails(map: ReturnType<typeof createAreaMap>, site: SpecialSi
     setTile(map, 43, 30, "kitchen");
     setTile(map, 43, 38, "bed");
     setTile(map, 41, 38, "campfire");
+    setTile(map, 39, 31, "forge");
+    setTile(map, 31, 27, "herbPatch");
+    setTile(map, 45, 35, "oreVein");
     setTile(map, 26, 37, "desk");
     setTile(map, 27, 37, "books");
     setTile(map, 26, 38, "notes");

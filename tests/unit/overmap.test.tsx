@@ -47,6 +47,10 @@ describe("overmap", () => {
       dialogue: null,
       vendorOpen: null,
       vendorSales: {},
+      satiety: 100,
+      wellFedTurns: 0,
+      knownRecipes: ["warm_ration", "mushroom_skillet", "ash_club", "iron_knife"],
+      nodeHarvests: {},
     };
     const onClose = vi.fn();
 

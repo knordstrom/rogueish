@@ -128,6 +128,7 @@ describe("App shell", () => {
       ["Pack", "Inventory and equipment will appear here."],
       ["Journal", "Quests and story notes will appear here."],
       ["Log", "Combat and world events will appear here."],
+      ["Craft", "Known recipes will appear here."],
       ["Character", "Abilities, class ranks, and skill trees will appear here."],
     ] as const;
 

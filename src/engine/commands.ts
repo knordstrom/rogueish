@@ -23,6 +23,7 @@ import {
   sellVendorItemGame,
   buyVendorServiceGame,
   closeVendorGame,
+  craftRecipeGame,
 } from "./game";
 import type { GameState } from "./game";
 import type { SkillId } from "../content/skills";
@@ -46,6 +47,7 @@ export type Command =
   | { type: "force" }
   | { type: "sprint"; dx: number; dy: number }
   | { type: "toggleSneak" }
+  | { type: "craft"; recipeId: string }
   | {
       type: "chooseSkillNode";
       skillId: SkillId;
@@ -112,6 +114,8 @@ export function dispatch(state: GameState, command: Command): GameState {
       return sprintGame(state, command.dx, command.dy);
     case "toggleSneak":
       return toggleSneakGame(state);
+    case "craft":
+      return craftRecipeGame(state, command.recipeId);
     case "chooseSkillNode":
       return chooseSkillNodeGame(state, command.skillId, command.nodeId, command.mode);
     case "chooseSpecialization":

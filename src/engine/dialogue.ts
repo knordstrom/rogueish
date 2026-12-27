@@ -20,6 +20,7 @@ import {
   questStatus,
 } from "./quests";
 import { awardAbilityPractice, awardCheckLuck, awardSkillPractice } from "./training";
+import { wellFedBonus } from "./hunger";
 
 const dialogueLabel = (state: GameState): string =>
   `dialogue:${state.currentArea}:${state.turns}:${state.dialogue?.npcId ?? "none"}:`;
@@ -141,7 +142,9 @@ function resolveCheck(state: GameState, choice: DialogueChoice): GameState {
 
   const challenge = baseChallenge(ADVANCEMENT.social[check.challenge]);
   const value = state.character.abilities[check.ability].value;
-  const bonus = check.skill ? effectiveSkillCheckBonus(state.character, check.skill) : 0;
+  const bonus =
+    (check.skill ? effectiveSkillCheckBonus(state.character, check.skill) : 0) +
+    wellFedBonus(state);
   const result = abilityCheck(
     state.seed,
     `${dialogueLabel(state)}${choice.id}`,

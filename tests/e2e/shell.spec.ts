@@ -2,6 +2,10 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 async function waitForSaved(page: Page) {
+  // Let the state update that starts the save render before checking the
+  // indicator; otherwise a stale "Saved" from the previous save can let a
+  // reload race the in-flight autosave and open the tail-recovery dialog.
+  await page.waitForTimeout(250);
   await expect(page.getByTestId("sync-status")).toHaveText("Saved");
 }
 
@@ -442,6 +446,54 @@ test("resting at the campfire advances the day and blocks a repeat", async ({ pa
   await expect(page.getByTestId("log-panel")).toContainText(
     "You rest by the campfire until the next day.",
   );
+});
+
+test("cooks a meal, forges and equips a weapon, and shows hunger", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((values: Uint32Array) => {
+      if (values.length === 1) {
+        values[0] = 12345;
+        return values;
+      }
+
+      return original(values);
+    }) as typeof crypto.getRandomValues;
+  });
+
+  await page.goto("/");
+  await startNewRun(page, "Craft Run", "Garage Smith");
+  await expect(page.getByTestId("hunger-label")).toHaveText("Hunger: Sated");
+
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+
+  await page.getByRole("tab", { name: "Craft" }).click();
+  const warm = page.getByRole("button", { name: "Craft Warm ration" });
+  await expect(warm).toBeEnabled();
+  await warm.click();
+
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("Warm ration (fine)");
+  await page.getByRole("tab", { name: "Craft" }).click();
+
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+
+  const knife = page.getByRole("button", { name: "Craft Iron knife" });
+  await expect(knife).toBeEnabled();
+  await knife.click();
+
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("Iron knife (fine)");
+
+  await page.getByRole("tab", { name: "Pack" }).click();
+  await page.getByRole("button", { name: /Equip .*Iron knife/ }).click();
+  await expect(page.getByTestId("pack-panel")).toContainText("Iron knife");
+  await expect(page.getByTestId("hunger-label")).toHaveText("Hunger: Sated");
+  await expectNoHorizontalOverflow(page);
 });
 
 test("the first cave encounter can be attacked with a thrown stone", async ({ page }) => {

@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v9, 2026-12-26
+**Status:** v10, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -709,7 +709,7 @@ schedule:
 | NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I9 |
 | Standing-site message and toggleable on-screen map legend | I9.5 |
 | Toggleable context-aware available-actions panel | I9.6 |
-| Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I10 |
+| Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts), hunger, mining/foraging nodes, Emberfall food/forge quests, and the Hearth Cook and Garage Smith content | I10 |
 | Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I11 |
 | Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I12 |
 | Act 4, the finale, the endings, and the content the finale requires | I13 |
@@ -954,9 +954,16 @@ difficulty, turns, plain/fine/masterwork quality, failures and mishaps, practice
 worlds, cooking and weaponsmithing with their full five-tier trees, recipes, and recipe-tier-2 finale parts,
 mining nodes and ore, foraging nodes and Survival practice, the hunger and satiety rules in 4.7, the Hearth Cook and Garage Smith
 specialization and signature content, and Act 2's opening: Emberfall and its food and forge quests.
+Tier-1 recipes are the basic band and work from level 1; each tier from 2 to 5 unlocks from either
+branch of that tier's skill-tree nodes. I10's recipe sources are starting knowledge and tree nodes;
+written notes, NPC instruction, and quest-reward recipes remain later content. Portable cook and
+forge kits cover the basic band until those sources arrive. Hunger burns satiety each turn, stops
+natural healing while hungry, reduces movement while famished, deals damage while starving, and
+burns extra satiety on rest.
 *Done when:* a player can gather ingredients, cook a meal, and watch Cooking advance automatically
 with a tree pick offered; can forge and equip a melee weapon; failures and mishaps occur and matter;
-hunger has the documented stages and effects and resting burns satiety; mining trains Strength;
+hunger has the documented stages and effects when fed and when starving, meals grant their well-fed
+check bonus, and resting burns satiety; mining trains Strength;
 stations and ingredients are available; the recipe-tier-2 finale parts for both lines exist; save preserves
 all crafting state.
 *Evidence:* recipe/input, quality/failure, station checks, hunger, mining, skill advancement from
@@ -1149,7 +1156,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I9.6 — Available actions panel** are delivered; the next step is **I10 — Cooking and weaponsmithing**.
+- **I0 — Foundation** through **I10 — Cooking and weaponsmithing** are delivered; the next step is **I11 — Alchemy and projectile weapons**.
 
 ## 10. Revision history
 
@@ -1164,3 +1171,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v7 | 2026-12-26 | Deliver I9: the quest framework, dialogue, town and cave NPCs, vendors, coins, Act 1 and the ring gate, side-quest templates, instruments and mirrors, social/musical training, and the four social and field callings' specialization signatures. |
 | v8 | 2026-12-26 | Add I9.5: a standing-site message under the map and a toggleable legend for the characters currently visible on screen. |
 | v9 | 2026-12-26 | Add I9.6: a bottom-right toggleable panel listing the actions available now and letting the player take them. |
+| v10 | 2026-12-26 | Deliver I10: the crafting framework, Cooking and Weaponsmithing trees and recipes, stations and resource nodes, hunger and satiety, Emberfall and its food and forge quests, the Hearth Cook and Garage Smith callings, and the I10 save migration. |
