@@ -30,8 +30,59 @@ function free(map: AreaMap, position: Position): boolean {
   return isWalkable(map.tiles[index]!) && map.transitions[index] === undefined;
 }
 
-function findNearby(map: AreaMap, preferred: Position, used: Set<string>): Position {
-  if (free(map, preferred) && !used.has(`${preferred.x},${preferred.y}`)) {
+function reachableWalkableCount(map: AreaMap, blocked?: Position): number {
+  const start = map.arrival.y * map.width + map.arrival.x;
+
+  if (!isWalkable(map.tiles[start]!)) {
+    return 0;
+  }
+
+  const blockedIndex = blocked === undefined ? -1 : blocked.y * map.width + blocked.x;
+  const seen = new Set<number>([start]);
+  const queue = [start];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const x = current % map.width;
+    const y = Math.floor(current / map.width);
+
+    for (const [offsetX, offsetY] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nextX = x + offsetX;
+      const nextY = y + offsetY;
+
+      if (nextX < 0 || nextY < 0 || nextX >= map.width || nextY >= map.height) {
+        continue;
+      }
+
+      const next = nextY * map.width + nextX;
+
+      if (next === blockedIndex || seen.has(next) || !isWalkable(map.tiles[next]!)) {
+        continue;
+      }
+
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+
+  return seen.size;
+}
+
+function findNearby(
+  map: AreaMap,
+  preferred: Position,
+  used: Set<string>,
+  acceptable: (position: Position) => boolean = () => true,
+): Position {
+  const available = (position: Position): boolean =>
+    free(map, position) && !used.has(`${position.x},${position.y}`) && acceptable(position);
+
+  if (available(preferred)) {
     return preferred;
   }
 
@@ -40,7 +91,7 @@ function findNearby(map: AreaMap, preferred: Position, used: Set<string>): Posit
       for (let dx = -radius; dx <= radius; dx += 1) {
         const candidate = { x: preferred.x + dx, y: preferred.y + dy };
 
-        if (free(map, candidate) && !used.has(`${candidate.x},${candidate.y}`)) {
+        if (available(candidate)) {
           return candidate;
         }
       }
@@ -51,7 +102,7 @@ function findNearby(map: AreaMap, preferred: Position, used: Set<string>): Posit
     for (let x = 0; x < map.width; x += 1) {
       const candidate = { x, y };
 
-      if (free(map, candidate) && !used.has(`${candidate.x},${candidate.y}`)) {
+      if (available(candidate)) {
         return candidate;
       }
     }
@@ -68,11 +119,12 @@ function createNpc(
   used: Set<string>,
   usedColors: Set<string>,
   map: AreaMap,
+  acceptable?: (position: Position) => boolean,
 ): NpcState {
   const template = NPC_TEMPLATES[templateId];
   const rng = new Rng(deriveSeed(seed >>> 0, `npc:${areaId}:${templateId}`));
   const name = template.names[rng.nextInt(template.names.length)]!;
-  const position = findNearby(map, preferred, used);
+  const position = findNearby(map, preferred, used, acceptable);
   used.add(`${position.x},${position.y}`);
   let color = personColor(name);
 
@@ -117,15 +169,23 @@ export function createNpcsForArea(
   }
 
   if (areaId === "cave-1") {
+    const walkableCount = reachableWalkableCount(map);
+    const safeScoutTile = (position: Position): boolean =>
+      (position.x !== map.arrival.x || position.y !== map.arrival.y) &&
+      reachableWalkableCount(map, position) === walkableCount - 1;
+
     npcs.push(
       createNpc(
         "cave_scout",
         seed,
         areaId,
-        { x: map.arrival.x + 2, y: map.arrival.y },
+        // Start beside the arrival and fall back to the nearest tile whose
+        // occupation cannot block the rest of the cave.
+        { x: map.arrival.x, y: map.arrival.y + 1 },
         used,
         usedColors,
         map,
+        safeScoutTile,
       ),
     );
   }
