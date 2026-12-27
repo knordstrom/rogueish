@@ -1,8 +1,10 @@
 import { buildApp } from "./app.js";
 import { readSecurityEnv } from "./security.js";
+import { readServerConfig, readTlsCredentials } from "./config.js";
+import type { TlsCredentials } from "./config.js";
 
-const host = process.env.HOST ?? "127.0.0.1";
-const port = Number(process.env.PORT ?? "3000");
+let app: ReturnType<typeof buildApp> | undefined;
+let shuttingDown = false;
 
 function optionalNumber(name: string): number | undefined {
   const raw = process.env[name];
@@ -20,24 +22,87 @@ function optionalNumber(name: string): number | undefined {
   return value;
 }
 
-const maxSlots = optionalNumber("ROGUEISH_MAX_SLOTS");
-const maxSnapshotBytes = optionalNumber("ROGUEISH_MAX_SNAPSHOT_BYTES");
-const maxTotalBytes = optionalNumber("ROGUEISH_MAX_TOTAL_BYTES");
-const leaseTtlMs = optionalNumber("ROGUEISH_LEASE_TTL_MS");
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
-const app = buildApp({
-  ...readSecurityEnv(),
-  dbPath: process.env.ROGUEISH_DB_PATH,
-  ...(maxSlots === undefined ? {} : { maxSlots }),
-  ...(maxSnapshotBytes === undefined ? {} : { maxSnapshotBytes }),
-  ...(maxTotalBytes === undefined ? {} : { maxTotalBytes }),
-  ...(leaseTtlMs === undefined ? {} : { leaseTtlMs }),
-});
+function hostForUrl(host: string): string {
+  return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+}
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  if (shuttingDown) {
+    return;
+  }
+
+  shuttingDown = true;
+  console.log(`[rogueish] ${signal} received, shutting down`);
+
+  try {
+    await app?.close();
+    console.log("[rogueish] shutdown complete");
+    process.exitCode = 0;
+  } catch (error) {
+    console.error(`[rogueish] shutdown failed: ${errorMessage(error)}`);
+    process.exitCode = 1;
+  }
+}
+
+async function main(): Promise<void> {
+  const config = readServerConfig();
+  const security = readSecurityEnv();
+  const tls: TlsCredentials | undefined = config.tls ? readTlsCredentials(config.tls) : undefined;
+  const maxSlots = optionalNumber("ROGUEISH_MAX_SLOTS");
+  const maxSnapshotBytes = optionalNumber("ROGUEISH_MAX_SNAPSHOT_BYTES");
+  const maxTotalBytes = optionalNumber("ROGUEISH_MAX_TOTAL_BYTES");
+  const leaseTtlMs = optionalNumber("ROGUEISH_LEASE_TTL_MS");
+
+  app = buildApp({
+    ...security,
+    dbPath: config.dbPath,
+    ...(config.staticDir === undefined ? {} : { staticDir: config.staticDir }),
+    ...(tls === undefined ? {} : { https: tls }),
+    ...(maxSlots === undefined ? {} : { maxSlots }),
+    ...(maxSnapshotBytes === undefined ? {} : { maxSnapshotBytes }),
+    ...(maxTotalBytes === undefined ? {} : { maxTotalBytes }),
+    ...(leaseTtlMs === undefined ? {} : { leaseTtlMs }),
+  });
+
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+
+  await app.listen({ host: config.host, port: config.port });
+
+  const address = app.server.address();
+  const port = typeof address === "object" && address !== null ? address.port : config.port;
+  const scheme = tls === undefined ? "http" : "https";
+
+  console.log(`[rogueish] listening on ${scheme}://${hostForUrl(config.host)}:${port}`);
+  console.log(
+    config.staticDir === undefined
+      ? "[rogueish] serving API only (run pnpm build:all or set ROGUEISH_STATIC_DIR to serve the client)"
+      : `[rogueish] serving client from ${config.staticDir}`,
+  );
+  console.log(`[rogueish] database ${config.dbPath}`);
+  console.log(
+    tls === undefined
+      ? "[rogueish] tls disabled; set ROGUEISH_TLS_CERT and ROGUEISH_TLS_KEY for HTTPS"
+      : `[rogueish] tls enabled with certificate ${config.tls?.certPath}`,
+  );
+}
 
 try {
-  await app.listen({ host, port });
-  app.log.info(`@rogueish/server listening on http://${host}:${port}`);
+  await main();
 } catch (error) {
-  app.log.error(error);
+  console.error(`[rogueish] startup failed: ${errorMessage(error)}`);
+
+  if (app) {
+    try {
+      await app.close();
+    } catch (closeError) {
+      console.error(`[rogueish] cleanup failed: ${errorMessage(closeError)}`);
+    }
+  }
+
   process.exitCode = 1;
 }

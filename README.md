@@ -13,6 +13,7 @@ combat, crafting, quests, and saves.
 | [`docs/INSTRUCTIONS.md`](docs/INSTRUCTIONS.md) | The player's guide: starting a run, the screen and controls, character progression, combat and hunger, equipment, crafting, quests, and saves. |
 | [`docs/PLAN.md`](docs/PLAN.md) | The development plan: the game design, server-backed saves and game slots, the engineering architecture, the quality gates, and the layer-by-layer iteration roadmap. |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Production server security settings: session cookies, trusted origins, rate limits, security headers, and proxy trust assumptions. |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Self-hosted production deployment: one-origin client and API serving, HTTPS, database backup and restore, and the restart/restore drill. |
 | [`AGENTS.md`](AGENTS.md) | The standing instructions for all work, which take precedence over conflicting process prose: documentation as code, atomic pull requests, domain specialists, automatic plan continuation, and merge authority. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the loop-preset tests and the workspace checks (lint, format, typecheck, coverage, build, browser smoke) on every pull request. |
@@ -43,14 +44,45 @@ For controls, character creation, and every game system, see the
 | `pnpm install` | Install the workspace dependencies |
 | `pnpm dev` | Serve the client shell at <http://localhost:5173> |
 | `pnpm server:dev` | Run the save service at <http://127.0.0.1:3000>; the client proxies `/v1` to it |
+| `pnpm server:start` | Serve the built client and save API from one origin after `pnpm build:all` |
+| `pnpm db:backup` / `pnpm db:restore` | Online SQLite backup and explicitly confirmed restore |
+| `pnpm cert:dev` | Generate an ignored self-signed local certificate pair for HTTPS drills |
+| `pnpm drill:restore` | Run the production restart/restore drill after `pnpm build:all` |
 | `pnpm lint` / `pnpm format:check` | ESLint and Prettier checks |
 | `pnpm typecheck` | TypeScript checks for the client and both workspace packages |
 | `pnpm test` | Unit tests for the client, shared package, and save service |
 | `pnpm test:coverage` | Unit tests with the branch-coverage gate (above 85%) |
 | `pnpm build:all` | Build the shared package, client, and server |
-| `pnpm test:e2e` | Build, start the client and save service, then run the browser smokes at 1024×768 and 1440×900 |
+| `pnpm test:e2e` | Build, run the browser smokes at 1024×768 and 1440×900, and run the production one-origin deployment drill |
 
 The browser tests need Chromium once: `pnpm exec playwright install chromium`.
+
+## Production
+
+`pnpm build:all` produces the client in `dist/` and the server in `server/dist/`. After that, the
+server can serve both from one origin over plain HTTP for local checks or HTTPS with configured
+certificate files:
+
+```bash
+pnpm build:all
+ROGUEISH_DB_PATH=/var/lib/rogueish/rogueish.sqlite pnpm server:start
+
+# Local HTTPS: generate an ignored self-signed pair, then point the server at it.
+pnpm cert:dev
+ROGUEISH_TLS_CERT="$PWD/.certs/localhost.crt" \
+ROGUEISH_TLS_KEY="$PWD/.certs/localhost.key" \
+pnpm server:start
+```
+
+The server serves the static client with SPA fallback and keeps `/v1` and `/health` as API routes.
+Set `ROGUEISH_TLS_CERT` and `ROGUEISH_TLS_KEY` for HTTPS; plain HTTP remains available for local
+tests. Private keys are ignored by git; keep production certificate material and the database
+outside the repository.
+
+Back up a running database with `pnpm db:backup --out <file>`; restore it only after the server has
+stopped with `pnpm db:restore --backup <file> --yes`. `pnpm drill:restore` proves the restart and
+restore path end to end. See [Self-hosted deployment](docs/DEPLOYMENT.md) for the environment
+variables, systemd example, backup/restore safety rules, and limits.
 
 Local development uses the non-production security defaults: plain HTTP, no `Secure` session cookie
 or HSTS, and a missing `Origin` allowed for non-browser test clients. Production mode requires an
