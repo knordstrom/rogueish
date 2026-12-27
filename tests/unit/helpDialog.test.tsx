@@ -24,6 +24,8 @@ describe("HelpDialog", () => {
       expect(within(dialog).getByRole("heading", { name: heading })).toBeInTheDocument();
     }
 
+    expect(within(dialog).getByText(/optionally\s+enter a world seed/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Leave the seed blank for a random world/)).toBeInTheDocument();
     expect(within(dialog).getByText(/grandmother's notes/)).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Arrow keys, WASD, vi h j k l, or numpad 2 4 6 8/),

@@ -5,6 +5,15 @@ import { NewGameWizard } from "../../src/components/NewGameWizard";
 import { validateCreation } from "../../src/engine/creation";
 import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
+async function advanceToReview(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.type(screen.getByRole("textbox", { name: "Character name" }), "Mira");
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("button", { name: "Scholar" }));
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("button", { name: "Spend remaining" }));
+  await user.click(screen.getByRole("button", { name: "Next" }));
+}
+
 describe("new game wizard", () => {
   it("validates the name, spends the full pool, reviews, and creates the character", async () => {
     const user = userEvent.setup();
@@ -47,6 +56,63 @@ describe("new game wizard", () => {
 
     expect(creation).toMatchObject({ name: "Mira", calling: "scholar" });
     expect(validateCreation(creation)).toEqual([]);
+  });
+
+  it("focuses the seed field on review, validates it inline, and submits the exact seed with Enter", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    render(<NewGameWizard onCreate={onCreate} onCancel={vi.fn()} />);
+
+    await advanceToReview(user);
+
+    const seed = screen.getByRole("textbox", { name: "World seed (optional)" });
+    await waitFor(() => expect(seed).toHaveFocus());
+    expect(seed).toHaveAccessibleDescription(/Leave this blank to use a random seed/);
+    expect(screen.getByRole("button", { name: "Start run" })).toBeEnabled();
+
+    await user.type(seed, "-1");
+    expect(screen.getByRole("alert")).toHaveTextContent(/whole digits/);
+    expect(seed).toHaveAttribute("aria-invalid", "true");
+    expect(seed).toHaveAccessibleDescription(/whole digits/);
+    expect(screen.getByRole("button", { name: "Start run" })).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(onCreate).not.toHaveBeenCalled();
+
+    await user.clear(seed);
+    await user.type(seed, "4294967296");
+    expect(screen.getByRole("alert")).toHaveTextContent(/between 0 and 4294967295/);
+    expect(screen.getByRole("button", { name: "Start run" })).toBeDisabled();
+
+    await user.clear(seed);
+    await user.type(seed, " 42 ");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(seed).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByRole("button", { name: "Start run" })).toBeEnabled();
+
+    await user.keyboard("{Enter}");
+
+    expect(onCreate).toHaveBeenCalledOnce();
+    expect(onCreate.mock.calls[0]![1]).toBe(42);
+    expect(validateCreation(onCreate.mock.calls[0]![0])).toEqual([]);
+  });
+
+  it("starts a random run from the keyboard when the seed is blank", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    render(<NewGameWizard onCreate={onCreate} onCancel={vi.fn()} />);
+
+    await advanceToReview(user);
+
+    const seed = screen.getByRole("textbox", { name: "World seed (optional)" });
+    await waitFor(() => expect(seed).toHaveFocus());
+    expect(seed).toHaveValue("");
+    expect(seed).toHaveAttribute("aria-invalid", "false");
+
+    await user.keyboard("{Enter}");
+
+    expect(onCreate).toHaveBeenCalledOnce();
+    expect(onCreate.mock.calls[0]![1]).toBeUndefined();
+    expect(validateCreation(onCreate.mock.calls[0]![0])).toEqual([]);
   });
 
   it("can go back, keeps progress, and cancels", async () => {

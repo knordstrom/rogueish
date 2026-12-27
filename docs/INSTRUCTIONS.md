@@ -41,7 +41,14 @@ The **New game** wizard has four steps.
 | **1. Name** | Enter a name of 1-32 characters. The first must be a letter or number; the rest may be letters, numbers, spaces, apostrophes, periods, underscores, or hyphens. |
 | **2. Calling** | Choose one of the ten callings below. The calling sets your baseline abilities, favored skill and abilities, starting kit, and later specializations. |
 | **3. Abilities** | Spend exactly 8 creation points above the calling's baselines, up to 20 per ability. Use **−** and **+**, or **Spend remaining**. |
-| **4. Review** | Check your name, calling, class (Novice stage 1), favored skills, and ability scores; choose **Start run**. |
+| **4. Review** | Check your name, calling, class (Novice stage 1), favored skills, and ability scores. Optionally enter a **World seed**; leave it blank for a random world. Choose **Start run**. |
+
+**World seed.** A run seed controls world generation: the town layout, cave network, sites,
+monster spawns, loot, and side quests. Leave **World seed** blank to use a fresh random seed (the
+default). To replay or share a world, enter a whole number from 0 to 4294967295; spaces around the
+number are ignored. Signs, decimals, other text, and values outside that range are rejected with an
+inline error, and **Start run** stays disabled until the value is valid. The seed is stored in the
+save, shown in the top bar and in **Games**, and does not change the rules or your character.
 
 The run begins in Millbrook, in the home's backyard, with the calling's starting kit plus the standard
 starter items: a storm lantern (equipped), walking staff, canvas coat, brass bell, field rations,

@@ -106,6 +106,27 @@ describe("App save service", () => {
     });
   });
 
+  it("creates a server-backed run with an explicit world seed and stores it in the save", async () => {
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    await completeNewGameWizard({ name: "Seeded", seed: "4294967295" });
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+
+    const created = await api.getGames();
+    expect(created.slots).toHaveLength(1);
+    expect(created.slots[0]).toMatchObject({
+      label: "Seeded",
+      characterName: "Seeded",
+      seed: 4294967295,
+    });
+    expect(screen.getByTestId("seed-label")).toHaveTextContent("4294967295");
+
+    const loaded = await api.loadGame(created.slots[0]!.id);
+    expect(loaded.slot.seed).toBe(4294967295);
+    expect((loaded.snapshot.game as { seed: number }).seed).toBe(4294967295);
+  });
+
   it("isolates the Games dialog while the wizard is open and restores it on cancel", async () => {
     const user = userEvent.setup();
     const { api } = setupServer();
