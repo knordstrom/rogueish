@@ -13,6 +13,13 @@ Where older process prose conflicts with these instructions, these instructions 
 Documentation changes are code. They follow the same code review, pull request, and merge rules as
 any other change.
 
+## Test-driven bug fixes
+
+Fix a bug test-first. Add or update a test that reproduces the bug and asserts the desired behavior,
+run it and confirm it fails for the expected reason, then change production code until the test
+passes. The failing test and the fix ship together in the same pull request; do not make the fix
+before the test exists.
+
 ## Atomic work
 
 All work is atomic. Every pull request is independent and contains exactly one idea. Never include
