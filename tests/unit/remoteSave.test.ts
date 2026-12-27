@@ -3,15 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGame, moveGame } from "../../src/engine/game";
 import { SaveApiError } from "../../src/platform/api";
 import type { RemoteApi } from "../../src/platform/api";
-import { closeTabIdentityChannel } from "../../src/platform/identity";
+import {
+  closeTabIdentityChannel,
+  loadActiveSlotId,
+  loadPlayerKey,
+} from "../../src/platform/identity";
 import {
   clearLocalGame,
   clearLocalSyncCache,
   loadLocalConfirmed,
   loadLocalSave,
   loadLocalTail,
+  saveLocalConfirmed,
   saveLocalGame,
+  saveLocalTail,
 } from "../../src/platform/localSave";
+import {
+  clearPlayerDeletionMarker,
+  loadPlayerDeletionMarker,
+  storePlayerDeletionMarker,
+} from "../../src/platform/playerDeletion";
 import { RemoteSaveController } from "../../src/platform/RemoteSaveController";
 import { createSave } from "../../src/platform/saveFormat";
 import { buildApp, createServerApi } from "./serverApi";
@@ -58,6 +69,7 @@ async function startController(createSeed: () => number = () => 12345): Promise<
 }
 
 beforeEach(async () => {
+  clearPlayerDeletionMarker();
   await clearLocalGame();
   await clearLocalSyncCache();
   window.localStorage.clear();
@@ -75,6 +87,7 @@ afterEach(async () => {
   }
 
   closeTabIdentityChannel();
+  clearPlayerDeletionMarker();
   await clearLocalGame();
   await clearLocalSyncCache();
   window.localStorage.clear();
@@ -263,6 +276,384 @@ describe("RemoteSaveController", () => {
     await controller.deleteSlot(first);
     expect(controller.getSnapshot().game).toBeNull();
     expect(controller.getSnapshot().slots).toEqual([]);
+  });
+
+  it("deletes the player, clears every local trace, invalidates the recovery code, and starts fresh", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const before = controller.getSnapshot();
+    const oldKey = before.playerKey;
+    const oldSlotId = before.activeSlotId!;
+    const save = createSave(before.game!);
+
+    await saveLocalConfirmed(oldSlotId, before.revision!, save, false);
+    await saveLocalTail(oldSlotId, before.revision!, before.game!);
+    await saveLocalGame(createGame(777));
+
+    expect(loadPlayerKey()).toBe(oldKey);
+    expect(loadActiveSlotId()).toBe(oldSlotId);
+    expect(await loadLocalConfirmed()).not.toBeNull();
+    expect(await loadLocalTail()).not.toBeNull();
+    expect(await loadLocalSave()).not.toBeNull();
+
+    await controller.deletePlayer();
+
+    const deleted = controller.getSnapshot();
+    expect(deleted.playerDeletion).toMatchObject({ status: "deleted" });
+    expect(deleted.playerDeletion?.status).toBe("deleted");
+    if (deleted.playerDeletion?.status === "deleted") {
+      expect(deleted.playerDeletion.playerId?.length).toBeGreaterThan(0);
+    }
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(deleted.playerKey).toBe("");
+    expect(deleted.slots).toEqual([]);
+    expect(deleted.game).toBeNull();
+    expect(deleted.activeSlotId).toBeNull();
+    expect(deleted.lease).toBeNull();
+    expect(deleted.connected).toBe(false);
+    expect(deleted.busy).toBe(false);
+    expect(deleted.gamesOpen).toBe(true);
+    expect(deleted.error).toBeNull();
+    expect(loadPlayerKey()).toBeNull();
+    expect(loadActiveSlotId()).toBeNull();
+    expect(await loadLocalConfirmed()).toBeNull();
+    expect(await loadLocalTail()).toBeNull();
+    expect(await loadLocalSave()).toBeNull();
+
+    await expect(api.getGames()).rejects.toMatchObject({ statusCode: 401 });
+    await expect(api.createSession(oldKey)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "unknown_player",
+    });
+
+    await controller.continueWithFreshIdentity();
+
+    const fresh = controller.getSnapshot();
+    expect(fresh.playerDeletion).toBeNull();
+    expect(fresh.connected).toBe(true);
+    expect(fresh.status).toBe("saved");
+    expect(fresh.gamesOpen).toBe(true);
+    expect(fresh.slots).toEqual([]);
+    expect(fresh.playerKey).not.toBe(oldKey);
+    expect(loadPlayerKey()).toBe(fresh.playerKey);
+    expect((await api.getGames()).slots).toEqual([]);
+    await expect(api.createSession(oldKey)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "unknown_player",
+    });
+  });
+
+  it("keeps the marker and recovery code when local cleanup fails after the server deletion", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const before = controller.getSnapshot();
+    const oldKey = before.playerKey;
+    const oldSlotId = before.activeSlotId!;
+    await saveLocalGame(createGame(4321));
+    await saveLocalConfirmed(oldSlotId, before.revision!, createSave(before.game!), false);
+    await saveLocalTail(oldSlotId, before.revision!, before.game!);
+
+    const deleteMock = vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementationOnce(() => {
+      throw new Error("local cleanup failed");
+    });
+
+    await controller.deletePlayer();
+
+    const after = controller.getSnapshot();
+    expect(after.playerDeletion).toEqual({ status: "unconfirmed" });
+    expect(after.error).toContain("local cleanup could not finish");
+    expect(after.busy).toBe(false);
+    expect(loadPlayerDeletionMarker()?.playerKey).toBe(oldKey);
+    expect(loadPlayerKey()).toBe(oldKey);
+    expect(loadActiveSlotId()).toBe(oldSlotId);
+    expect(await loadLocalSave()).not.toBeNull();
+    await expect(api.getGames()).rejects.toMatchObject({ statusCode: 401 });
+
+    deleteMock.mockRestore();
+    await controller.resolvePlayerDeletion();
+
+    const resolved = controller.getSnapshot();
+    expect(resolved.playerDeletion).toEqual({ status: "deleted", playerId: null });
+    expect(resolved.error).toBeNull();
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(loadPlayerKey()).toBeNull();
+    expect(loadActiveSlotId()).toBeNull();
+    expect(await loadLocalSave()).toBeNull();
+  });
+
+  it("stays explicitly unconfirmed when delete and session checks are both unreachable", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const before = controller.getSnapshot();
+    await saveLocalConfirmed(
+      before.activeSlotId!,
+      before.revision!,
+      createSave(before.game!),
+      false,
+    );
+
+    api.deletePlayer = async () => {
+      throw new SaveApiError(0, "network_error", "The save service is unreachable.");
+    };
+    api.createSession = async () => {
+      throw new SaveApiError(0, "network_error", "The save service is unreachable.");
+    };
+
+    await controller.deletePlayer();
+
+    const after = controller.getSnapshot();
+    expect(after.playerDeletion).toEqual({ status: "unconfirmed" });
+    expect(after.error).toContain("could not be confirmed");
+    expect(after.playerKey).toBe(before.playerKey);
+    expect(loadPlayerKey()).toBe(before.playerKey);
+    expect(loadPlayerDeletionMarker()?.playerKey).toBe(before.playerKey);
+    expect(after.activeSlotId).toBe(before.activeSlotId);
+    expect(after.game).not.toBeNull();
+    expect(after.slots).toHaveLength(1);
+    expect(after.busy).toBe(false);
+    expect(after.gamesOpen).toBe(true);
+    expect(after.connected).toBe(false);
+    expect(await loadLocalConfirmed()).not.toBeNull();
+  });
+
+  it("reconciles an unauthenticated delete with the live player and allows a retry", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const before = controller.getSnapshot();
+    await saveLocalConfirmed(
+      before.activeSlotId!,
+      before.revision!,
+      createSave(before.game!),
+      false,
+    );
+    const originalDeletePlayer = api.deletePlayer;
+
+    api.deletePlayer = async () => {
+      throw new SaveApiError(401, "unauthenticated", "The session has expired or is invalid.");
+    };
+
+    await controller.deletePlayer();
+
+    const after = controller.getSnapshot();
+    expect(after.error).toBe("Your data was not deleted. You can try again.");
+    expect(after.playerDeletion).toBeNull();
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(after.playerKey).toBe(before.playerKey);
+    expect(loadPlayerKey()).toBe(before.playerKey);
+    expect(after.activeSlotId).toBe(before.activeSlotId);
+    expect(after.slots).toHaveLength(1);
+    expect(after.game).not.toBeNull();
+    expect(after.busy).toBe(false);
+    expect(after.connected).toBe(true);
+    expect(await loadLocalConfirmed()).not.toBeNull();
+    expect((await api.getGames()).slots).toHaveLength(1);
+
+    api.deletePlayer = originalDeletePlayer;
+    await controller.deletePlayer();
+
+    expect(controller.getSnapshot().playerDeletion).toEqual({
+      status: "deleted",
+      playerId: expect.any(String),
+    });
+  });
+
+  it("treats a lost delete response as committed when the recovery code is unknown", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const before = controller.getSnapshot();
+    const oldKey = before.playerKey;
+    const originalDeletePlayer = api.deletePlayer;
+
+    await saveLocalGame(createGame(4321));
+    api.deletePlayer = async () => {
+      await originalDeletePlayer();
+      throw new SaveApiError(0, "network_error", "The save service did not answer in time.");
+    };
+
+    await controller.deletePlayer();
+
+    const deleted = controller.getSnapshot();
+    expect(deleted.playerDeletion).toEqual({ status: "deleted", playerId: null });
+    expect(deleted.error).toBeNull();
+    expect(deleted.playerKey).toBe("");
+    expect(deleted.slots).toEqual([]);
+    expect(deleted.game).toBeNull();
+    expect(deleted.connected).toBe(false);
+    expect(deleted.busy).toBe(false);
+    expect(loadPlayerKey()).toBeNull();
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(await loadLocalSave()).toBeNull();
+    await expect(api.createSession(oldKey)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "unknown_player",
+    });
+  });
+
+  it("resolves a pending marker on reload without registering the old key or importing local data", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const oldKey = controller.getSnapshot().playerKey;
+    const originalCreateSession = api.createSession;
+    const originalDeletePlayer = api.deletePlayer;
+
+    api.deletePlayer = async () => {
+      throw new SaveApiError(0, "network_error", "The save service is unreachable.");
+    };
+    api.createSession = async () => {
+      throw new SaveApiError(0, "network_error", "The save service is unreachable.");
+    };
+
+    await controller.deletePlayer();
+    expect(controller.getSnapshot().playerDeletion).toEqual({ status: "unconfirmed" });
+    controller.stop();
+    await saveLocalGame(createGame(4321));
+    closeTabIdentityChannel();
+
+    const registerSpy = vi.spyOn(api, "registerPlayer");
+    const createGameSpy = vi.spyOn(api, "createGame");
+    const getGamesSpy = vi.spyOn(api, "getGames");
+    const reloaded = new RemoteSaveController({ api, createSeed: () => 999 });
+    controllers.push(reloaded);
+    reloaded.start();
+
+    await waitFor(() => reloaded.getSnapshot().playerDeletion?.status === "unconfirmed");
+
+    expect(loadPlayerKey()).toBe(oldKey);
+    expect(loadPlayerDeletionMarker()?.playerKey).toBe(oldKey);
+    expect(reloaded.getSnapshot().error).toContain("could not be confirmed");
+    expect(reloaded.getSnapshot().connected).toBe(false);
+    expect(reloaded.getSnapshot().slots).toEqual([]);
+    expect(registerSpy).not.toHaveBeenCalled();
+    expect(getGamesSpy).not.toHaveBeenCalled();
+    expect(createGameSpy).not.toHaveBeenCalled();
+    expect(await loadLocalSave()).not.toBeNull();
+
+    api.createSession = originalCreateSession;
+    api.deletePlayer = originalDeletePlayer;
+
+    await reloaded.resolvePlayerDeletion();
+
+    const after = reloaded.getSnapshot();
+    expect(after.playerDeletion).toBeNull();
+    expect(after.playerKey).toBe(oldKey);
+    expect(after.connected).toBe(true);
+    expect(after.slots).toHaveLength(1);
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(registerSpy).not.toHaveBeenCalled();
+    expect(createGameSpy).not.toHaveBeenCalled();
+    expect(getGamesSpy).toHaveBeenCalled();
+    expect(await loadLocalSave()).not.toBeNull();
+  });
+
+  it("clears local data instead of importing it when a reload resolves a committed deletion", async () => {
+    const { api, controller } = await startController();
+    const oldKey = controller.getSnapshot().playerKey;
+    controller.stop();
+    await saveLocalGame(createGame(4321));
+    storePlayerDeletionMarker({ playerKey: oldKey, attemptId: "committed-attempt" });
+    await api.deletePlayer();
+    closeTabIdentityChannel();
+
+    const registerSpy = vi.spyOn(api, "registerPlayer");
+    const createGameSpy = vi.spyOn(api, "createGame");
+    const reloaded = new RemoteSaveController({ api, createSeed: () => 999 });
+    controllers.push(reloaded);
+    reloaded.start();
+
+    await waitFor(() => reloaded.getSnapshot().playerDeletion?.status === "deleted");
+
+    expect(reloaded.getSnapshot().playerKey).toBe("");
+    expect(loadPlayerKey()).toBeNull();
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(await loadLocalSave()).toBeNull();
+    expect(reloaded.getSnapshot().slots).toEqual([]);
+    expect(reloaded.getSnapshot().connected).toBe(false);
+    expect(registerSpy).not.toHaveBeenCalled();
+    expect(createGameSpy).not.toHaveBeenCalled();
+  });
+
+  it("stops and clears another open tab when deletion starts and commits", async () => {
+    const { api, controller: playingTab } = await startController();
+    await playingTab.createNewGame();
+    playingTab.applyGame((game) => moveGame(game, 0, 1));
+    const oldKey = playingTab.getSnapshot().playerKey;
+    closeTabIdentityChannel();
+    window.sessionStorage.setItem("rogueish.clientInstance", "tab-deleter");
+    const deletingTab = new RemoteSaveController({ api, createSeed: () => 777 });
+    controllers.push(deletingTab);
+    deletingTab.start();
+    await waitFor(() => deletingTab.getSnapshot().connected);
+
+    const originalDeletePlayer = api.deletePlayer;
+    let releaseDelete: (() => void) | null = null;
+    api.deletePlayer = async () => {
+      await new Promise<void>((resolve) => {
+        releaseDelete = resolve;
+      });
+      return originalDeletePlayer();
+    };
+
+    const deletion = deletingTab.deletePlayer();
+    await waitFor(() => releaseDelete !== null);
+    await waitFor(() => playingTab.getSnapshot().playerDeletion?.status === "pending");
+
+    expect(playingTab.getSnapshot().game).toBeNull();
+    expect(playingTab.getSnapshot().tail).toBeNull();
+    expect(playingTab.getSnapshot().activeSlotId).toBeNull();
+    expect(playingTab.getSnapshot().gamesOpen).toBe(true);
+    playingTab.applyGame((game) => moveGame(game, 0, 1));
+    expect(playingTab.getSnapshot().game).toBeNull();
+
+    releaseDelete!();
+    await deletion;
+
+    await waitFor(() => playingTab.getSnapshot().playerDeletion?.status === "deleted");
+    expect(deletingTab.getSnapshot().playerDeletion).toEqual({
+      status: "deleted",
+      playerId: expect.any(String),
+    });
+    expect(playingTab.getSnapshot().playerKey).toBe("");
+    expect(playingTab.getSnapshot().slots).toEqual([]);
+    expect(loadPlayerKey()).toBeNull();
+    expect(loadPlayerDeletionMarker()).toBeNull();
+    expect(await loadLocalSave()).toBeNull();
+    expect(await loadLocalConfirmed()).toBeNull();
+    expect(await loadLocalTail()).toBeNull();
+    expect(oldKey.length).toBeGreaterThan(32);
+  });
+
+  it("keeps deletion success visible when registering the fresh identity fails, then retries", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const oldKey = controller.getSnapshot().playerKey;
+    await controller.deletePlayer();
+    const originalRegister = api.registerPlayer;
+
+    api.registerPlayer = async () => {
+      throw new SaveApiError(0, "network_error", "The save service is unreachable.");
+    };
+
+    await controller.continueWithFreshIdentity();
+
+    const failed = controller.getSnapshot();
+    expect(failed.playerDeletion).not.toBeNull();
+    expect(failed.connected).toBe(false);
+    expect(failed.busy).toBe(false);
+    expect(failed.gamesOpen).toBe(true);
+    expect(failed.error).toBe("The save service is unreachable.");
+    expect(failed.playerKey).not.toBe(oldKey);
+    expect(loadPlayerKey()).toBe(failed.playerKey);
+
+    api.registerPlayer = originalRegister;
+
+    await controller.continueWithFreshIdentity();
+
+    const fresh = controller.getSnapshot();
+    expect(fresh.playerDeletion).toBeNull();
+    expect(fresh.connected).toBe(true);
+    expect(fresh.status).toBe("saved");
+    expect(fresh.slots).toEqual([]);
+    expect(fresh.playerKey).not.toBe(oldKey);
   });
 
   it("recovers another browser's player and takes over the active lease only explicitly", async () => {

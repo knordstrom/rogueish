@@ -3,6 +3,7 @@ import { IDEMPOTENCY_HEADER } from "@rogueish/shared";
 import type {
   CreateGameResponse,
   DeleteGameResponse,
+  DeletePlayerResponse,
   LeaseResponse,
   ListGamesResponse,
   LoadGameResponse,
@@ -18,10 +19,24 @@ import type { GameState } from "../../src/engine/game";
 
 type ServerApp = ReturnType<typeof buildApp>;
 
-function setCookieFrom(headers: Record<string, unknown>): string | null {
+function setCookieFrom(headers: Record<string, unknown>): string | null | undefined {
   const header = headers["set-cookie"];
+
+  if (header === undefined) {
+    return undefined;
+  }
+
   const first = Array.isArray(header) ? header[0] : header;
-  return typeof first === "string" ? first.split(";")[0]! : null;
+
+  if (typeof first !== "string") {
+    return null;
+  }
+
+  const pair = first.split(";")[0]!;
+
+  // The server clears the session with an empty value and Max-Age=0. Mirror a browser
+  // dropping the cookie so tests can observe the unauthenticated state after deletion.
+  return pair.endsWith("=") ? null : pair;
 }
 
 export function createServerApi(app: ServerApp): RemoteApi {
@@ -51,7 +66,7 @@ export function createServerApi(app: ServerApp): RemoteApi {
     });
     const nextCookie = setCookieFrom(response.headers);
 
-    if (nextCookie) {
+    if (nextCookie !== undefined) {
       cookie = nextCookie;
     }
 
@@ -93,6 +108,7 @@ export function createServerApi(app: ServerApp): RemoteApi {
         body,
         idempotencyKey ?? randomUUID(),
       ),
+    deletePlayer: () => call<DeletePlayerResponse>("DELETE", "/v1/player"),
     leaseGame: (id, body, idempotencyKey) =>
       call<LeaseResponse>(
         "POST",

@@ -82,6 +82,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const remoteBlocked =
     sync &&
     (remoteState.gamesOpen ||
+      remoteState.playerDeletion !== null ||
       remoteState.tail !== null ||
       remoteState.runSummary !== null ||
       remoteState.status === "paused" ||
@@ -100,7 +101,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     helpOpen ||
     runSummary !== null ||
     remotePaused ||
-    (sync && (remoteState.gamesOpen || remoteState.tail !== null));
+    (sync &&
+      (remoteState.gamesOpen || remoteState.playerDeletion !== null || remoteState.tail !== null));
   const blocked =
     (sync ? remoteBlocked : localRunSummary !== null) ||
     wizardOpen ||
@@ -521,11 +523,15 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           busy={remoteState.busy}
           error={remoteState.error}
           legacyImportAvailable={remoteState.legacyImportAvailable}
+          playerDeletion={remoteState.playerDeletion}
           onClose={() => controller.closeGames()}
           onNewGame={openNewGame}
           onPlay={(slotId, takeover) => void controller.playSlot(slotId, takeover)}
           onPark={() => void controller.park()}
           onDelete={(slotId) => void controller.deleteSlot(slotId)}
+          onDeletePlayer={() => void controller.deletePlayer()}
+          onContinueAfterDeletion={() => void controller.continueWithFreshIdentity()}
+          onResolvePlayerDeletion={() => void controller.resolvePlayerDeletion()}
           onUseRecoveryCode={(code) => void controller.useRecoveryCode(code)}
           onImportLocalSave={() => void controller.importLegacySave()}
           onReconnect={() => controller.reconnect()}

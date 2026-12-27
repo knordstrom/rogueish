@@ -16,6 +16,7 @@ import type {
   CreateGameResponse,
   DeleteGameRequest,
   DeleteGameResponse,
+  DeletePlayerResponse,
   HealthResponse,
   LeaseAction,
   LeaseInfo,
@@ -94,6 +95,63 @@ function setSessionCookie(reply: FastifyReply, token: string): void {
     "set-cookie",
     `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}`,
   );
+}
+
+function clearSessionCookie(reply: FastifyReply): void {
+  reply.header(
+    "set-cookie",
+    `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`,
+  );
+}
+
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function hostnameFromHost(host: string): string | null {
+  try {
+    return new URL(`http://${host}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function hasTrustedOrigin(request: FastifyRequest): boolean {
+  const originHeader = request.headers.origin;
+
+  if (typeof originHeader !== "string") {
+    return true;
+  }
+
+  let origin: URL;
+
+  try {
+    origin = new URL(originHeader);
+  } catch {
+    return false;
+  }
+
+  if (origin.protocol !== "http:" && origin.protocol !== "https:") {
+    return false;
+  }
+
+  const hostHeader = request.headers.host;
+  const requestHostname = typeof hostHeader === "string" ? hostnameFromHost(hostHeader) : null;
+
+  if (!requestHostname) {
+    return false;
+  }
+
+  const originHostname = origin.hostname.toLowerCase();
+
+  return (
+    originHostname === requestHostname ||
+    (LOOPBACK_HOSTNAMES.has(originHostname) && LOOPBACK_HOSTNAMES.has(requestHostname))
+  );
+}
+
+function requireTrustedOrigin(request: FastifyRequest): void {
+  if (!hasTrustedOrigin(request)) {
+    throw new HttpError(403, "invalid_origin", "That request did not come from the game's origin.");
+  }
 }
 
 function bodyRecord(request: FastifyRequest): Record<string, unknown> {
@@ -344,6 +402,48 @@ export function buildApp(options: BuildAppOptions = {}) {
     const token = store.createSession(playerId);
     setSessionCookie(reply, token);
     return reply.send({ playerId } satisfies PlayerResponse);
+  });
+
+  app.register(async (instance) => {
+    instance.addContentTypeParser(
+      "application/json",
+      { parseAs: "string" },
+      (_request, body, done) => {
+        const text = String(body);
+
+        if (text.length === 0) {
+          done(null, undefined);
+          return;
+        }
+
+        try {
+          done(null, JSON.parse(text));
+        } catch {
+          const error = Object.assign(new Error("The request body is not valid JSON."), {
+            statusCode: 400,
+          });
+          done(error, undefined);
+        }
+      },
+    );
+
+    instance.delete("/v1/player", async (request, reply) => {
+      requireTrustedOrigin(request);
+      const session = requireSession(store, request);
+
+      // Deleting the player removes every dependent row, including the
+      // idempotency records, so a retry cannot replay a stored result. The
+      // session is gone too, so a retry is rejected as unauthenticated.
+      store.transaction(() => {
+        store.deletePlayer(session.playerId);
+      });
+
+      clearSessionCookie(reply);
+      return reply.send({
+        deleted: true,
+        playerId: session.playerId,
+      } satisfies DeletePlayerResponse);
+    });
   });
 
   app.get("/v1/games", async (request) => {

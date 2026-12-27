@@ -242,6 +242,10 @@ export class SaveStore {
     return row?.id ?? null;
   }
 
+  deletePlayer(playerId: string): void {
+    this.database.prepare("DELETE FROM players WHERE id = ?").run(playerId);
+  }
+
   createSession(playerId: string): string {
     const token = randomBytes(32).toString("base64url");
     this.database

@@ -15,6 +15,11 @@ export interface PlayerResponse {
   playerId: string;
 }
 
+export interface DeletePlayerResponse {
+  deleted: true;
+  playerId: string;
+}
+
 export interface GameLimits {
   maxSlots: number;
   maxSnapshotBytes: number;

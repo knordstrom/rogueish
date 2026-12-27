@@ -551,6 +551,21 @@ button {
   gap: 16px;
 }
 
+.overlay--confirm {
+  display: grid;
+  place-items: center;
+}
+
+.overlay--confirm .overlay-panel {
+  width: min(100%, 560px);
+  min-height: 0;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #5b3d48;
+  border-radius: 10px;
+  background: var(--panel-raised);
+}
+
 .overlay-header {
   display: flex;
   flex-wrap: wrap;
@@ -1114,6 +1129,52 @@ button {
 
 .games-card-actions {
   justify-content: flex-end;
+}
+
+.games-danger-zone,
+.games-deleted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 760px;
+  padding: 14px;
+  border: 1px solid #5b3d48;
+  border-radius: 8px;
+  background: rgba(91, 61, 72, 0.16);
+}
+
+.games-deleted {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.games-danger-zone h3,
+.games-deleted h2 {
+  margin: 0 0 4px;
+  color: #ffd6df;
+  font-size: 0.9rem;
+}
+
+.games-deleted h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.games-danger-zone p,
+.games-deleted p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.games-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .character-status {

@@ -8,6 +8,7 @@ import { SaveApiError } from "../../src/platform/api";
 import type { RemoteApi } from "../../src/platform/api";
 import {
   closeTabIdentityChannel,
+  loadPlayerKey,
   storeActiveSlotId,
   storePlayerKey,
 } from "../../src/platform/identity";
@@ -223,6 +224,122 @@ describe("App save service", () => {
     await user.click(within(secondDialog).getByRole("button", { name: "Delete Run 1" }));
     await waitFor(() => expect(screen.getByText(/No saved runs yet/)).toBeInTheDocument());
     expect(screen.getByTestId("area-label")).toHaveTextContent("No run");
+  });
+
+  it("deletes all player data from the danger zone and continues with a fresh identity", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+    await user.click(screen.getByTestId("games-button"));
+
+    const games = screen.getByRole("dialog", { name: "Games" });
+    const oldKey = within(games).getByTestId("player-key").textContent ?? "";
+    expect(loadPlayerKey()).toBe(oldKey);
+    expect(within(games).getAllByTestId("game-slot")).toHaveLength(1);
+
+    await user.click(within(games).getByRole("button", { name: "Delete all player data" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete all player data?" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete all data permanently" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "All player data deleted" })).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/old recovery code is invalid/i);
+    expect(within(games).queryByTestId("game-slot")).not.toBeInTheDocument();
+    expect(loadPlayerKey()).toBeNull();
+    await expect(api.getGames()).rejects.toMatchObject({ statusCode: 401 });
+    await expect(api.createSession(oldKey)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "unknown_player",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Continue with a new identity" }));
+
+    await waitFor(() => expect(screen.getByText(/No saved runs yet/)).toBeInTheDocument());
+    const newKey = loadPlayerKey();
+    expect(newKey).not.toBeNull();
+    expect(newKey).not.toBe(oldKey);
+    const freshDialog = screen.getByRole("dialog", { name: "Games" });
+    expect(within(freshDialog).getByTestId("player-key")).toHaveTextContent(newKey!);
+    expect(
+      screen.queryByRole("heading", { name: "All player data deleted" }),
+    ).not.toBeInTheDocument();
+    expect((await api.getGames()).slots).toEqual([]);
+    await expect(api.createSession(oldKey)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "unknown_player",
+    });
+  });
+
+  it("cancels deleting all player data and leaves the player and run intact", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+    await user.click(screen.getByTestId("games-button"));
+
+    const games = screen.getByRole("dialog", { name: "Games" });
+    const key = within(games).getByTestId("player-key").textContent ?? "";
+    await user.click(within(games).getByRole("button", { name: "Delete all player data" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete all player data?" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.queryByRole("dialog", { name: "Delete all player data?" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+    expect(within(games).getByTestId("player-key")).toHaveTextContent(key);
+    expect(within(games).getAllByTestId("game-slot")).toHaveLength(1);
+    expect(loadPlayerKey()).toBe(key);
+    expect((await api.getGames()).slots).toHaveLength(1);
+  });
+
+  it("shows a delete-all error, keeps the player, and allows a retry", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+    const originalDeletePlayer = api.deletePlayer;
+    api.deletePlayer = async () => {
+      throw new SaveApiError(401, "unauthenticated", "The session has expired or is invalid.");
+    };
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+    await user.click(screen.getByTestId("games-button"));
+
+    const games = screen.getByRole("dialog", { name: "Games" });
+    const key = within(games).getByTestId("player-key").textContent ?? "";
+    await user.click(within(games).getByRole("button", { name: "Delete all player data" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete all player data?" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete all data permanently" }));
+
+    await waitFor(() =>
+      expect(within(confirm).getByRole("alert")).toHaveTextContent(
+        "Your data was not deleted. You can try again.",
+      ),
+    );
+    expect(screen.getByRole("dialog", { name: "Delete all player data?" })).toBeInTheDocument();
+    expect(loadPlayerKey()).toBe(key);
+    expect(within(games).getAllByTestId("game-slot")).toHaveLength(1);
+    expect((await api.getGames()).slots).toHaveLength(1);
+
+    api.deletePlayer = originalDeletePlayer;
+    await waitFor(() =>
+      expect(
+        within(confirm).getByRole("button", { name: "Delete all data permanently" }),
+      ).toBeEnabled(),
+    );
+    await user.click(within(confirm).getByRole("button", { name: "Delete all data permanently" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "All player data deleted" })).toBeInTheDocument(),
+    );
+    expect(loadPlayerKey()).toBeNull();
   });
 
   it("pauses on a failed save, ignores movement, and retries the lease and save", async () => {
