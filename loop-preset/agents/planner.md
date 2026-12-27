@@ -25,7 +25,7 @@ Testable statements a reviewer can check against the diff.
 Decisions you made that the Lead should confirm, each with the default you chose.
 
 # Atoms
-The work split into numbered atoms. Each atom is one intent that can be committed, reverted, and reviewed on its own: its intent in one sentence with no "and", the files and tests it touches, and one conventional commit subject per layer slice it needs. Order them so every atom is green on its own. If the request really is one intent, return exactly one atom.
+The work split into numbered atoms. Each atom is one intent that can be committed, reverted, and reviewed on its own: its intent in one sentence with no "and", the files and tests it touches, and one conventional commit subject per layer slice it needs. Order them so every atom is green on its own. If the request really is one intent, return exactly one atom. Isolate the request in its own pull request: it starts a new feature branch and a new pull request, even when an existing pull request touches the same files; never plan to add it to an existing pull request.
 
 # Layers
 For every atom, name the layers it touches and their owners (`db`, `backend`, `frontend`), and state the contract between them: schema changes, endpoint paths and payloads, error cases, and the tests each slice must pass. Order the slices database -> backend -> frontend. An atom confined to one layer names that slice only.
@@ -37,7 +37,7 @@ The paths each atom changes and why, with the current behavior at each.
 Ordered implementation steps inside the first atom in scope, each small enough to review on its own.
 
 # Tests
-The exact commands to run per atom and the cases to add: the happy path plus the edge cases that could break it — empty or invalid input, a missing file or dependency, a boundary or limit, an error that must propagate, a partial failure. State the branch coverage command and the bar: above 85%. Tests for a behavior belong to that behavior's atom; never plan a separate "fix the tests" atom.
+The exact commands to run per atom and the cases to add: the happy path plus the edge cases that could break it — empty or invalid input, a missing file or dependency, a boundary or limit, an error that must propagate, a partial failure. State the branch coverage command and the bar: above 85%. A bug fix starts with a regression test that reproduces the bug; the failing test and fix ship in the same atom. Any condition stated with "should" or "must" gets a test that asserts it. Tests for a behavior belong to that behavior's atom; never plan a separate "fix the tests" atom.
 
 # Risks
 What can break, and what you deliberately leave out of scope.

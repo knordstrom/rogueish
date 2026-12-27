@@ -625,9 +625,11 @@ or rejection tests. Balance changes to advancement are config-only PRs.
 CI runs lint, typecheck, unit/property tests with branch coverage for the client and the server,
 content validation, production builds for both, and the Playwright suite against a local server. The
 quality gate is **branch coverage above 85%** (85.0% fails) for testable client and server source, plus
-edge cases alongside happy paths. Entrypoint bootstrap and thin platform adapters (canvas blit,
-database driver wrapper) are the only coverage exclusions, and they are listed in the config with a
-reason.
+edge cases alongside happy paths. Bug fixes are test-first: add or update the test that reproduces
+the bug, confirm it fails for the expected reason, then change the code; the test and fix ship
+together in the same pull request. Any condition stated with "should" or "must" gets a test that
+asserts it. Entrypoint bootstrap and thin platform adapters (canvas blit, database driver wrapper)
+are the only coverage exclusions, and they are listed in the config with a reason.
 
 - Unit tests for rules: movement, checks, combat, training, trees, classes, crafting, quests, saves,
   rest, and hunger.
@@ -690,7 +692,7 @@ storage one player can consume.
 ## 7. Iterations
 
 Each phase below is a milestone. An iteration is not one giant pull request: the lead splits it into
-atoms, and each atom travels through the normal plan → code → commit → review → human gate loop. The
+atoms, and each atom travels through the normal plan → code → commit → review → merge loop. The
 phase order is deliberate: a playable slice of the two worlds first, then the save service, then the
 character growth systems that the later content depends on, then the crafting and story layers.
 
@@ -1220,9 +1222,18 @@ identification, more callings and skills, companions, and meta-progression.
 ### 9.3 How we work
 
 - The loop process in [`loop-preset/`](../loop-preset/README.md) governs delivery: plan → code →
-  commit → review → gate. The lead splits each iteration into atoms; each atom is one pull request
+  commit → review → merge. The lead splits each iteration into atoms; each atom is one pull request
   (one atomic layer commit, or a short ordered series of layer commits for one outcome); `main` is
-  never written directly; merging waits for the human gate.
+  never written directly; the reviewer's approval authorizes the merge once checks are green and no
+  review comment requires human input, and the next iteration starts automatically after the merge
+  unless an open question about fundamental design needs a decision.
+- Every request implies the pull request and merge process, even when the prompt does not mention it;
+  do not stop at a local edit or commit.
+- Isolate each request in its own pull request: start a new feature branch and a new pull request,
+  even when an existing pull request touches the same files; never add the new work to an existing
+  pull request.
+- Documentation changes are code: they follow the same review, pull request, and merge rules as any
+  other change.
 - The loop's layers map to this repository as described in 6.2: content/persistence, engine and
   server, and UI, with tests at each boundary.
 - Definition of done for an atom: the acceptance criteria in its plan are met; tests cover the happy
