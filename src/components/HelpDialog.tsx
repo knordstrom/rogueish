@@ -37,8 +37,9 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
           <section className="help-section" aria-labelledby="help-first-steps">
             <h3 id="help-first-steps">First steps</h3>
             <p>
-              Choose New game, pick a calling, spend your creation points, then choose Start run.
-              You begin in Millbrook.
+              Choose New game, pick a calling, spend your creation points, and on Review optionally
+              enter a world seed before Start run. Leave the seed blank for a random world. You
+              begin in Millbrook.
             </p>
             <p>
               Search Your home for grandmother&apos;s notes, carry them to the ring in the backyard,

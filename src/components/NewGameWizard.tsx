@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ABILITY_IDS, ABILITY_INFO } from "../content/abilities";
 import type { AbilityId } from "../content/abilities";
 import { ADVANCEMENT } from "../content/advancement";
@@ -13,10 +13,11 @@ import {
   validateCharacterName,
 } from "../engine/creation";
 import type { CharacterCreationInput } from "../engine/creation";
+import { parseSeedInput } from "../ui/seed";
 import { useDialogFocus } from "../ui/useDialogFocus";
 
 type NewGameWizardProps = {
-  onCreate: (creation: CharacterCreationInput) => void;
+  onCreate: (creation: CharacterCreationInput, seed?: number) => void;
   onCancel: () => void;
 };
 
@@ -31,12 +32,27 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
   const [name, setName] = useState("");
   const [calling, setCalling] = useState<CallingId | null>(null);
   const [abilities, setAbilities] = useState<Record<AbilityId, number> | null>(null);
+  const [seedInput, setSeedInput] = useState("");
+  const seedRef = useRef<HTMLInputElement>(null);
   const dialogRef = useDialogFocus<HTMLDivElement>({
-    initialFocusSelector: "#wizard-name",
+    initialFocusSelector: step === 4 ? "#wizard-seed" : "#wizard-name",
     onEscape: onCancel,
   });
   const nameValidation = validateCharacterName(name);
   const nameError = name.length > 0 && !nameValidation.ok;
+  const seedValidation = parseSeedInput(seedInput);
+  const seedSummary = seedValidation.ok
+    ? seedValidation.seed === null
+      ? "Random"
+      : String(seedValidation.seed)
+    : "Invalid";
+
+  useEffect(() => {
+    if (step === 4) {
+      seedRef.current?.focus();
+    }
+  }, [step]);
+
   const remaining = useMemo(() => {
     if (!calling || !abilities) {
       return 0;
@@ -96,7 +112,8 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
           ? calling !== null && abilities !== null && remaining === 0
           : calling !== null &&
             abilities !== null &&
-            validateAbilityAllocation(calling, abilities).length === 0;
+            validateAbilityAllocation(calling, abilities).length === 0 &&
+            seedValidation.ok;
 
   const next = () => {
     if (!canContinue) {
@@ -123,11 +140,11 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
   };
 
   const create = () => {
-    if (!canContinue || !calling || !abilities || !nameValidation.ok) {
+    if (!canContinue || !calling || !abilities || !nameValidation.ok || !seedValidation.ok) {
       return;
     }
 
-    onCreate({ name: nameValidation.value, calling, abilities });
+    onCreate({ name: nameValidation.value, calling, abilities }, seedValidation.seed ?? undefined);
   };
 
   return (
@@ -140,14 +157,26 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
       aria-describedby="wizard-description"
       tabIndex={-1}
     >
-      <div className="overlay-panel wizard-panel">
+      <form
+        className="overlay-panel wizard-panel"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+
+          if (step < 4) {
+            next();
+          } else {
+            create();
+          }
+        }}
+      >
         <header className="overlay-header">
           <div>
             <p className="overlay-kicker">Step {step} of 4</p>
             <h2 id="wizard-heading">New game</h2>
             <p id="wizard-description" className="overlay-copy">
-              Name your character, choose a calling, and spend creation points before the first
-              turn.
+              Name your character, choose a calling, spend creation points, and optionally set a
+              world seed before the first turn.
             </p>
           </div>
           <button type="button" className="overlay-close" onClick={onCancel}>
@@ -296,6 +325,10 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
                   {CALLINGS[calling].favoredSkills.map((skill) => SKILLS[skill].name).join(", ")}
                 </dd>
               </div>
+              <div>
+                <dt>World seed</dt>
+                <dd>{seedSummary}</dd>
+              </div>
             </dl>
             <ul className="wizard-review-abilities">
               {ABILITY_IDS.map((ability) => (
@@ -305,6 +338,33 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
                 </li>
               ))}
             </ul>
+            <label className="wizard-field" htmlFor="wizard-seed">
+              World seed (optional)
+            </label>
+            <input
+              ref={seedRef}
+              id="wizard-seed"
+              className="wizard-input"
+              value={seedInput}
+              onChange={(event) => setSeedInput(event.target.value)}
+              aria-describedby={
+                seedValidation.ok ? "wizard-seed-hint" : "wizard-seed-hint wizard-seed-error"
+              }
+              aria-invalid={!seedValidation.ok}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Random"
+            />
+            <p id="wizard-seed-hint" className="wizard-hint">
+              Leave this blank to use a random seed (the default). The seed controls world
+              generation: the town, cave, sites, monsters, and loot. Enter digits only, from 0 to
+              4294967295; spaces around the number are ignored.
+            </p>
+            {seedValidation.ok ? null : (
+              <p id="wizard-seed-error" className="wizard-error" role="alert">
+                {seedValidation.error}
+              </p>
+            )}
           </section>
         ) : null}
 
@@ -316,25 +376,23 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
           ) : null}
           {step < 4 ? (
             <button
-              type="button"
+              type="submit"
               className="pack-button pack-button--primary"
               disabled={!canContinue}
-              onClick={next}
             >
               Next
             </button>
           ) : (
             <button
-              type="button"
+              type="submit"
               className="pack-button pack-button--primary"
               disabled={!canContinue}
-              onClick={create}
             >
               Start run
             </button>
           )}
         </footer>
-      </div>
+      </form>
     </div>
   );
 }

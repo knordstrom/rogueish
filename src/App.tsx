@@ -322,11 +322,11 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     setWizardOpen(true);
   };
 
-  const createFromWizard = (creation: CharacterCreationInput) => {
+  const createFromWizard = (creation: CharacterCreationInput, seed?: number) => {
     setWizardOpen(false);
 
     if (sync) {
-      void controller.createNewGame(creation);
+      void controller.createNewGame(creation, seed);
       return;
     }
 
@@ -334,7 +334,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     setOvermapOpen(false);
     setLocalRunSummary(null);
     void clearLocalGame();
-    setLocalGame(createGame(createSeed(), creation));
+    setLocalGame(createGame(seed ?? createSeed(), creation));
   };
 
   const abandonGame = () => {

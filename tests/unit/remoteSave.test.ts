@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGame, moveGame } from "../../src/engine/game";
 import { SaveApiError } from "../../src/platform/api";
 import type { RemoteApi } from "../../src/platform/api";
@@ -213,6 +213,17 @@ describe("RemoteSaveController", () => {
     await controller.abandonCurrent();
     expect(controller.getSnapshot().slots).toEqual([]);
     expect(controller.getSnapshot().game).toBeNull();
+  });
+
+  it("uses an explicit seed for a new run without consuming the random seed source", async () => {
+    const createSeed = vi.fn(() => 12345);
+    const { api, controller } = await startController(createSeed);
+
+    await controller.createNewGame(undefined, 0);
+
+    expect(controller.getSnapshot().game?.seed).toBe(0);
+    expect(createSeed).not.toHaveBeenCalled();
+    expect((await api.getGames()).slots[0]?.seed).toBe(0);
   });
 
   it("switches, parks, resumes, and deletes runs conditionally", async () => {

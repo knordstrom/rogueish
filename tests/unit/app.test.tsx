@@ -68,6 +68,26 @@ describe("App shell", () => {
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 14");
   });
 
+  it("starts a local run with an explicit zero seed without calling the random seed source", async () => {
+    const createSeed = vi.fn(() => 11111);
+    render(<App createSeed={createSeed} sync={false} />);
+
+    await completeNewGameWizard({ name: "Seeded", seed: "0" });
+
+    expect(screen.getByTestId("seed-label")).toHaveTextContent("0");
+    expect(createSeed).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the injected random seed when the seed field is blank", async () => {
+    const createSeed = vi.fn(() => 11111);
+    render(<App createSeed={createSeed} sync={false} />);
+
+    await completeNewGameWizard({ name: "Random" });
+
+    expect(createSeed).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("seed-label")).toHaveTextContent("11111");
+  });
+
   it("enters the home and opens the discovered-sites overmap", async () => {
     const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);

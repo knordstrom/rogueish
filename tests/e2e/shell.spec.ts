@@ -13,7 +13,7 @@ async function waitForSaved(page: Page) {
   await expect(page.getByTestId("sync-status")).toHaveText("Saved");
 }
 
-async function completeNewGameWizard(page: Page, name: string, calling = "Hearth Cook") {
+async function advanceNewGameWizardToReview(page: Page, name: string, calling = "Hearth Cook") {
   const dialog = page.getByRole("dialog", { name: "New game" });
   await dialog.getByRole("textbox", { name: "Character name" }).fill(name);
   await dialog.getByRole("button", { name: "Next" }).click();
@@ -21,6 +21,11 @@ async function completeNewGameWizard(page: Page, name: string, calling = "Hearth
   await dialog.getByRole("button", { name: "Next" }).click();
   await dialog.getByRole("button", { name: "Spend remaining" }).click();
   await dialog.getByRole("button", { name: "Next" }).click();
+  return dialog;
+}
+
+async function completeNewGameWizard(page: Page, name: string, calling = "Hearth Cook") {
+  const dialog = await advanceNewGameWizardToReview(page, name, calling);
   await dialog.getByRole("button", { name: "Start run" }).click();
 }
 
@@ -53,6 +58,91 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(sizes.document).toBeLessThanOrEqual(sizes.viewport);
   expect(sizes.body).toBeLessThanOrEqual(sizes.viewport);
 }
+
+test("a new run accepts an explicit seed, shows it in the top bar and Games, and keeps it after reload", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New game" }).click();
+  const dialog = await advanceNewGameWizardToReview(page, "Seeded Run");
+  const seed = dialog.getByRole("textbox", { name: "World seed (optional)" });
+
+  await expect(seed).toBeFocused();
+  await seed.fill("0");
+  await seed.press("Enter");
+
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("seed-label")).toHaveText("0");
+  await waitForSaved(page);
+  await expectNoHorizontalOverflow(page);
+
+  await page.getByTestId("games-button").click();
+  const games = page.getByRole("dialog", { name: "Games" });
+  await expect(games.getByRole("heading", { name: "Seeded Run" })).toBeVisible();
+  await expect(games.getByText(/Seed 0/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(games).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+  await expect(page.getByTestId("seed-label")).toHaveText("0");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("an invalid world seed disables Start run and shows an accessible error", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New game" }).click();
+  const dialog = await advanceNewGameWizardToReview(page, "Invalid Seed");
+  const seed = dialog.getByRole("textbox", { name: "World seed (optional)" });
+  const start = dialog.getByRole("button", { name: "Start run" });
+
+  await expect(seed).toBeFocused();
+  await expect(start).toBeEnabled();
+  await seed.fill("4294967296");
+
+  await expect(start).toBeDisabled();
+  const error = dialog.getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("between 0 and 4294967295");
+  await expect(seed).toHaveAttribute("aria-invalid", "true");
+  await expect(seed).toHaveAccessibleDescription(/between 0 and 4294967295/);
+
+  await seed.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId("area-label")).toHaveText("No run");
+
+  await seed.fill("-1");
+  await expect(error).toContainText("whole digits");
+  await expect(start).toBeDisabled();
+
+  await seed.fill("4294967295");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(seed).toHaveAttribute("aria-invalid", "false");
+  await expect(start).toBeEnabled();
+});
+
+test("Enter advances the wizard and only starts a run from the seed step", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New game" }).click();
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  const name = dialog.getByRole("textbox", { name: "Character name" });
+
+  await name.fill("Keyboard Run");
+  await name.press("Enter");
+  await expect(dialog.getByText("Step 2 of 4")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Hearth Cook" }).click();
+  await dialog.getByRole("button", { name: "Next" }).press("Enter");
+  await expect(dialog.getByText("Step 3 of 4")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Spend remaining" }).click();
+  await dialog.getByRole("button", { name: "Next" }).press("Enter");
+  await expect(dialog.getByText("Step 4 of 4")).toBeVisible();
+  await expect(page.getByTestId("area-label")).toHaveText("No run");
+
+  await dialog.getByRole("textbox", { name: "World seed (optional)" }).press("Enter");
+  await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
+});
 
 test("the shell fits the viewport and switches panels", async ({ page }) => {
   await page.goto("/");

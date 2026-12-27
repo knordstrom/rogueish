@@ -853,13 +853,13 @@ export class RemoteSaveController {
     await this.flushSave();
   }
 
-  async createNewGame(creation?: CharacterCreationInput): Promise<void> {
+  async createNewGame(creation?: CharacterCreationInput, seed?: number): Promise<void> {
     if (!(await this.beginAction())) {
       return;
     }
 
     try {
-      const nextGame = createGame(this.createSeed(), creation);
+      const nextGame = createGame(seed ?? this.createSeed(), creation);
       const nextSave = createSave(nextGame);
       const label = creation ? creation.name : `Run ${this.state.slots.length + 1}`;
       const created = await this.api.createGame(label, nextSave);
