@@ -256,6 +256,55 @@ describe("App save service", () => {
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
   });
 
+  it("blocks movement and shortcuts while the legend is open and a failed save pauses the run, then resumes on Retry", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+    const originalSave = api.saveGame;
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    const legendToggle = screen.getByRole("button", { name: "Legend" });
+    await user.click(legendToggle);
+    expect(screen.getByRole("region", { name: "Characters on screen" })).toBeInTheDocument();
+    expect(legendToggle).toHaveAttribute("aria-expanded", "true");
+
+    api.saveGame = async () => {
+      throw new SaveApiError(0, "timeout", "The save service did not answer in time.");
+    };
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByTestId("save-paused")).toBeInTheDocument());
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    expect(screen.getByRole("region", { name: "Characters on screen" })).toBeInTheDocument();
+    expect(legendToggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "z" });
+    const sidebar = screen.getByTestId("tabbed-sidebar");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    expect(within(sidebar).getByRole("button", { name: "Sneak: off (Z)" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    api.saveGame = originalSave;
+    await user.click(screen.getByRole("button", { name: "Retry save" }));
+    await waitFor(() => expect(screen.queryByTestId("save-paused")).not.toBeInTheDocument());
+    await waitForSaved();
+    await waitFor(() => expect(screen.getByRole("button", { name: "New game" })).toBeEnabled());
+    expect(legendToggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2"));
+
+    fireEvent.keyDown(window, { key: "z" });
+    expect(within(sidebar).getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
   it("restores the confirmed snapshot and offers an interrupted tail as a new slot", async () => {
     const { api } = setupServer();
 

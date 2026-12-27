@@ -107,7 +107,6 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     skillTreeSkill !== null ||
     dialogueOpen ||
     vendorOpen ||
-    legendOpen ||
     helpOpen;
   const runCommand = useCallback(
     (command: Command) => {

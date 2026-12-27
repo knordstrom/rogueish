@@ -214,22 +214,44 @@ describe("App shell", () => {
     expect(log).toHaveTextContent("You stand in the backyard.");
   });
 
-  it("blocks movement while the legend is open and closes it with Escape", async () => {
+  it("keeps movement and shortcuts live while the legend is open and closes it with Escape", async () => {
     const user = userEvent.setup();
     render(<App createSeed={() => 12345} sync={false} />);
     await completeNewGameWizard({ name: "Tester" });
 
-    await user.click(screen.getByRole("button", { name: "Legend" }));
-    expect(screen.getByRole("region", { name: "Characters on screen" })).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: "ArrowRight" });
-    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("region", { name: "Characters on screen" })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Legend" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    const legend = screen.getByRole("region", { name: "Characters on screen" });
+    expect(legend).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    expect(legend).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(window, { key: "z" });
+    const sidebar = screen.getByTestId("tabbed-sidebar");
+    expect(within(sidebar).getByRole("button", { name: "Sneak: on (Z)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(legend).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Characters on screen" })).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2");
+
+    fireEvent.keyDown(window, { key: "z" });
+    expect(within(sidebar).getByRole("button", { name: "Sneak: off (Z)" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   it("keeps movement live while actions are open and closes them with Escape", async () => {
