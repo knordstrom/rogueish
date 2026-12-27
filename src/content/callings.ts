@@ -19,10 +19,18 @@ export const CALLING_IDS = [
 
 export type CallingId = (typeof CALLING_IDS)[number];
 
+export interface SpecializationSignature {
+  id: string;
+  name: string;
+  description: string;
+  effect: { type: "skillCheck"; skill: SkillId };
+}
+
 export interface SpecializationInfo {
   id: string;
   name: string;
   description: string;
+  signature?: SpecializationSignature;
 }
 
 export interface CallingStartingItem {
@@ -208,11 +216,23 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
         id: "street_musician_busker",
         name: "Busker",
         description: "Earns a living and gathers news from a crowd.",
+        signature: {
+          id: "busker_gather_crowd",
+          name: "Gather a Crowd",
+          description: "Performance checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "performance" },
+        },
       },
       {
         id: "street_musician_battle_bard",
         name: "Battle-Bard",
         description: "Turns performance into courage and distraction in a fight.",
+        signature: {
+          id: "battle_bard_war_song",
+          name: "War Song",
+          description: "Performance checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "performance" },
+        },
       },
     ],
   ),
@@ -228,11 +248,23 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
         id: "scholar_naturalist",
         name: "Naturalist",
         description: "Studies creatures, plants, and the habits of the Under.",
+        signature: {
+          id: "naturalist_field_notes",
+          name: "Field Notes",
+          description: "Lore checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "lore" },
+        },
       },
       {
         id: "scholar_theorist",
         name: "Theorist",
         description: "Tests ideas and draws conclusions from fragments.",
+        signature: {
+          id: "theorist_deep_reading",
+          name: "Deep Reading",
+          description: "Lore checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "lore" },
+        },
       },
     ],
   ),
@@ -248,11 +280,23 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
         id: "athlete_brawler",
         name: "Brawler",
         description: "Wins close fights with strength and stamina.",
+        signature: {
+          id: "brawler_close_quarters",
+          name: "Close Quarters",
+          description: "Athletics checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "athletics" },
+        },
       },
       {
         id: "athlete_runner",
         name: "Runner",
         description: "Outruns trouble and crosses rough ground with ease.",
+        signature: {
+          id: "runner_second_wind",
+          name: "Second Wind",
+          description: "Athletics checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "athletics" },
+        },
       },
     ],
   ),
@@ -271,18 +315,30 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
         id: "scrounger_cutpurse",
         name: "Cutpurse",
         description: "Takes what is loose and leaves no sign.",
+        signature: {
+          id: "cutpurse_light_fingers",
+          name: "Light Fingers",
+          description: "Stealth checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "stealth" },
+        },
       },
       {
         id: "scrounger_trader",
         name: "Trader",
         description: "Finds a price that works for both sides.",
+        signature: {
+          id: "trader_good_deal",
+          name: "Good Deal",
+          description: "Persuasion checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "persuasion" },
+        },
       },
     ],
   ),
 };
 
 export function getCallingInfo(id: string): CallingInfo | undefined {
-  return (CALLINGS as Record<string, CallingInfo>)[id];
+  return Object.hasOwn(CALLINGS, id) ? (CALLINGS as Record<string, CallingInfo>)[id] : undefined;
 }
 
 export function validateCallings(callings: Record<string, CallingInfo> = CALLINGS): string[] {
@@ -345,6 +401,14 @@ export function validateCallings(callings: Record<string, CallingInfo> = CALLING
         errors.push(`duplicate specialization id ${specialization.id}`);
       }
       seenSpecializations.add(specialization.id);
+
+      if (specialization.signature) {
+        const signature = specialization.signature;
+
+        if (!skillIds.has(signature.effect.skill)) {
+          errors.push(`specialization ${specialization.id} has an unknown signature skill`);
+        }
+      }
     }
   }
 

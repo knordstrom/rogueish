@@ -9,6 +9,7 @@ import {
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
+  I7_SAVE_SCHEMA_VERSION,
   IDEMPOTENCY_HEADER,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -69,7 +70,7 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     inventory: [],
     equipment: { weapon: null, body: null, light: null, charm: null },
     groundItems: { town: [] },
-    advancementVersion: 3,
+    advancementVersion: 4,
     character: {
       level: 1,
       xp: 0,
@@ -119,6 +120,14 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     restLocked: false,
     sneaking: false,
     sprintRecovery: false,
+    portalActive: true,
+    coins: 0,
+    flags: {},
+    npcs: {},
+    quests: { accepted: {}, completed: [], tracked: null },
+    dialogue: null,
+    vendorOpen: null,
+    vendorSales: {},
     deathCause: null,
     log: [],
   };
@@ -179,6 +188,14 @@ function legacyI6Snapshot(): Record<string, unknown> {
   game.advancementVersion = 1;
   delete game.sneaking;
   delete game.sprintRecovery;
+  delete game.portalActive;
+  delete game.coins;
+  delete game.flags;
+  delete game.npcs;
+  delete game.quests;
+  delete game.dialogue;
+  delete game.vendorOpen;
+  delete game.vendorSales;
 
   return {
     schemaVersion: I6_SAVE_SCHEMA_VERSION,
@@ -202,11 +219,41 @@ function legacyI7Snapshot(): Record<string, unknown> {
   delete character.skills;
   game.character = character;
   game.advancementVersion = 2;
+  delete game.portalActive;
+  delete game.coins;
+  delete game.flags;
+  delete game.npcs;
+  delete game.quests;
+  delete game.dialogue;
+  delete game.vendorOpen;
+  delete game.vendorSales;
+
+  return {
+    schemaVersion: I7_SAVE_SCHEMA_VERSION,
+    generatorVersion: 6,
+    contentVersion: 6,
+    savedAt: "2026-12-26T00:00:00.000Z",
+    game,
+  };
+}
+
+function legacyI8Snapshot(): Record<string, unknown> {
+  const current = snapshot().game as Record<string, unknown>;
+  const game = { ...current };
+  delete game.portalActive;
+  delete game.coins;
+  delete game.flags;
+  delete game.npcs;
+  delete game.quests;
+  delete game.dialogue;
+  delete game.vendorOpen;
+  delete game.vendorSales;
+  game.advancementVersion = 3;
 
   return {
     schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
     generatorVersion: 6,
-    contentVersion: 6,
+    contentVersion: 7,
     savedAt: "2026-12-26T00:00:00.000Z",
     game,
   };
@@ -1010,6 +1057,28 @@ describe("storage and restart", () => {
     database
       .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
       .run(JSON.stringify(legacyI7Snapshot()), slot.id);
+    database.close();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
+      I7_SAVE_SCHEMA_VERSION,
+    );
+  });
+
+  it("accepts an I8 snapshot on load so the client can migrate it", async () => {
+    const { app, dbPath } = testApp();
+    const client = await register(app);
+    const slot = await createSlot(app, client);
+    const database = new DatabaseSync(dbPath);
+    database
+      .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
+      .run(JSON.stringify(legacyI8Snapshot()), slot.id);
     database.close();
 
     const response = await app.inject({

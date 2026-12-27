@@ -41,12 +41,18 @@ describe("App shell", () => {
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
     expect(screen.queryByTestId("map-empty")).not.toBeInTheDocument();
 
+    // Act 1: fetch grandmother's notes from home, then wake the ring.
     for (let step = 0; step < 4; step += 1) {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    }
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    for (let step = 0; step < 7; step += 1) {
       fireEvent.keyDown(window, { key: "ArrowDown" });
     }
 
     expect(screen.getByTestId("area-label")).toHaveTextContent("The Shallows");
-    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 4");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 13");
 
     await user.click(screen.getByRole("button", { name: "Overmap" }));
     const caveDialog = screen.getByRole("dialog", { name: "Overmap" });
@@ -59,7 +65,7 @@ describe("App shell", () => {
     fireEvent.keyDown(window, { key: "ArrowLeft" });
 
     expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook");
-    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 5");
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 14");
   });
 
   it("enters the home and opens the discovered-sites overmap", async () => {

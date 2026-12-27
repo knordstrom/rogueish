@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createGame } from "../../src/engine/game";
 import { dispatch } from "../../src/engine/commands";
+import { acceptQuest } from "../../src/engine/quests";
 import { makeArena, makeMonster } from "./combatUtils";
+import { newHeroGame } from "./i9Helpers";
 
 describe("command dispatch", () => {
   it("routes movement through the engine", () => {
@@ -62,6 +64,45 @@ describe("command dispatch", () => {
 
     const start = createGame(12345);
     expect(dispatch(start, { type: "rest" })).toBe(start);
+  });
+
+  it("routes I9 dialogue and vendor commands", () => {
+    let dialogueState = newHeroGame();
+    dialogueState = dispatch(dialogueState, { type: "move", dx: 0, dy: -1 });
+    dialogueState = dispatch(dialogueState, { type: "move", dx: 1, dy: 0 });
+    dialogueState = dispatch(dialogueState, { type: "interact" });
+    expect(dialogueState.dialogue?.npcId).toBe("town_neighbor");
+    expect(dispatch(dialogueState, { type: "move", dx: 1, dy: 0 })).toBe(dialogueState);
+    expect(dispatch(dialogueState, { type: "rest" })).toBe(dialogueState);
+    dialogueState = dispatch(dialogueState, { type: "dialogueChoice", choiceId: "fetch_offer" });
+    expect(dialogueState.dialogue?.nodeId).toBe("offer_fetch");
+    expect(dispatch(dialogueState, { type: "closeDialogue" }).dialogue).toBeNull();
+
+    const vendorState = { ...newHeroGame(), vendorOpen: "town_vendor" };
+    const drumIndex = vendorState.inventory.findIndex((item) => item.id === "hand_drum");
+    const sold = dispatch(vendorState, {
+      type: "sellVendorItem",
+      vendorId: "town_vendor",
+      index: drumIndex,
+    });
+    expect(sold.inventory.some((item) => item.id === "hand_drum")).toBe(false);
+
+    const hurt = {
+      ...vendorState,
+      character: { ...vendorState.character, hp: vendorState.character.maxHp - 10 },
+    };
+    const served = dispatch(hurt, {
+      type: "buyVendorService",
+      vendorId: "town_vendor",
+      serviceId: "hot_meal",
+    });
+    expect(served.character.hp).toBe(hurt.character.hp + 10);
+    expect(dispatch(vendorState, { type: "closeVendor" }).vendorOpen).toBeNull();
+
+    const tracking = acceptQuest(newHeroGame(), "side_fetch");
+    expect(dispatch(tracking, { type: "trackQuest", questId: "side_fetch" }).quests.tracked).toBe(
+      "side_fetch",
+    );
   });
 
   it("routes I7 interaction, sprint, and sneak commands", () => {

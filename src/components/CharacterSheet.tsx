@@ -5,9 +5,9 @@ import { CALLINGS } from "../content/callings";
 import { SKILL_IDS, SKILLS } from "../content/skills";
 import type { SkillId } from "../content/skills";
 import { derivedStats, nextPracticeCost } from "../engine/abilities";
-import { classRankName, nextStageCost } from "../engine/classes";
+import { classRankName, effectiveSkillCheckBonus, nextStageCost } from "../engine/classes";
 import { playerAttackBonus, playerDefense } from "../engine/combat";
-import { nextSkillLevelCost, regularPickTiers, skillBonus } from "../engine/skills";
+import { nextSkillLevelCost, regularPickTiers } from "../engine/skills";
 import type { Command } from "../engine/commands";
 import {
   carriedWeight,
@@ -122,7 +122,7 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
                 <div className="skill-heading">
                   <span className="skill-name">{SKILLS[skillId].name}</span>
                   <span className="skill-value">
-                    L{skill.level} · +{skillBonus(skill)}
+                    L{skill.level} · +{effectiveSkillCheckBonus(game.character, skillId)}
                   </span>
                 </div>
                 {cost === null ? (
@@ -267,8 +267,9 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
         </div>
         <p className="ability-hint">
           Shift + move to sprint; the next move action catches your breath. Move into a fence,
-          ledge, or rubble to climb or vault. Interact studies, reflects, lifts, forces, or climbs
-          what is next to you.
+          ledge, or rubble to climb or vault. Interact studies, reflects, grooms, lifts, forces, or
+          climbs what is next to you. Talk to people with Interact, and use an instrument from the
+          Pack to perform for a visible audience.
         </p>
       </section>
     </div>

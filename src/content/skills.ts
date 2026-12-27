@@ -176,7 +176,7 @@ export const SKILLS: Record<SkillId, SkillInfo> = {
 };
 
 export function getSkillInfo(id: string): SkillInfo | undefined {
-  return (SKILLS as Record<string, SkillInfo>)[id];
+  return Object.hasOwn(SKILLS, id) ? (SKILLS as Record<string, SkillInfo>)[id] : undefined;
 }
 
 export function getSkillNode(id: string): SkillNode | undefined {

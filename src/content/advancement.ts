@@ -4,6 +4,14 @@ import { CALLING_IDS } from "./callings";
 import type { AbilityId } from "./abilities";
 
 export type XpTier = "vermin" | "beast" | "brute" | "horror";
+export type QuestXpBand = "minor" | "standard" | "major";
+
+export interface SocialConfig {
+  perform: number;
+  groom: number;
+  persuade: number;
+  trade: number;
+}
 
 export interface AbilityTrainingConfig {
   challengeWindow: number;
@@ -112,6 +120,7 @@ export interface ClassesConfig {
     rankMultipliers: number[];
     contentTierMultipliers: number[];
   };
+  signatureSkillBonus: number;
   callings: Record<string, CallingProgressConfig>;
 }
 
@@ -128,7 +137,9 @@ export interface AdvancementConfig {
   };
   xp: {
     kills: Record<XpTier, number>;
+    quests: Record<QuestXpBand, number>;
   };
+  social: SocialConfig;
   combat: {
     baseAttackBonus: number;
     baseDefense: number;
@@ -602,6 +613,10 @@ function validateClasses(value: unknown, errors: string[], creationCap: number |
     }
   }
 
+  if (!isFiniteNumber(classes.signatureSkillBonus) || classes.signatureSkillBonus < 0) {
+    errors.push("classes.signatureSkillBonus must be non-negative");
+  }
+
   if (!isRecord(classes.callings)) {
     errors.push("classes.callings is required");
   } else {
@@ -746,6 +761,26 @@ export function validateAdvancementConfig(value: unknown): string[] {
     }
   }
 
+  if (!xp || typeof xp !== "object" || !isRecord(xp.quests)) {
+    errors.push("xp.quests is required");
+  } else {
+    for (const band of ["minor", "standard", "major"] as const) {
+      if (!Number.isFinite(xp.quests[band]) || xp.quests[band] <= 0) {
+        errors.push(`xp.quests.${band} must be positive`);
+      }
+    }
+  }
+
+  if (!isRecord(config.social)) {
+    errors.push("social config is required");
+  } else {
+    for (const key of ["perform", "groom", "persuade", "trade"] as const) {
+      if (!Number.isFinite(config.social[key]) || config.social[key] < 0) {
+        errors.push(`social.${key} must be non-negative`);
+      }
+    }
+  }
+
   if (!combat) {
     errors.push("combat config is required");
   } else {
@@ -827,4 +862,8 @@ export function maxHpForLevel(level: number): number {
 
 export function killXp(tier: XpTier): number {
   return ADVANCEMENT.xp.kills[tier];
+}
+
+export function questXp(band: QuestXpBand): number {
+  return ADVANCEMENT.xp.quests[band];
 }

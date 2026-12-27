@@ -1,0 +1,290 @@
+import type { AbilityId } from "./abilities";
+import type { SkillId } from "./skills";
+
+export type DialogueQuestStatus = "available" | "active" | "deliverable" | "completed";
+
+export type DialogueCondition =
+  | { kind: "quest"; questId: string; status: DialogueQuestStatus }
+  | { kind: "portalActive" }
+  | { kind: "hasItem"; itemId: string; count: number }
+  | { kind: "flag"; flag: string };
+
+export type DialogueEffect =
+  | { kind: "acceptQuest"; questId: string }
+  | { kind: "deliverQuest"; questId: string }
+  | { kind: "openVendor"; vendorId: string }
+  | { kind: "setFlag"; flag: string };
+
+export interface DialogueCheck {
+  ability: AbilityId;
+  skill?: SkillId;
+  challenge: "persuade";
+  successNext: string;
+  failureNext: string;
+}
+
+export interface DialogueChoice {
+  id: string;
+  text: string;
+  next?: string | null;
+  conditions?: DialogueCondition[];
+  effects?: DialogueEffect[];
+  check?: DialogueCheck;
+}
+
+export interface DialogueNode {
+  id: string;
+  text: string;
+  choices: DialogueChoice[];
+}
+
+export interface DialogueTree {
+  id: string;
+  start: string;
+  nodes: Record<string, DialogueNode>;
+}
+
+const CHAT_NODES: Record<string, DialogueNode> = {
+  chat_good: {
+    id: "chat_good",
+    text: "They warm to you and share a little more than they meant to.",
+    choices: [{ id: "close", text: "Leave.", next: null }],
+  },
+  chat_awkward: {
+    id: "chat_awkward",
+    text: "They answer politely, but the conversation never quite catches.",
+    choices: [{ id: "close", text: "Leave.", next: null }],
+  },
+  delivered: {
+    id: "delivered",
+    text: "They take what you brought and nod their thanks.",
+    choices: [{ id: "close", text: "Leave.", next: null }],
+  },
+};
+
+const CHAT_CHOICE: DialogueChoice = {
+  id: "chat",
+  text: "Share a little news.",
+  check: {
+    ability: "charisma",
+    skill: "persuasion",
+    challenge: "persuade",
+    successNext: "chat_good",
+    failureNext: "chat_awkward",
+  },
+};
+
+const LEAVE_CHOICE: DialogueChoice = {
+  id: "leave",
+  text: "Just passing through.",
+  next: null,
+};
+
+export const DIALOGUE_TREES: Record<string, DialogueTree> = {
+  town_neighbor: {
+    id: "town_neighbor",
+    start: "start",
+    nodes: {
+      start: {
+        id: "start",
+        text: "The storm left half the fence in the hedge. You look like you have seen stranger things.",
+        choices: [
+          {
+            id: "fetch_offer",
+            text: "Do you need a hand?",
+            next: "offer_fetch",
+            conditions: [{ kind: "quest", questId: "side_fetch", status: "available" }],
+          },
+          {
+            id: "fetch_deliver",
+            text: "I brought what you asked for.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_fetch", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_fetch" }],
+          },
+          {
+            id: "fetch_progress",
+            text: "About that errand...",
+            next: "fetch_progress",
+            conditions: [{ kind: "quest", questId: "side_fetch", status: "active" }],
+          },
+          CHAT_CHOICE,
+          LEAVE_CHOICE,
+        ],
+      },
+      offer_fetch: {
+        id: "offer_fetch",
+        text: "I could use a small favor. Bring me a couple of those supplies everyone keeps leaving in their packs.",
+        choices: [
+          {
+            id: "accept_fetch",
+            text: "I can do that.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_fetch" }],
+          },
+          { id: "not_now", text: "Not right now.", next: null },
+        ],
+      },
+      accepted: {
+        id: "accepted",
+        text: "Good. The journal will keep track of what I asked for.",
+        choices: [{ id: "close", text: "I will be back.", next: null }],
+      },
+      fetch_progress: {
+        id: "fetch_progress",
+        text: "Still need those supplies. No rush; the fence is not going anywhere.",
+        choices: [{ id: "close", text: "I will be back.", next: null }],
+      },
+      ...CHAT_NODES,
+    },
+  },
+  town_vendor: {
+    id: "town_vendor",
+    start: "start",
+    nodes: {
+      start: {
+        id: "start",
+        text: "What can I get you? Coin first, questions after.",
+        choices: [
+          {
+            id: "shop",
+            text: "Show me your wares.",
+            next: null,
+            effects: [{ kind: "openVendor", vendorId: "town_vendor" }],
+          },
+          {
+            id: "deliver_offer",
+            text: "Do you need anything taken through the ring?",
+            next: "offer_deliver",
+            conditions: [{ kind: "quest", questId: "side_deliver", status: "available" }],
+          },
+          {
+            id: "deliver_progress",
+            text: "About those supplies...",
+            next: "deliver_progress",
+            conditions: [{ kind: "quest", questId: "side_deliver", status: "active" }],
+          },
+          CHAT_CHOICE,
+          LEAVE_CHOICE,
+        ],
+      },
+      offer_deliver: {
+        id: "offer_deliver",
+        text: "I have supplies for the scout past the ring. Carry them down and the shop will remember you kindly.",
+        choices: [
+          {
+            id: "accept_deliver",
+            text: "I will take them.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_deliver" }],
+          },
+          { id: "not_now", text: "Not today.", next: null },
+        ],
+      },
+      accepted: {
+        id: "accepted",
+        text: "The supplies are for the scout in the first cave. Mind the teeth.",
+        choices: [{ id: "close", text: "Understood.", next: null }],
+      },
+      deliver_progress: {
+        id: "deliver_progress",
+        text: "The supplies are for the scout in the first cave. I am not going to carry them myself.",
+        choices: [{ id: "close", text: "Understood.", next: null }],
+      },
+      ...CHAT_NODES,
+    },
+  },
+  cave_scout: {
+    id: "cave_scout",
+    start: "start",
+    nodes: {
+      start: {
+        id: "start",
+        text: "You came through the ring. Good. These tunnels are not safe, and Emberfall is farther down.",
+        choices: [
+          {
+            id: "hunt_offer",
+            text: "Need a creature dealt with?",
+            next: "offer_hunt",
+            conditions: [{ kind: "quest", questId: "side_hunt", status: "available" }],
+          },
+          {
+            id: "visit_offer",
+            text: "Need someone to find Emberfall?",
+            next: "offer_visit",
+            conditions: [{ kind: "quest", questId: "side_visit", status: "available" }],
+          },
+          {
+            id: "deliver_supplies",
+            text: "I have the supplies from town.",
+            next: "delivered",
+            conditions: [{ kind: "quest", questId: "side_deliver", status: "deliverable" }],
+            effects: [{ kind: "deliverQuest", questId: "side_deliver" }],
+          },
+          {
+            id: "hunt_progress",
+            text: "About the creature...",
+            next: "hunt_progress",
+            conditions: [{ kind: "quest", questId: "side_hunt", status: "active" }],
+          },
+          {
+            id: "visit_progress",
+            text: "About Emberfall...",
+            next: "visit_progress",
+            conditions: [{ kind: "quest", questId: "side_visit", status: "active" }],
+          },
+          CHAT_CHOICE,
+          LEAVE_CHOICE,
+        ],
+      },
+      offer_hunt: {
+        id: "offer_hunt",
+        text: "One less creature near the entrance would help. Bring the rest of the dark no closer than it already is.",
+        choices: [
+          {
+            id: "accept_hunt",
+            text: "I will clear one.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_hunt" }],
+          },
+          { id: "not_now", text: "Not now.", next: null },
+        ],
+      },
+      offer_visit: {
+        id: "offer_visit",
+        text: "Emberfall is below. Find it and tell me it still stands.",
+        choices: [
+          {
+            id: "accept_visit",
+            text: "I will find it.",
+            next: "accepted",
+            effects: [{ kind: "acceptQuest", questId: "side_visit" }],
+          },
+          { id: "not_now", text: "Not now.", next: null },
+        ],
+      },
+      accepted: {
+        id: "accepted",
+        text: "The journal will remember it for you. Come back in one piece.",
+        choices: [{ id: "close", text: "I will.", next: null }],
+      },
+      hunt_progress: {
+        id: "hunt_progress",
+        text: "The tunnels still have teeth. Find one and make it someone else's problem.",
+        choices: [{ id: "close", text: "I will.", next: null }],
+      },
+      visit_progress: {
+        id: "visit_progress",
+        text: "Emberfall is down past the first drop. Its people are worth finding.",
+        choices: [{ id: "close", text: "I will find it.", next: null }],
+      },
+      ...CHAT_NODES,
+    },
+  },
+};
+
+export function getDialogueTree(id: string): DialogueTree | undefined {
+  return Object.hasOwn(DIALOGUE_TREES, id)
+    ? (DIALOGUE_TREES as Record<string, DialogueTree>)[id]
+    : undefined;
+}

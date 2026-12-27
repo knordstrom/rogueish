@@ -4,6 +4,7 @@ import {
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
+  I7_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -13,6 +14,8 @@ import { dispatch } from "../../src/engine/commands";
 import { gainClassXp, stageCosts } from "../../src/engine/classes";
 import { createStarterKit } from "../../src/engine/items";
 import { createSave, parseSave } from "../../src/platform/saveFormat";
+import { pickupItems } from "../../src/engine/game";
+import { newHeroGame } from "./i9Helpers";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -175,7 +178,7 @@ describe("save format", () => {
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.clock.day).toBe(1);
       expect(result.save.game.monsters.town).toEqual([]);
-      expect(result.save.game.advancementVersion).toBe(3);
+      expect(result.save.game.advancementVersion).toBe(4);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.abilities.strength.value).toBe(10);
@@ -195,7 +198,7 @@ describe("save format", () => {
       expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(result.save.generatorVersion).toBe(GENERATOR_VERSION);
       expect(result.save.contentVersion).toBe(CONTENT_VERSION);
-      expect(result.save.game.advancementVersion).toBe(3);
+      expect(result.save.game.advancementVersion).toBe(4);
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.monsters["cave-1"]?.length).toBeGreaterThan(0);
       expect(result.save.game.monsters.town).toEqual([]);
@@ -254,7 +257,7 @@ describe("save format", () => {
         value: 10,
         practice: 0,
       });
-      expect(result.save.game.advancementVersion).toBe(3);
+      expect(result.save.game.advancementVersion).toBe(4);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.name).toBe("Wanderer");
@@ -281,10 +284,18 @@ describe("save format", () => {
     delete character.specialization;
     delete character.skills;
     legacyGame.character = character;
+    delete legacyGame.portalActive;
+    delete legacyGame.coins;
+    delete legacyGame.flags;
+    delete legacyGame.npcs;
+    delete legacyGame.quests;
+    delete legacyGame.dialogue;
+    delete legacyGame.vendorOpen;
+    delete legacyGame.vendorSales;
     legacyGame.advancementVersion = 2;
 
     const result = parseSave({
-      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      schemaVersion: I7_SAVE_SCHEMA_VERSION,
       generatorVersion: 6,
       contentVersion: 6,
       savedAt: "2026-12-26T00:00:00.000Z",
@@ -308,7 +319,65 @@ describe("save format", () => {
         practice: 0,
         picks: { regular: {}, insight: [] },
       });
-      expect(result.save.game.advancementVersion).toBe(3);
+      expect(result.save.game.advancementVersion).toBe(4);
+    }
+  });
+
+  it("round-trips a partial Act 1 quest with NPCs, coins, and the quest log", () => {
+    let game = newHeroGame();
+    for (let step = 0; step < 4; step += 1) {
+      game = moveGame(game, 0, -1);
+    }
+    game = pickupItems(game);
+
+    const parsed = parseSave(JSON.parse(JSON.stringify(createSave(game))));
+
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.save.game.portalActive).toBe(false);
+      expect(parsed.save.game.quests.accepted["ring_in_the_yard"]?.progress["find_notes"]).toBe(1);
+      expect(parsed.save.game.npcs.town?.length).toBe(2);
+      expect(parsed.save.game.coins).toBe(game.coins);
+      expect(parsed.save.game.dialogue).toBeNull();
+    }
+  });
+
+  it("migrates an I8 save, preserving the character and adding NPC, quest, and economy state", () => {
+    let game = createGame(12345);
+
+    for (let step = 0; step < 4; step += 1) {
+      game = moveGame(game, 0, 1);
+    }
+
+    const legacyGame = { ...game } as Record<string, unknown>;
+    delete legacyGame.portalActive;
+    delete legacyGame.coins;
+    delete legacyGame.flags;
+    delete legacyGame.npcs;
+    delete legacyGame.quests;
+    delete legacyGame.dialogue;
+    delete legacyGame.vendorOpen;
+    delete legacyGame.vendorSales;
+    legacyGame.advancementVersion = 3;
+
+    const result = parseSave({
+      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      generatorVersion: 6,
+      contentVersion: 7,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.advancementVersion).toBe(4);
+      expect(result.save.game.portalActive).toBe(true);
+      expect(result.save.game.coins).toBeGreaterThan(0);
+      expect(result.save.game.npcs.town?.length).toBeGreaterThan(0);
+      expect(result.save.game.quests.completed).toEqual(["ring_in_the_yard", "first_crossing"]);
+      expect(result.save.game.dialogue).toBeNull();
+      expect(result.save.game.vendorOpen).toBeNull();
+      expect(result.save.game.character.name).toBe("Wanderer");
     }
   });
 
@@ -445,6 +514,260 @@ describe("save format", () => {
     for (const value of malformed) {
       const result = parseSave(value);
       expect(result.ok).toBe(false);
+    }
+  });
+});
+
+type CurrentSaveRecord = {
+  schemaVersion: number;
+  generatorVersion: number;
+  contentVersion: number;
+  savedAt: string;
+  game: Record<string, unknown>;
+};
+
+function parseMutated(mutate: (game: Record<string, unknown>) => void) {
+  const save = JSON.parse(JSON.stringify(createSave(createGame(12345)))) as CurrentSaveRecord;
+  mutate(save.game);
+  return parseSave(save);
+}
+
+describe("I9 save-state validation", () => {
+  it("accepts dialogue and vendor states separately", () => {
+    const dialogueGame = createGame(12345);
+    dialogueGame.dialogue = { npcId: "town_neighbor", nodeId: "start" };
+    dialogueGame.vendorSales = { town_vendor: { day: 1, sold: { field_ration: 1 } } };
+
+    expect(parseSave(JSON.parse(JSON.stringify(createSave(dialogueGame)))).ok).toBe(true);
+
+    const vendorGame = createGame(12345);
+    vendorGame.vendorOpen = "town_vendor";
+    vendorGame.vendorSales = { town_vendor: { day: 1, sold: { field_ration: 1 } } };
+
+    expect(parseSave(JSON.parse(JSON.stringify(createSave(vendorGame)))).ok).toBe(true);
+  });
+
+  it("rejects malformed NPC, quest, dialogue, vendor, flag, coin, and portal state", () => {
+    const cases: Array<[string, (game: Record<string, unknown>) => void]> = [
+      ["portalActive", (game) => (game.portalActive = "yes")],
+      ["coins", (game) => (game.coins = -1)],
+      ["flags", (game) => (game.flags = { seen: 1 })],
+      ["npcs record", (game) => (game.npcs = [])],
+      [
+        "npcs array",
+        (game) => {
+          const npcs = game.npcs as { town: unknown };
+          npcs.town = {};
+        },
+      ],
+      [
+        "npcs unknown area",
+        (game) => {
+          const npcs = game.npcs as Record<string, unknown>;
+          npcs.nowhere = [];
+        },
+      ],
+      [
+        "npc id",
+        (game) => {
+          const npc = (game.npcs as { town: Array<Record<string, unknown>> }).town[0]!;
+          npc.id = "nobody";
+        },
+      ],
+      [
+        "npc name",
+        (game) => {
+          const npc = (game.npcs as { town: Array<Record<string, unknown>> }).town[0]!;
+          npc.name = "";
+        },
+      ],
+      [
+        "npc color",
+        (game) => {
+          const npc = (game.npcs as { town: Array<Record<string, unknown>> }).town[0]!;
+          npc.color = "brown";
+        },
+      ],
+      [
+        "npc bounds",
+        (game) => {
+          const npc = (game.npcs as { town: Array<Record<string, unknown>> }).town[0]!;
+          npc.x = 9999;
+        },
+      ],
+      [
+        "npc duplicate",
+        (game) => {
+          const town = (game.npcs as { town: Array<Record<string, unknown>> }).town;
+          town[1]!.x = town[0]!.x;
+          town[1]!.y = town[0]!.y;
+        },
+      ],
+      ["quests record", (game) => (game.quests = null)],
+      [
+        "quests accepted record",
+        (game) => {
+          (game.quests as { accepted: unknown }).accepted = [];
+        },
+      ],
+      [
+        "quests completed array",
+        (game) => {
+          (game.quests as { completed: unknown }).completed = {};
+        },
+      ],
+      [
+        "quests tracked type",
+        (game) => {
+          (game.quests as { tracked: unknown }).tracked = 3;
+        },
+      ],
+      [
+        "quests completed unknown",
+        (game) => {
+          (game.quests as { completed: unknown[] }).completed = ["nope"];
+        },
+      ],
+      [
+        "quests completed duplicate",
+        (game) => {
+          (game.quests as { completed: unknown[] }).completed = [
+            "ring_in_the_yard",
+            "ring_in_the_yard",
+          ];
+        },
+      ],
+      [
+        "quests accepted unknown",
+        (game) => {
+          (game.quests as { accepted: Record<string, unknown> }).accepted["nope"] = {
+            progress: {},
+          };
+        },
+      ],
+      [
+        "quests accepted completed",
+        (game) => {
+          (game.quests as { completed: string[] }).completed.push("ring_in_the_yard");
+        },
+      ],
+      [
+        "quests accepted entry",
+        (game) => {
+          (game.quests as { accepted: Record<string, unknown> }).accepted["side_hunt"] = {};
+        },
+      ],
+      [
+        "quests progress record",
+        (game) => {
+          const progress = (
+            game.quests as {
+              accepted: Record<string, { progress: unknown }>;
+            }
+          ).accepted["ring_in_the_yard"]!;
+          progress.progress = [];
+        },
+      ],
+      [
+        "quests progress negative",
+        (game) => {
+          const progress = (
+            game.quests as {
+              accepted: Record<string, { progress: Record<string, unknown> }>;
+            }
+          ).accepted["ring_in_the_yard"]!;
+          progress.progress["find_notes"] = -1;
+        },
+      ],
+      [
+        "quests progress high",
+        (game) => {
+          const progress = (
+            game.quests as {
+              accepted: Record<string, { progress: Record<string, unknown> }>;
+            }
+          ).accepted["ring_in_the_yard"]!;
+          progress.progress["find_notes"] = 2;
+        },
+      ],
+      [
+        "quests progress type",
+        (game) => {
+          const progress = (
+            game.quests as {
+              accepted: Record<string, { progress: Record<string, unknown> }>;
+            }
+          ).accepted["ring_in_the_yard"]!;
+          progress.progress["find_notes"] = "1";
+        },
+      ],
+      [
+        "quests tracked unknown",
+        (game) => {
+          (game.quests as { tracked: unknown }).tracked = "nope";
+        },
+      ],
+      ["dialogue record", (game) => (game.dialogue = [])],
+      ["dialogue npc id", (game) => (game.dialogue = { npcId: 1, nodeId: "start" })],
+      ["dialogue node id", (game) => (game.dialogue = { npcId: "town_neighbor", nodeId: 1 })],
+      ["dialogue unknown npc", (game) => (game.dialogue = { npcId: "nobody", nodeId: "start" })],
+      [
+        "dialogue unknown node",
+        (game) => (game.dialogue = { npcId: "town_neighbor", nodeId: "nope" }),
+      ],
+      ["vendor open type", (game) => (game.vendorOpen = 3)],
+      ["vendor open unknown", (game) => (game.vendorOpen = "nobody")],
+      ["vendor sales record", (game) => (game.vendorSales = [])],
+      [
+        "vendor sales entry",
+        (game) => {
+          (game.vendorSales as Record<string, unknown>).town_vendor = [];
+        },
+      ],
+      [
+        "vendor sales day type",
+        (game) => {
+          (game.vendorSales as Record<string, { day: unknown }>).town_vendor = {
+            day: "1",
+          };
+        },
+      ],
+      [
+        "vendor sales day low",
+        (game) => {
+          (game.vendorSales as Record<string, { day: unknown }>).town_vendor = {
+            day: 0,
+          };
+        },
+      ],
+      [
+        "vendor sales sold record",
+        (game) => {
+          (game.vendorSales as Record<string, { sold: unknown }>).town_vendor = {
+            sold: [],
+          };
+        },
+      ],
+      [
+        "vendor sales item",
+        (game) => {
+          (game.vendorSales as Record<string, { sold: Record<string, unknown> }>).town_vendor = {
+            sold: { nope: 1 },
+          };
+        },
+      ],
+      [
+        "vendor sales negative",
+        (game) => {
+          (game.vendorSales as Record<string, { sold: Record<string, unknown> }>).town_vendor = {
+            sold: { field_ration: -1 },
+          };
+        },
+      ],
+    ];
+
+    for (const [label, mutate] of cases) {
+      expect(parseMutated(mutate).ok, label).toBe(false);
     }
   });
 });

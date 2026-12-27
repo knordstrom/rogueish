@@ -1,12 +1,15 @@
 import { tileGlyph } from "./tiles";
 import { getMonsterDefinition } from "../content/monsters";
 import {
+  INACTIVE_PORTAL_COLOR,
   ITEM_COLOR,
   MONSTER_FALLBACK_COLOR,
   TILE_COLORS,
   VOID_COLOR,
   personColor,
 } from "../content/colors";
+import { getNpcTemplate } from "../content/npcs";
+import { questMarkerForNpc } from "./quests";
 import type { GameState } from "./game";
 import type { Tile } from "./tiles";
 
@@ -15,8 +18,9 @@ export type Tone = "visible" | "remembered" | "hidden";
 export interface DisplayCell {
   glyph: string;
   tone: Tone;
-  kind: Tile | "player" | "item" | "monster" | "void";
+  kind: Tile | "player" | "item" | "monster" | "npc" | "void";
   color: string;
+  marker?: "available" | "turnin";
 }
 
 export interface View {
@@ -71,22 +75,39 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
             kind: "monster",
             color: definition?.color ?? MONSTER_FALLBACK_COLOR,
           });
+        } else if (
+          (state.npcs[state.currentArea] ?? []).find((npc) => npc.x === x && npc.y === y)
+        ) {
+          const npc = (state.npcs[state.currentArea] ?? []).find(
+            (candidate) => candidate.x === x && candidate.y === y,
+          )!;
+          const template = getNpcTemplate(npc.id);
+          const marker = questMarkerForNpc(state, npc.id);
+          cells.push({
+            glyph: template?.glyph ?? "@",
+            tone: "visible",
+            kind: "npc",
+            color: npc.color,
+            ...(marker ? { marker } : {}),
+          });
         } else if (hasItem) {
           cells.push({ glyph: "!", tone: "visible", kind: "item", color: ITEM_COLOR });
         } else {
+          const dormant = tile === "portal" && !state.portalActive;
           cells.push({
-            glyph: tileGlyph(tile),
+            glyph: dormant ? "o" : tileGlyph(tile),
             tone: "visible",
             kind: tile,
-            color: TILE_COLORS[tile],
+            color: dormant ? INACTIVE_PORTAL_COLOR : TILE_COLORS[tile],
           });
         }
       } else if (area.remembered[index]) {
+        const dormant = tile === "portal" && !state.portalActive;
         cells.push({
-          glyph: tileGlyph(tile),
+          glyph: dormant ? "o" : tileGlyph(tile),
           tone: "remembered",
           kind: tile,
-          color: TILE_COLORS[tile],
+          color: dormant ? INACTIVE_PORTAL_COLOR : TILE_COLORS[tile],
         });
       } else {
         cells.push({ glyph: " ", tone: "hidden", kind: "void", color: VOID_COLOR });

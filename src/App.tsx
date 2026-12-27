@@ -3,6 +3,8 @@ import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { CharacterStatus } from "./components/CharacterStatus";
+import { DialogueOverlay } from "./components/DialogueOverlay";
+import { JournalPanel } from "./components/JournalPanel";
 import { GamesScreen } from "./components/GamesScreen";
 import { LogPanel } from "./components/LogPanel";
 import { MapPane } from "./components/MapPane";
@@ -14,6 +16,7 @@ import { SavePaused } from "./components/SavePaused";
 import { SkillTreeOverlay } from "./components/SkillTreeOverlay";
 import { TabbedSidebar } from "./components/TabbedSidebar";
 import { TailRecovery } from "./components/TailRecovery";
+import { VendorOverlay } from "./components/VendorOverlay";
 import { Topbar } from "./components/Topbar";
 import { dispatch } from "./engine/commands";
 import type { Command } from "./engine/commands";
@@ -62,8 +65,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
       remoteState.status === "connecting" ||
       remoteState.status === "offline");
   const runSummary = sync ? remoteState.runSummary : localRunSummary;
+  const dialogueOpen = Boolean(game?.dialogue);
+  const vendorOpen = Boolean(game?.vendorOpen);
   const blocked =
-    (sync ? remoteBlocked : localRunSummary !== null) || wizardOpen || skillTreeSkill !== null;
+    (sync ? remoteBlocked : localRunSummary !== null) ||
+    wizardOpen ||
+    skillTreeSkill !== null ||
+    dialogueOpen ||
+    vendorOpen;
   const runCommand = useCallback(
     (command: Command) => {
       if (sync) {
@@ -125,6 +134,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
         if (skillTreeSkill !== null) {
           setSkillTreeSkill(null);
+          return;
+        }
+
+        if (dialogueOpen) {
+          runCommand({ type: "closeDialogue" });
+          return;
+        }
+
+        if (vendorOpen) {
+          runCommand({ type: "closeVendor" });
           return;
         }
 
@@ -223,12 +242,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   }, [
     blocked,
     controller,
+    dialogueOpen,
     overmapOpen,
     remoteState.busy,
     remoteState.gamesOpen,
     runCommand,
     skillTreeSkill,
     sync,
+    vendorOpen,
     wizardOpen,
   ]);
 
@@ -298,6 +319,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         syncStatus={syncStatus}
         paused={remotePaused}
         busy={sync && (remoteState.busy || remoteState.status === "connecting")}
+        inert={dialogueOpen || vendorOpen}
         newGameDisabled={
           sync &&
           (!remoteState.connected ||
@@ -315,7 +337,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           onOpenGames={() => controller.openGames()}
         />
       ) : null}
-      <main className="workspace">
+      <main className="workspace" inert={dialogueOpen || vendorOpen ? true : undefined}>
         <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={setSkillTreeSkill} />
         <MapPane>
           <GameCanvas state={game} />
@@ -354,6 +376,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           statusPanel={
             game ? (
               <CharacterStatus game={game} onRest={() => runCommand({ type: "rest" })} />
+            ) : undefined
+          }
+          journalPanel={
+            game ? (
+              <JournalPanel
+                game={game}
+                onTrack={(questId) => runCommand({ type: "trackQuest", questId })}
+              />
             ) : undefined
           }
           logPanel={game ? <LogPanel game={game} /> : undefined}
@@ -425,6 +455,21 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           skillId={skillTreeSkill}
           onCommand={runCommand}
           onClose={() => setSkillTreeSkill(null)}
+        />
+      ) : null}
+      {game?.dialogue && !wizardOpen ? (
+        <DialogueOverlay
+          game={game}
+          onCommand={runCommand}
+          onClose={() => runCommand({ type: "closeDialogue" })}
+        />
+      ) : null}
+      {game?.vendorOpen && !wizardOpen ? (
+        <VendorOverlay
+          game={game}
+          vendorId={game.vendorOpen}
+          onCommand={runCommand}
+          onClose={() => runCommand({ type: "closeVendor" })}
         />
       ) : null}
       {wizardOpen ? (

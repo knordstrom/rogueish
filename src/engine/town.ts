@@ -143,7 +143,7 @@ function generateInterior(seed: number, id: AreaId, name: string, isHome: boolea
     setTile(map, 2, 2, "desk");
     setTile(map, 3, 2, "books");
     setTile(map, 2, 3, "notes");
-    setTile(map, 2, 4, "mirror");
+    setTile(map, width - 2, 6, "mirror");
     setTile(map, 3, 4, "furniture");
     setTile(map, width - 2, height - 2, "reflect");
   } else {

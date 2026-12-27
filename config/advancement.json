@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "character": {
     "startingLevel": 1,
     "maxLevel": 20,
@@ -18,6 +18,11 @@
       "beast": 30,
       "brute": 50,
       "horror": 80
+    },
+    "quests": {
+      "minor": 40,
+      "standard": 70,
+      "major": 110
     }
   },
   "combat": {
@@ -361,6 +366,13 @@
           "looks": 10
         }
       }
-    }
+    },
+    "signatureSkillBonus": 1
+  },
+  "social": {
+    "perform": 2,
+    "groom": 0,
+    "persuade": 2,
+    "trade": 0
   }
 }

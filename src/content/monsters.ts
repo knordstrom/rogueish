@@ -110,7 +110,9 @@ export const MONSTERS = {
 export type MonsterId = keyof typeof MONSTERS;
 
 export function getMonsterDefinition(id: string): MonsterDefinition | undefined {
-  return (MONSTERS as Record<string, MonsterDefinition>)[id];
+  return Object.hasOwn(MONSTERS, id)
+    ? (MONSTERS as Record<string, MonsterDefinition>)[id]
+    : undefined;
 }
 
 interface SpawnEntry {

@@ -23,7 +23,7 @@ import {
 describe("advancement configuration", () => {
   it("is valid, covers every level, and exposes the level curve", () => {
     expect(validateAdvancementConfig(ADVANCEMENT)).toEqual([]);
-    expect(ADVANCEMENT_VERSION).toBe(3);
+    expect(ADVANCEMENT_VERSION).toBe(4);
 
     const { startingLevel, maxLevel, levelThresholds } = ADVANCEMENT.character;
     expect(levelThresholds).toHaveLength(maxLevel - startingLevel + 1);
@@ -93,6 +93,14 @@ describe("advancement configuration", () => {
     expect(classes.specializationBenefit.maxHp).toBeGreaterThanOrEqual(0);
     expect(classes.classXp.rankMultipliers).toHaveLength(5);
     expect(classes.classXp.contentTierMultipliers.length).toBeGreaterThan(0);
+    expect(classes.signatureSkillBonus).toBeGreaterThan(0);
+    expect(ADVANCEMENT.xp.quests.minor).toBeGreaterThan(0);
+    expect(ADVANCEMENT.xp.quests.standard).toBeGreaterThan(0);
+    expect(ADVANCEMENT.xp.quests.major).toBeGreaterThan(0);
+    expect(ADVANCEMENT.social.perform).toBeGreaterThanOrEqual(0);
+    expect(ADVANCEMENT.social.groom).toBeGreaterThanOrEqual(0);
+    expect(ADVANCEMENT.social.persuade).toBeGreaterThanOrEqual(0);
+    expect(ADVANCEMENT.social.trade).toBeGreaterThanOrEqual(0);
 
     expect(Object.keys(classes.callings).sort()).toEqual([...CALLING_IDS].sort());
 
@@ -368,6 +376,17 @@ describe("advancement configuration", () => {
             tinkerer: { ...base.classes.callings.tinkerer!, classXpMultiplier: 0 },
           },
         },
+      },
+      {
+        ...base,
+        classes: { ...base.classes, signatureSkillBonus: -1 },
+      },
+      { ...base, social: undefined },
+      { ...base, social: { ...base.social, perform: -1 } },
+      { ...base, xp: { ...base.xp, quests: undefined } },
+      {
+        ...base,
+        xp: { ...base.xp, quests: { ...base.xp.quests, minor: 0 } },
       },
     ];
 

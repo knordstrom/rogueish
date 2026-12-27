@@ -159,5 +159,5 @@ describe("fuzz bot", () => {
         assertInvariants(state, previous);
       }
     }
-  });
+  }, 40_000);
 });

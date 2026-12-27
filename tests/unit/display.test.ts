@@ -56,6 +56,14 @@ function makeState(
     log: [],
     sneaking: false,
     sprintRecovery: false,
+    portalActive: true,
+    coins: 0,
+    flags: {},
+    npcs: { test: [] },
+    quests: { accepted: {}, completed: [], tracked: null },
+    dialogue: null,
+    vendorOpen: null,
+    vendorSales: {},
   };
 }
 

@@ -24,6 +24,18 @@ async function startNewRun(page: Page, name = "Run 1", calling = "Hearth Cook") 
   await expect(page.getByTestId("games-button")).toBeEnabled();
 }
 
+async function completeActOne(page: Page) {
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press("ArrowUp");
+  }
+  await page.keyboard.press("g");
+  await page.keyboard.press("ArrowDown");
+  for (let step = 0; step < 7; step += 1) {
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(page.getByTestId("area-label")).toHaveText("The Shallows");
+}
+
 async function expectNoHorizontalOverflow(page: Page) {
   const sizes = await page.evaluate(() => ({
     document: document.documentElement.scrollWidth,
@@ -93,16 +105,12 @@ test("a new run enters the home, shows the overmap, and exits", async ({ page })
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 5");
 });
 
-test("a new run walks across the portal and back", async ({ page }) => {
+test("a new run completes Act 1, crosses the portal, and returns", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);
 
-  for (let step = 0; step < 4; step += 1) {
-    await page.keyboard.press("ArrowDown");
-  }
-
-  await expect(page.getByTestId("area-label")).toHaveText("The Shallows");
-  await expect(page.getByTestId("turn-label")).toHaveText("Turn 4");
+  await completeActOne(page);
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 13");
 
   await page.getByRole("button", { name: "Overmap" }).click();
   const overmap = page.getByRole("dialog", { name: "Overmap" });
@@ -113,7 +121,7 @@ test("a new run walks across the portal and back", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
 
   await expect(page.getByTestId("area-label")).toHaveText("Millbrook");
-  await expect(page.getByTestId("turn-label")).toHaveText("Turn 5");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 14");
 });
 
 test("the town camera follows across a viewport boundary", async ({ page }) => {
@@ -348,16 +356,46 @@ test("the first cave encounter can be attacked with a thrown stone", async ({ pa
   await page.goto("/");
   await startNewRun(page);
 
-  for (let step = 0; step < 4; step += 1) {
-    await page.keyboard.press("ArrowDown");
-  }
-
-  await expect(page.getByTestId("area-label")).toHaveText("The Shallows");
+  await completeActOne(page);
   await page.keyboard.press("t");
   await page.getByRole("tab", { name: "Log" }).click();
   await expect(page.getByTestId("log-panel")).toContainText("Throwing stone");
   await expect(page.getByTestId("character-status")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test("accepts and completes a neighbor side quest and tracks it in the journal", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await startNewRun(page);
+  await expect(page.getByTestId("coins-label")).toContainText("12");
+
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("e");
+  const dialogue = page.getByRole("dialog", { name: /Talk to/ });
+  await expect(dialogue).toBeVisible();
+  await dialogue.getByRole("button", { name: "Do you need a hand?" }).click();
+  await dialogue.getByRole("button", { name: "I can do that." }).click();
+  await dialogue.getByRole("button", { name: "I will be back." }).click();
+  await expect(dialogue).toBeHidden();
+
+  await page.getByRole("tab", { name: "Journal" }).click();
+  await expect(page.getByTestId("tabbed-sidebar")).toContainText("A Neighbor's Errand");
+
+  await page.keyboard.press("e");
+  const deliverDialogue = page.getByRole("dialog", { name: /Talk to/ });
+  await deliverDialogue.getByRole("button", { name: "I brought what you asked for." }).click();
+  await expect(deliverDialogue).toContainText("They take what you brought");
+  await deliverDialogue.getByRole("button", { name: "Leave." }).click();
+
+  await page.getByRole("tab", { name: "Journal" }).click();
+  await expect(page.getByTestId("tabbed-sidebar")).toContainText("Completed quests");
+  await expect(page.getByTestId("tabbed-sidebar")).toContainText("A Neighbor's Errand");
+  await expect(page.getByTestId("coins-label")).toContainText("20");
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("Quest complete: A Neighbor's Errand.");
 });
 
 test("studying at home raises Intelligence on the character sheet", async ({ page }) => {

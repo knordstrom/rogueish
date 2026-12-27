@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v5, 2026-12-24
+**Status:** v7, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -903,7 +903,7 @@ information in the accessibility checks.
 
 ### Phase C — People, quests, and craft (I9–I12)
 
-**I9 — People, quests, and Act 1.**
+**I9 — People, quests, and Act 1. (Delivered.)**
 *Ships:* the quest framework (definitions, prerequisites, visit/talk/collect/kill/deliver/skill
 objectives, event-driven progress, completion, XP + item rewards paid once, journal, tracking,
 markers; craft objectives are wired when crafting lands in I10), the dialogue system (nodes, choices,
@@ -1123,7 +1123,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I8.5 — Full-color map** are delivered; the next step is **I9 — Quests, dialogue, and the social and field callings**.
+- **I0 — Foundation** through **I9 — People, quests, and Act 1** are delivered; the next step is **I10 — Cooking and weaponsmithing**.
 
 ## 10. Revision history
 
@@ -1135,3 +1135,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v4 | 2026-12-24 | Require the outdoor real-world town to be one large contiguous map much larger than the viewport, with a continuously following camera. |
 | v5 | 2026-12-24 | Add character name and ability-point creation screens, five-rank/five-stage class XP progression (50% per stage across rank boundaries), uncapped ability upgrades, check/soft-cap curves, and the single advancement configuration. |
 | v6 | 2026-12-26 | Add the I8.5 full-color map requirement: deliberate colors for every tile, item, person, and creature, with grass green, streets gray, varied brown people, and species-specific creature colors, without relying on color alone. |
+| v7 | 2026-12-26 | Deliver I9: the quest framework, dialogue, town and cave NPCs, vendors, coins, Act 1 and the ring gate, side-quest templates, instruments and mirrors, social/musical training, and the four social and field callings' specialization signatures. |

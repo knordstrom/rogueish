@@ -1,10 +1,11 @@
-export const SAVE_SCHEMA_VERSION = 5;
-export const PREVIOUS_SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 6;
+export const PREVIOUS_SAVE_SCHEMA_VERSION = 5;
+export const I7_SAVE_SCHEMA_VERSION = 4;
 export const I6_SAVE_SCHEMA_VERSION = 3;
 export const I5_SAVE_SCHEMA_VERSION = 2;
 export const LEGACY_SAVE_SCHEMA_VERSION = 1;
-export const GENERATOR_VERSION = 6;
-export const CONTENT_VERSION = 7;
+export const GENERATOR_VERSION = 7;
+export const CONTENT_VERSION = 8;
 
 export interface SaveEnvelope<TGame = unknown> {
   schemaVersion: number;
@@ -46,9 +47,12 @@ export function validateSaveEnvelope(
       (value.schemaVersion === I6_SAVE_SCHEMA_VERSION &&
         value.generatorVersion === 5 &&
         value.contentVersion === 5) ||
+      (value.schemaVersion === I7_SAVE_SCHEMA_VERSION &&
+        value.generatorVersion === 6 &&
+        value.contentVersion === 6) ||
       (value.schemaVersion === PREVIOUS_SAVE_SCHEMA_VERSION &&
         value.generatorVersion === 6 &&
-        value.contentVersion === 6));
+        value.contentVersion === 7));
 
   if ((!current && !legacy) || typeof value.savedAt !== "string") {
     return { ok: false, error: "save envelope versions are unsupported" };
@@ -162,6 +166,36 @@ export function validateSaveEnvelope(
     typeof game.restLocked === "boolean" &&
     typeof game.sneaking === "boolean" &&
     typeof game.sprintRecovery === "boolean" &&
+    typeof game.portalActive === "boolean" &&
+    Number.isInteger(game.coins) &&
+    (game.coins as number) >= 0 &&
+    record(game.flags) &&
+    Object.values(game.flags).every((flag) => typeof flag === "boolean") &&
+    record(game.npcs) &&
+    Object.values(game.npcs).every(
+      (npcs) =>
+        Array.isArray(npcs) &&
+        npcs.every(
+          (npc) =>
+            record(npc) &&
+            typeof npc.id === "string" &&
+            typeof npc.name === "string" &&
+            typeof npc.color === "string" &&
+            Number.isInteger(npc.x) &&
+            Number.isInteger(npc.y),
+        ),
+    ) &&
+    record(game.quests) &&
+    record(game.quests.accepted) &&
+    Array.isArray(game.quests.completed) &&
+    (game.quests.tracked === null || typeof game.quests.tracked === "string") &&
+    (game.dialogue === null ||
+      (record(game.dialogue) &&
+        typeof game.dialogue.npcId === "string" &&
+        typeof game.dialogue.nodeId === "string")) &&
+    (game.vendorOpen === null || typeof game.vendorOpen === "string") &&
+    (game.dialogue === null || game.vendorOpen === null) &&
+    record(game.vendorSales) &&
     (game.deathCause === null || typeof game.deathCause === "string") &&
     Array.isArray(log) &&
     log.every(
