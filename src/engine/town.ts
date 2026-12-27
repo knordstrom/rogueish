@@ -145,6 +145,8 @@ function generateInterior(seed: number, id: AreaId, name: string, isHome: boolea
     setTile(map, 2, 3, "notes");
     setTile(map, width - 2, 6, "mirror");
     setTile(map, 3, 4, "furniture");
+    setTile(map, 5, 2, "alchemyBench");
+    setTile(map, 6, 2, "fletchingBench");
     setTile(map, width - 2, height - 2, "reflect");
   } else {
     const style = FURNITURE_STYLES[rng.nextInt(FURNITURE_STYLES.length)]!;
@@ -298,6 +300,8 @@ export function generateWorld(seed: number): GeneratedWorld {
   setTile(town, 31, 47, "forge");
   setTile(town, 20, 46, "herbPatch");
   setTile(town, 31, 49, "herbPatch");
+  setTile(town, 20, 47, "alchemyBench");
+  setTile(town, 33, 47, "fletchingBench");
   setTile(town, 28, 55, "ledge");
   paintReflectSite(town);
 

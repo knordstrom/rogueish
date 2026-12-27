@@ -35,7 +35,11 @@ export type Tile =
   | "forceDoor"
   | "forge"
   | "oreVein"
-  | "herbPatch";
+  | "herbPatch"
+  | "alchemyBench"
+  | "fletchingBench"
+  | "caveLab"
+  | "workbench";
 
 export interface Position {
   x: number;
@@ -76,6 +80,10 @@ const GLYPHS: Record<Tile, string> = {
   forge: "F",
   oreVein: "o",
   herbPatch: "h",
+  alchemyBench: "A",
+  fletchingBench: "B",
+  caveLab: "C",
+  workbench: "W",
 };
 
 export const TILE_IDS = Object.keys(GLYPHS) as Tile[];
@@ -116,6 +124,10 @@ const OPAQUE = new Set<Tile>([
   "forge",
   "oreVein",
   "herbPatch",
+  "alchemyBench",
+  "fletchingBench",
+  "caveLab",
+  "workbench",
 ]);
 
 export function isWalkable(tile: Tile): boolean {

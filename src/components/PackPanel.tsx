@@ -109,9 +109,11 @@ export function PackPanel({
               const useLabel =
                 definition?.use === "eat"
                   ? "Eat"
-                  : definition?.use === "perform"
-                    ? "Perform"
-                    : "Use";
+                  : definition?.use === "drink"
+                    ? "Drink"
+                    : definition?.use === "perform"
+                      ? "Perform"
+                      : "Use";
 
               return (
                 <li key={`${stack.id}-${stack.quality}-${index}`} className="pack-item">

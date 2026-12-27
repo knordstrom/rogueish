@@ -434,6 +434,28 @@ describe("identity and authorization", () => {
 });
 
 describe("slots and quota", () => {
+  it("derives act metadata for saved snapshots that predate the act field", async () => {
+    const { app } = testApp();
+    const client = await register(app);
+    const legacy = snapshot();
+    (legacy.game as Record<string, unknown>).quests = {
+      accepted: {},
+      completed: ["ring_in_the_yard", "first_crossing", "emberfall"],
+      tracked: null,
+    };
+    const slot = await createSlot(app, client, { label: "Legacy act", snapshot: legacy });
+    const list = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(client),
+    });
+
+    expect(list.statusCode).toBe(200);
+    expect(
+      list.json<{ slots: SlotSummary[] }>().slots.find((entry) => entry.id === slot.id)?.act,
+    ).toBe(2);
+  });
+
   it("creates, lists, loads, idempotently creates, and validates snapshots", async () => {
     const { app } = testApp();
     const client = await register(app);

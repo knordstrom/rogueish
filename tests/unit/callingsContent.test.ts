@@ -47,6 +47,24 @@ describe("calling content", () => {
     ]);
   });
 
+  it("defines signatures for the Alchemy and Projectile Crafting callings", () => {
+    const signatures = ["hobby_alchemist", "basement_fletcher"].flatMap((calling) =>
+      CALLINGS[calling as keyof typeof CALLINGS].specializations.map(
+        (specialization) => specialization.signature,
+      ),
+    );
+
+    expect(signatures).toHaveLength(4);
+    expect(signatures.every((signature) => signature?.effect.type === "skillCheck")).toBe(true);
+    expect(new Set(signatures.map((signature) => signature?.id)).size).toBe(4);
+    expect(signatures.map((signature) => signature?.effect.skill)).toEqual([
+      "alchemy",
+      "alchemy",
+      "projectile_crafting",
+      "projectile_crafting",
+    ]);
+  });
+
   it("detects invalid favored skills, kits, and specialization counts", () => {
     const broken = {
       ...CALLINGS,

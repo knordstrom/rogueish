@@ -1,12 +1,13 @@
-export const SAVE_SCHEMA_VERSION = 7;
+export const SAVE_SCHEMA_VERSION = 8;
+export const I10_SAVE_SCHEMA_VERSION = 7;
 export const I9_SAVE_SCHEMA_VERSION = 6;
 export const PREVIOUS_SAVE_SCHEMA_VERSION = 5;
 export const I7_SAVE_SCHEMA_VERSION = 4;
 export const I6_SAVE_SCHEMA_VERSION = 3;
 export const I5_SAVE_SCHEMA_VERSION = 2;
 export const LEGACY_SAVE_SCHEMA_VERSION = 1;
-export const GENERATOR_VERSION = 8;
-export const CONTENT_VERSION = 9;
+export const GENERATOR_VERSION = 9;
+export const CONTENT_VERSION = 10;
 
 export interface SaveEnvelope<TGame = unknown> {
   schemaVersion: number;
@@ -56,7 +57,10 @@ export function validateSaveEnvelope(
         value.contentVersion === 7) ||
       (value.schemaVersion === I9_SAVE_SCHEMA_VERSION &&
         value.generatorVersion === 7 &&
-        value.contentVersion === 8));
+        value.contentVersion === 8) ||
+      (value.schemaVersion === I10_SAVE_SCHEMA_VERSION &&
+        value.generatorVersion === 8 &&
+        value.contentVersion === 9));
 
   if ((!current && !legacy) || typeof value.savedAt !== "string") {
     return { ok: false, error: "save envelope versions are unsupported" };

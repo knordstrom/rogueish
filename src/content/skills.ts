@@ -105,6 +105,20 @@ const ACTION_NODE_TITLES: Partial<Record<SkillId, ReadonlyArray<readonly [string
     ["Rune", "Balance"],
     ["Masterwork", "Signature"],
   ],
+  alchemy: [
+    ["Tinctures", "Decoctions"],
+    ["Distillation", "Warding"],
+    ["Essences", "Remedies"],
+    ["Grand Reagents", "Preservation"],
+    ["Current Work", "Signature"],
+  ],
+  projectile_crafting: [
+    ["Fletching", "Stringing"],
+    ["Loose Staves", "Weighted Bolts"],
+    ["Bows", "Crossbows"],
+    ["Fine Yew", "Counterweight"],
+    ["Masterwork", "Signature"],
+  ],
 };
 
 function makeTree(
@@ -169,7 +183,19 @@ export const SKILLS: Record<SkillId, SkillInfo> = {
       5: ["grandmothers_pie"],
     },
   ),
-  alchemy: skill("alchemy", "Alchemy", "crafting", "Alchemy actions arrive in I11."),
+  alchemy: skill(
+    "alchemy",
+    "Alchemy",
+    "crafting",
+    "Brew tonics and essences at alchemy benches. Higher tiers unlock new recipes.",
+    undefined,
+    {
+      2: ["stabilized_essence", "warding_tonic"],
+      3: ["clearwater_tonic"],
+      4: ["greater_healing_tonic", "greater_warding_tonic"],
+      5: ["current_elixir"],
+    },
+  ),
   electronics: skill(
     "electronics",
     "Electronics",
@@ -194,10 +220,17 @@ export const SKILLS: Record<SkillId, SkillInfo> = {
     "projectile_crafting",
     "Projectile Crafting",
     "crafting",
-    "Projectile Crafting actions arrive in I11.",
+    "Fletch bows, crossbows, slings, and ammunition at fletching benches. Higher tiers unlock new recipes.",
+    undefined,
+    {
+      2: ["sling", "wooden_bolts", "taut_bowstring"],
+      3: ["crossbow", "broadhead_arrows"],
+      4: ["recurve_bow"],
+      5: ["master_arbalest"],
+    },
   ),
   melee: skill("melee", "Melee", "combat", "Land or attempt melee attacks in real fights."),
-  ranged: skill("ranged", "Ranged", "combat", "Make thrown attacks in real fights."),
+  ranged: skill("ranged", "Ranged", "combat", "Throw, sling, and fire ranged weapons in fights."),
   defense: skill("defense", "Defense", "combat", "Face monster attacks in real fights."),
   athletics: skill(
     "athletics",

@@ -483,12 +483,26 @@ export class SaveStore {
 
     try {
       const parsed = JSON.parse(row.snapshot) as {
-        game?: { character?: Record<string, unknown>; act?: unknown };
+        game?: {
+          character?: Record<string, unknown>;
+          act?: unknown;
+          quests?: { completed?: unknown };
+        };
       };
       character = parsed.game?.character ?? null;
+      const completed =
+        parsed.game?.quests && Array.isArray(parsed.game.quests.completed)
+          ? parsed.game.quests.completed.filter(
+              (entry): entry is string => typeof entry === "string",
+            )
+          : [];
 
       if (typeof parsed.game?.act === "number") {
         act = parsed.game.act;
+      } else if (completed.includes("current_falters")) {
+        act = 3;
+      } else if (completed.includes("emberfall")) {
+        act = 2;
       }
     } catch {
       character = null;

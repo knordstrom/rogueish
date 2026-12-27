@@ -88,7 +88,8 @@ export function applyHunger(state: GameState, options: HungerTurnOptions = {}): 
   const satiety = Math.max(0, state.satiety - spent);
   const after = hungerStage(satiety);
   const wellFedTurns = Math.max(0, state.wellFedTurns - 1);
-  let next: GameState = { ...state, satiety, wellFedTurns };
+  const resistanceTurns = Math.max(0, state.resistanceTurns - 1);
+  let next: GameState = { ...state, satiety, wellFedTurns, resistanceTurns };
   let hp = state.character.hp;
 
   if (state.wellFedTurns > 0 && wellFedTurns === 0) {
@@ -97,6 +98,17 @@ export function applyHunger(state: GameState, options: HungerTurnOptions = {}): 
       log: appendLog(next.log, {
         turn: next.turns,
         message: "The well-fed feeling fades.",
+        tone: "info",
+      }),
+    };
+  }
+
+  if (state.resistanceTurns > 0 && resistanceTurns === 0) {
+    next = {
+      ...next,
+      log: appendLog(next.log, {
+        turn: next.turns,
+        message: "The ward fades.",
         tone: "info",
       }),
     };

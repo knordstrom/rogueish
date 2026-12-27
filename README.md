@@ -80,14 +80,25 @@ four social and field callings (Street Musician, Scholar, Athlete, Scrounger) an
 Garage Smith have working Adept specialization signatures for their named skill checks.
 
 The **Craft** tab lists known recipes with inputs, output, exact station, and check; craft near a
-kitchen, campfire, garage, or forge. Cooking and Weaponsmithing each have eight recipes across five
-recipe tiers, with the recipe-tier-2 Hearth Feast and Tempered Ingot as their finale parts. Tier-1
-recipes work from starting knowledge and can use the cook kit or field forge kit; tier-2 and above
-recipes need their station and unlock from either branch of the matching tree tier. Good margins make
-fine and masterwork items, failures spend the ingredients, and a critical failure is a mishap that
-costs health. Crafting trains its skill and abilities; cooking and forging raise Cooking and
-Weaponsmithing and offer their waiting tree picks. The Hearth Cook and Garage Smith callings start
-with ingredients and the matching portable kit.
+kitchen, campfire, garage, forge, alchemy bench, cave lab, fletching bench, or workbench. Cooking,
+Weaponsmithing,
+Alchemy, and Projectile Crafting have recipes across five tiers, with recipe-tier-2 finale parts for
+each line. Tier-1 recipes work from starting knowledge and can use the matching portable kit; tier-2
+and above recipes need their station and unlock from either branch of the matching tree tier. Good
+margins make fine and masterwork items, failures spend the ingredients, alchemy failures produce
+sludge, and a critical failure is a mishap that costs health. Crafting trains its skill and abilities
+and offers waiting tree picks. The Hearth Cook, Garage Smith, Hobby Alchemist, and Basement Fletcher
+start with ingredients and the matching portable kit.
+
+Alchemy brews healing, buff, resistance, and utility tonics: drinking a tonic heals, grants the
+well-fed check bonus, reduces incoming damage while warded, or restores satiety. Projectile Crafting
+makes bows, crossbows, slings, and matching ammunition, including broadhead arrows. Pack equipment
+includes ranged weapons; the Actions panel lists each visible target, and **F** fires the equipped
+weapon at the nearest visible hostile, consumes one matching ammo, and trains Ranged. Ammo types are
+arrows for bows, bolts for crossbows, and stones for slings.
+
+Completing both Emberfall food and forge quests opens **The Failing Current**; telling the Millbrook
+neighbor and the cave scout begins Act 3.
 
 Satiety is shown in the status panel along with HP. Each turn burns satiety; hungry stops natural
 healing, famished slows movement, and starving deals damage over time. Meals and rations restore
@@ -105,8 +116,8 @@ seed, and last-played time, and provides park, play, delete, import, and recover
 input until the lease and save are confirmed. The save service keeps the server-confirmed snapshot and
 a separate unconfirmed local tail, so a refresh loads only the confirmed state and offers an
 interrupted tail as a new slot. **Abandon** deletes the current server slot conditionally on the
-active lease and revision. I5, I6, I7, I8, and I9 snapshots are read by the service and migrated by
-the client to the current I10 schema when loaded.
+active lease and revision. I5, I6, I7, I8, I9, and I10 snapshots are read by the service and
+migrated by the client to the current I11 schema when loaded.
 
 ## Engineering team
 

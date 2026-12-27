@@ -22,14 +22,17 @@ const SOURCE_ITEMS = new Set([
   "iron_ore",
   "copper_wire",
   "cave_mushroom",
+  "feathers",
+  "sinew",
+  "linen_bandage",
 ]);
 
-describe("I10 recipe content", () => {
+describe("crafting recipe content", () => {
   it("has valid recipes, five tiers, and a recipe-tier-2 finale part per line", () => {
     expect(validateRecipes()).toEqual([]);
 
-    for (const skill of ["cooking", "weaponsmithing"] as const) {
-      expect(recipesForSkill(skill)).toHaveLength(8);
+    for (const skill of ["cooking", "weaponsmithing", "alchemy", "projectile_crafting"] as const) {
+      expect(recipesForSkill(skill).length).toBeGreaterThanOrEqual(8);
       for (let tier = 1; tier <= 5; tier += 1) {
         expect(recipesForTier(skill, tier).length).toBeGreaterThan(0);
       }
@@ -83,7 +86,7 @@ describe("I10 recipe content", () => {
   it("keys every recipe to starting knowledge or a tree tier that unlocks both branches", () => {
     const reachable = new Set<string>([...STARTING_RECIPE_IDS]);
 
-    for (const skill of ["cooking", "weaponsmithing"] as const) {
+    for (const skill of ["cooking", "weaponsmithing", "alchemy", "projectile_crafting"] as const) {
       for (let tier = 2; tier <= 5; tier += 1) {
         for (const suffix of ["a", "b"] as const) {
           const node = getSkillNode(`${skill}-t${tier}${suffix}`)!;

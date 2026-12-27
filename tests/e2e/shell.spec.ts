@@ -2,10 +2,13 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 async function waitForSaved(page: Page) {
-  // Let the state update that starts the save render before checking the
-  // indicator; otherwise a stale "Saved" from the previous save can let a
-  // reload race the in-flight autosave and open the tail-recovery dialog.
-  await page.waitForTimeout(250);
+  // Wait through the autosave debounce so a stale "Saved" from the previous
+  // save cannot let a reload race the queued autosave and open the
+  // tail-recovery dialog. Then give the confirmed-cache write a moment to
+  // clear the unconfirmed tail.
+  await page.waitForTimeout(350);
+  await expect(page.getByTestId("sync-status")).toHaveText("Saved");
+  await page.waitForTimeout(150);
   await expect(page.getByTestId("sync-status")).toHaveText("Saved");
 }
 
@@ -496,7 +499,49 @@ test("cooks a meal, forges and equips a weapon, and shows hunger", async ({ page
   await expectNoHorizontalOverflow(page);
 });
 
+test("brews and drinks a potion", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((values: Uint32Array) => {
+      if (values.length === 1) {
+        values[0] = 2;
+        return values;
+      }
+
+      return original(values);
+    }) as typeof crypto.getRandomValues;
+  });
+
+  await page.goto("/");
+  await startNewRun(page, "Brew Run", "Hobby Alchemist");
+
+  await page.getByRole("tab", { name: "Craft" }).click();
+  const steady = page.getByRole("button", { name: "Craft Steadying tonic" });
+  await expect(steady).toBeEnabled();
+  await steady.click();
+
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("Steadying tonic");
+
+  await page.getByRole("tab", { name: "Pack" }).click();
+  await page.getByRole("button", { name: /Drink .*Steadying tonic/ }).click();
+  await expect(page.getByTestId("status-effects")).toContainText("Well fed");
+  await expectNoHorizontalOverflow(page);
+});
+
 test("the first cave encounter can be attacked with a thrown stone", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((values: Uint32Array) => {
+      if (values.length === 1) {
+        values[0] = 2;
+        return values;
+      }
+
+      return original(values);
+    }) as typeof crypto.getRandomValues;
+  });
+
   await page.goto("/");
   await startNewRun(page);
 

@@ -354,6 +354,146 @@ export function throwInventoryItem(
   return awardCheckLuck(next, check, checkedValue, { turn });
 }
 
+export function canFireRangedWeapon(state: GameState): boolean {
+  const weapon = state.equipment.weapon;
+  const definition = weapon ? getItemDefinition(weapon.id) : undefined;
+
+  if (!definition?.ranged || !definition.ammoTag) {
+    return false;
+  }
+
+  return state.inventory.some((stack) => {
+    const ammo = getItemDefinition(stack.id);
+    return ammo?.tags.includes(definition.ammoTag!) === true;
+  });
+}
+
+export function fireRangedWeapon(state: GameState, targetId?: string): GameState {
+  const weapon = state.equipment.weapon;
+  const weaponDefinition = weapon ? getItemDefinition(weapon.id) : undefined;
+
+  if (!weapon || !weaponDefinition?.ranged || !weaponDefinition.ammoTag) {
+    return state;
+  }
+
+  const target = targetId
+    ? (state.monsters[state.currentArea] ?? []).find(
+        (monster) => monster.id === targetId && monster.hp > 0,
+      )
+    : nearestVisibleMonster(state);
+  const area = state.areas[state.currentArea]!;
+
+  if (!target || state.visible[target.y * area.map.width + target.x] !== true) {
+    return state;
+  }
+
+  const qualityRank = { plain: 0, fine: 1, masterwork: 2 } as const;
+  const ammoIndex =
+    state.inventory
+      .map((stack, index) => ({ stack, index }))
+      .filter(({ stack }) => {
+        const ammo = getItemDefinition(stack.id);
+        return ammo?.tags.includes(weaponDefinition.ammoTag!) === true;
+      })
+      .sort(
+        (left, right) =>
+          qualityRank[left.stack.quality] - qualityRank[right.stack.quality] ||
+          left.index - right.index,
+      )[0]?.index ?? -1;
+
+  if (ammoIndex < 0) {
+    return state;
+  }
+
+  const ammo = state.inventory[ammoIndex]!;
+  const ammoDefinition = getItemDefinition(ammo.id);
+  const monsterDefinition = getMonsterDefinition(target.species);
+
+  if (!ammoDefinition || !monsterDefinition) {
+    return state;
+  }
+
+  const turn = state.turns + 1;
+  const challenge = monsterChallenge(monsterDefinition);
+  const checkedValue = state.character.abilities.dexterity.value;
+  const check = rollCheck(
+    state.seed,
+    `combat:${state.currentArea}:${state.turns}:fire:${target.id}:${weapon.id}`,
+    playerAttackBonus(state, "ranged"),
+    monsterDefinition.defense,
+  );
+  const damage = Math.max(
+    1,
+    (weaponDefinition.damage ?? ADVANCEMENT.combat.unarmedDamage) +
+      (ammoDefinition.thrownDamage ?? 0) +
+      qualityDamageBonus(weapon.quality) +
+      qualityDamageBonus(ammo.quality),
+  );
+  let next = {
+    ...state,
+    inventory: removeOne(state.inventory, ammoIndex),
+    restLocked: false,
+    sneaking: false,
+  };
+  const weaponName = weaponDefinition.name.toLowerCase();
+  const ammoName = ammoDefinition.name.toLowerCase();
+
+  if (!check.success) {
+    let missed = addLog(
+      next,
+      `You fire the ${weaponName} and the ${ammoName} goes wide.`,
+      "combat",
+      turn,
+    );
+    missed = awardSkillPractice(missed, "ranged", challenge, { turn });
+    missed = awardAbilityPractice(missed, "dexterity", challenge, { turn });
+    return awardCheckLuck(missed, check, checkedValue, { turn });
+  }
+
+  next = addLog(
+    next,
+    `You hit the ${monsterDefinition.name.toLowerCase()} with the ${weaponName} for ${damage}.`,
+    "combat",
+    turn,
+  );
+
+  const monsters = state.monsters[state.currentArea] ?? [];
+  const targetIndex = monsters.findIndex((monster) => monster.id === target.id);
+
+  if (targetIndex < 0) {
+    return next;
+  }
+
+  const nextHp = target.hp - damage;
+
+  if (nextHp <= 0) {
+    next = replaceMonsters(
+      next,
+      monsters.filter((monster) => monster.id !== target.id),
+    );
+    next = addLog(next, `You kill the ${monsterDefinition.name.toLowerCase()}.`, "combat", turn);
+    next = grantKillXp(
+      next,
+      monsterDefinition.xpTier,
+      monsterDefinition.name,
+      monsterDefinition.id,
+      turn,
+    );
+  } else {
+    const updated = monsters.slice();
+    updated[targetIndex] = {
+      ...target,
+      hp: nextHp,
+      mode: nextHp / target.maxHp <= ADVANCEMENT.combat.fleeThreshold ? "flee" : target.mode,
+    };
+    next = replaceMonsters(next, updated);
+  }
+
+  next = awardSkillPractice(next, "ranged", challenge, { turn });
+  next = awardAbilityPractice(next, "dexterity", challenge, { turn });
+  return awardCheckLuck(next, check, checkedValue, { turn });
+}
+
 function monsterStep(
   state: GameState,
   monster: SpawnedMonster,
@@ -437,8 +577,9 @@ function monsterAttack(state: GameState, monster: SpawnedMonster): GameState {
     return awardAbilityPractice(next, "agility", challenge, { turn: state.turns });
   }
 
-  const damage =
+  const rolled =
     definition.damageMin + rng.nextInt(definition.damageMax - definition.damageMin + 1);
+  const damage = Math.max(1, rolled - (state.resistanceTurns > 0 ? 1 : 0));
   const hp = Math.max(0, state.character.hp - damage);
   next = {
     ...next,

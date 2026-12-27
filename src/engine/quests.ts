@@ -356,6 +356,10 @@ export function completeQuest(state: GameState, questId: string): GameState {
     next = { ...next, portalActive: true };
   }
 
+  if (definition.act !== undefined && definition.act > next.act) {
+    next = { ...next, act: definition.act };
+  }
+
   const messages = [
     `Quest complete: ${definition.name}.`,
     `You gain ${xp} XP.`,
@@ -365,6 +369,10 @@ export function completeQuest(state: GameState, questId: string): GameState {
 
   if (definition.completionEffect === "activatePortal") {
     messages.push("The ring in the yard hums to life.");
+  }
+
+  if (definition.act !== undefined && definition.act > state.act) {
+    messages.push(`Act ${definition.act} begins.`);
   }
 
   for (const message of messages) {

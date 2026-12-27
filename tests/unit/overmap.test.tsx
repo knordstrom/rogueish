@@ -42,6 +42,7 @@ describe("overmap", () => {
       portalActive: true,
       coins: 0,
       flags: {},
+      act: 1,
       npcs: {},
       quests: { accepted: {}, completed: [], tracked: null },
       dialogue: null,
@@ -49,7 +50,17 @@ describe("overmap", () => {
       vendorSales: {},
       satiety: 100,
       wellFedTurns: 0,
-      knownRecipes: ["warm_ration", "mushroom_skillet", "ash_club", "iron_knife"],
+      resistanceTurns: 0,
+      knownRecipes: [
+        "warm_ration",
+        "mushroom_skillet",
+        "ash_club",
+        "iron_knife",
+        "healing_tonic",
+        "steadying_tonic",
+        "short_bow",
+        "wooden_arrows",
+      ],
       nodeHarvests: {},
     };
     const onClose = vi.fn();

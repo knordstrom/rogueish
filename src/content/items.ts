@@ -26,7 +26,18 @@ export type ItemTag =
   | "instrument"
   | "herb"
   | "meal"
-  | "finale";
+  | "finale"
+  | "potion"
+  | "ammo"
+  | "arrow"
+  | "bolt"
+  | "feather"
+  | "sinew"
+  | "ranged"
+  | "healing"
+  | "buff"
+  | "resistance"
+  | "utility";
 
 export interface ItemDefinition {
   id: string;
@@ -38,13 +49,17 @@ export interface ItemDefinition {
   stackable: boolean;
   slot?: EquipSlot;
   lightRadius?: number;
-  use?: "equip" | "eat" | "perform";
+  use?: "equip" | "eat" | "perform" | "drink";
   damage?: number;
   thrownDamage?: number;
   defense?: number;
   satiety?: number;
   heal?: number;
   risk?: number;
+  ranged?: "bow" | "crossbow" | "sling";
+  ammoTag?: ItemTag;
+  wellFedTurns?: number;
+  resistanceTurns?: number;
 }
 
 export const ITEMS = {
@@ -241,7 +256,7 @@ export const ITEMS = {
     id: "throwing_stone",
     name: "Throwing stone",
     description: "A smooth, palm-sized river stone. Good for one hard lesson.",
-    tags: ["weapon", "projectile", "stone"],
+    tags: ["weapon", "projectile", "stone", "ammo"],
     weight: 0.1,
     value: 1,
     stackable: true,
@@ -511,6 +526,244 @@ export const ITEMS = {
     stackable: false,
     slot: "weapon",
     damage: 10,
+  },
+  feathers: {
+    id: "feathers",
+    name: "Feathers",
+    description: "A bundle of clean vanes sorted by size, the kind fletching dreams about.",
+    tags: ["material", "feather"],
+    weight: 0.05,
+    value: 1,
+    stackable: true,
+  },
+  sinew: {
+    id: "sinew",
+    name: "Sinew cord",
+    description: "Strong, springy cord twisted from cave-beast sinew.",
+    tags: ["material", "sinew"],
+    weight: 0.1,
+    value: 2,
+    stackable: true,
+    thrownDamage: 1,
+  },
+  alembic_kit: {
+    id: "alembic_kit",
+    name: "Alembic kit",
+    description: "A small glass still and a rack of stoppered vials, packed for the road.",
+    tags: ["tool", "glass"],
+    weight: 1.5,
+    value: 16,
+    stackable: false,
+  },
+  fletching_kit: {
+    id: "fletching_kit",
+    name: "Fletching kit",
+    description: "A sharp knife, a spool of sinew, and a block of straight-grained wood.",
+    tags: ["tool", "wood"],
+    weight: 1,
+    value: 15,
+    stackable: false,
+  },
+  alchemy_sludge: {
+    id: "alchemy_sludge",
+    name: "Alchemical sludge",
+    description: "What was meant to be a potion. It is at least honest about being a mess.",
+    tags: ["material", "supply"],
+    weight: 0.3,
+    value: 0,
+    stackable: true,
+  },
+  healing_tonic: {
+    id: "healing_tonic",
+    name: "Healing tonic",
+    description: "A bitter, clean-smelling draught. It closes small wounds like a held breath.",
+    tags: ["potion", "healing"],
+    weight: 0.3,
+    value: 12,
+    stackable: true,
+    use: "drink",
+    heal: 12,
+  },
+  steadying_tonic: {
+    id: "steadying_tonic",
+    name: "Steadying tonic",
+    description: "The room stops tilting. Food and careful breath do the rest.",
+    tags: ["potion", "buff"],
+    weight: 0.3,
+    value: 16,
+    stackable: true,
+    use: "drink",
+    wellFedTurns: 20,
+  },
+  stabilized_essence: {
+    id: "stabilized_essence",
+    name: "Stabilized essence",
+    description: "A pearled drop that will not settle. It hums when the bottle is tilted.",
+    tags: ["material", "reagent", "finale"],
+    weight: 0.4,
+    value: 30,
+    stackable: true,
+  },
+  warding_tonic: {
+    id: "warding_tonic",
+    name: "Warding tonic",
+    description: "It tastes like a cold coin. Hits land softer for a while.",
+    tags: ["potion", "resistance"],
+    weight: 0.3,
+    value: 20,
+    stackable: true,
+    use: "drink",
+    resistanceTurns: 20,
+  },
+  clearwater_tonic: {
+    id: "clearwater_tonic",
+    name: "Clearwater tonic",
+    description: "A clean, faintly herbal draught that settles a hollow stomach.",
+    tags: ["potion", "utility"],
+    weight: 0.3,
+    value: 10,
+    stackable: true,
+    use: "drink",
+    satiety: 50,
+  },
+  greater_healing_tonic: {
+    id: "greater_healing_tonic",
+    name: "Greater healing tonic",
+    description: "The kind of medicine a careful alchemist keeps for a bad day.",
+    tags: ["potion", "healing"],
+    weight: 0.3,
+    value: 28,
+    stackable: true,
+    use: "drink",
+    heal: 25,
+  },
+  greater_warding_tonic: {
+    id: "greater_warding_tonic",
+    name: "Greater warding tonic",
+    description: "A thick silver draught that makes the next few blows feel far away.",
+    tags: ["potion", "resistance"],
+    weight: 0.3,
+    value: 38,
+    stackable: true,
+    use: "drink",
+    resistanceTurns: 40,
+  },
+  current_elixir: {
+    id: "current_elixir",
+    name: "Current elixir",
+    description: "A bright, humming mixture. It tastes like a lit room.",
+    tags: ["potion", "healing", "buff", "resistance"],
+    weight: 0.4,
+    value: 70,
+    stackable: true,
+    use: "drink",
+    heal: 20,
+    wellFedTurns: 30,
+    resistanceTurns: 30,
+  },
+  short_bow: {
+    id: "short_bow",
+    name: "Short bow",
+    description: "A simple wooden bow, light enough to carry and quick to draw.",
+    tags: ["weapon", "ranged", "wood"],
+    weight: 1.5,
+    value: 20,
+    stackable: false,
+    slot: "weapon",
+    damage: 3,
+    ranged: "bow",
+    ammoTag: "arrow",
+  },
+  sling: {
+    id: "sling",
+    name: "Sling",
+    description: "A scrap of leather and a steady wrist. The oldest way to make a stone matter.",
+    tags: ["weapon", "ranged", "cloth"],
+    weight: 0.5,
+    value: 8,
+    stackable: false,
+    slot: "weapon",
+    damage: 1,
+    ranged: "sling",
+    ammoTag: "stone",
+  },
+  crossbow: {
+    id: "crossbow",
+    name: "Crossbow",
+    description: "A short wooden stock with an iron prod. A patient hand makes it exact.",
+    tags: ["weapon", "ranged", "wood", "metal"],
+    weight: 3,
+    value: 40,
+    stackable: false,
+    slot: "weapon",
+    damage: 5,
+    ranged: "crossbow",
+    ammoTag: "bolt",
+  },
+  recurve_bow: {
+    id: "recurve_bow",
+    name: "Recurve bow",
+    description: "A strong, balanced bow with a curve that returns the hand's work.",
+    tags: ["weapon", "ranged", "wood"],
+    weight: 2,
+    value: 45,
+    stackable: false,
+    slot: "weapon",
+    damage: 5,
+    ranged: "bow",
+    ammoTag: "arrow",
+  },
+  master_arbalest: {
+    id: "master_arbalest",
+    name: "Master arbalest",
+    description: "A smith's crossbow, finished with a taut bowstring and a heavy prod.",
+    tags: ["weapon", "ranged", "wood", "metal"],
+    weight: 4,
+    value: 70,
+    stackable: false,
+    slot: "weapon",
+    damage: 7,
+    ranged: "crossbow",
+    ammoTag: "bolt",
+  },
+  wooden_arrows: {
+    id: "wooden_arrows",
+    name: "Wooden arrows",
+    description: "Four straight shafts with clean fletching. Fragile, but honest.",
+    tags: ["ammo", "arrow", "wood", "projectile"],
+    weight: 0.05,
+    value: 1,
+    stackable: true,
+    thrownDamage: 1,
+  },
+  wooden_bolts: {
+    id: "wooden_bolts",
+    name: "Wooden bolts",
+    description: "Four short, heavy bolts for a crossbow.",
+    tags: ["ammo", "bolt", "wood", "projectile"],
+    weight: 0.08,
+    value: 1,
+    stackable: true,
+    thrownDamage: 1,
+  },
+  broadhead_arrows: {
+    id: "broadhead_arrows",
+    name: "Broadhead arrows",
+    description: "Two iron-tipped arrows with a wicked, patient balance.",
+    tags: ["ammo", "arrow", "metal", "projectile"],
+    weight: 0.06,
+    value: 3,
+    stackable: true,
+    thrownDamage: 2,
+  },
+  taut_bowstring: {
+    id: "taut_bowstring",
+    name: "Taut bowstring",
+    description: "A bowstring under perfect tension, wound and sealed against the damp.",
+    tags: ["material", "sinew", "finale"],
+    weight: 0.2,
+    value: 25,
+    stackable: true,
   },
   grandmothers_notes: {
     id: "grandmothers_notes",
