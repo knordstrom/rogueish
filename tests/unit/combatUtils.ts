@@ -92,6 +92,7 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     restLocked: overrides.restLocked ?? false,
     deathCause: overrides.deathCause ?? null,
     log: [],
+    playLog: [],
     sneaking: overrides.sneaking ?? false,
     sprintRecovery: overrides.sprintRecovery ?? false,
     portalActive: true,

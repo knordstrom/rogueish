@@ -128,6 +128,34 @@ describe("App save service", () => {
     expect((loaded.snapshot.game as { seed: number }).seed).toBe(4294967295);
   });
 
+  it("saves player actions on the server and restores them into the Log tab", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    const first = await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    fireEvent.keyDown(window, { key: "5" });
+    await waitFor(() => expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1"));
+
+    const slot = (await api.getGames()).slots[0]!;
+    await waitFor(async () => {
+      const loaded = await api.loadGame(slot.id);
+      expect((loaded.snapshot.game as { playLog: unknown }).playLog).toContainEqual({
+        turn: 1,
+        message: "Wait",
+      });
+    });
+
+    first.unmount();
+    await renderConnected(api);
+    await waitFor(() => expect(screen.getByTestId("area-label")).toHaveTextContent("Millbrook"));
+    await user.click(screen.getByRole("tab", { name: "Log" }));
+    expect(screen.getByTestId("play-log")).toHaveTextContent("Wait");
+    expect(screen.getByTestId("event-log")).toHaveTextContent("You stand in the backyard.");
+  });
+
   it("isolates the Games dialog while the wizard is open and restores it on cancel", async () => {
     const user = userEvent.setup();
     const { api } = setupServer();

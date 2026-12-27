@@ -66,10 +66,68 @@ describe("character status", () => {
 });
 
 describe("log and run summary", () => {
-  it("shows an empty state for a silent log", () => {
-    const state = { ...createGame(12345), log: [] };
+  it("shows distinct empty play log and event log sections", () => {
+    const state = { ...createGame(12345), log: [], playLog: [] };
     render(<LogPanel game={state} />);
-    expect(screen.getByText("No events yet.")).toBeInTheDocument();
+
+    const playLog = screen.getByRole("region", { name: "Play log" });
+    const events = screen.getByRole("region", { name: "Events" });
+
+    expect(within(playLog).getByText("No player actions yet.")).toBeInTheDocument();
+    expect(within(events).getByText("No events yet.")).toBeInTheDocument();
+  });
+
+  it("renders play actions newest first with turn labels and retains world events", () => {
+    const playLog = [
+      { turn: 1, message: "Move east" },
+      { turn: 2, message: "Quick-eat Field ration" },
+    ];
+    const originalPlayLog = playLog.map((entry) => ({ ...entry }));
+    const log = [{ turn: 2, message: "You eat the Field ration.", tone: "info" as const }];
+    const originalLog = log.map((entry) => ({ ...entry }));
+    const state = { ...createGame(12345), log, playLog };
+    render(<LogPanel game={state} />);
+
+    const playLogRegion = screen.getByRole("region", { name: "Play log" });
+    const items = within(playLogRegion).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("T2");
+    expect(items[0]).toHaveTextContent("Quick-eat Field ration");
+    expect(items[1]).toHaveTextContent("T1");
+    expect(items[1]).toHaveTextContent("Move east");
+
+    const events = screen.getByRole("region", { name: "Events" });
+    expect(events).toHaveTextContent("You eat the Field ration.");
+    expect(state.playLog).toEqual(originalPlayLog);
+    expect(state.log).toEqual(originalLog);
+  });
+
+  it("shows all retained play actions and events up to the engine caps", () => {
+    const playLog = Array.from({ length: 500 }, (_, index) => ({
+      turn: index,
+      message: `Action ${index}`,
+    }));
+    const log = Array.from({ length: 200 }, (_, index) => ({
+      turn: index,
+      message: `Event ${index}`,
+      tone: "info" as const,
+    }));
+    const state = { ...createGame(12345), log, playLog };
+    render(<LogPanel game={state} />);
+
+    const playItems = within(screen.getByRole("region", { name: "Play log" })).getAllByRole(
+      "listitem",
+    );
+    expect(playItems).toHaveLength(500);
+    expect(playItems[0]).toHaveTextContent("Action 499");
+    expect(playItems[499]).toHaveTextContent("Action 0");
+
+    const eventItems = within(screen.getByRole("region", { name: "Events" })).getAllByRole(
+      "listitem",
+    );
+    expect(eventItems).toHaveLength(200);
+    expect(eventItems[0]).toHaveTextContent("Event 199");
+    expect(eventItems[199]).toHaveTextContent("Event 0");
   });
 
   it("renders a summary error without losing the close action", () => {

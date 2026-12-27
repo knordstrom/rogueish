@@ -8,6 +8,7 @@ import {
   I10_SAVE_SCHEMA_VERSION,
   I11_SAVE_SCHEMA_VERSION,
   I12_SAVE_SCHEMA_VERSION,
+  I13_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -39,7 +40,7 @@ import { maxHpForCharacter } from "../engine/classes";
 import { createSkillStates } from "../engine/skills";
 import type { AbilityScores } from "../engine/abilities";
 import { createCharacter, createClock } from "../engine/character";
-import type { CharacterState, ClockState, LogEntry } from "../engine/character";
+import type { CharacterState, ClockState, LogEntry, PlayLogEntry } from "../engine/character";
 import type { CaveEdge, CaveLevelSpec, CavePlan, SpecialSite } from "../engine/cave";
 import type { GameState } from "../engine/game";
 import { createGroundItems, createStarterKit } from "../engine/items";
@@ -452,6 +453,14 @@ function isLogEntry(value: unknown): value is LogEntry {
   );
 }
 
+function isPlayLogEntry(value: unknown): value is PlayLogEntry {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return isInteger(value.turn) && value.turn >= 0 && typeof value.message === "string";
+}
+
 function isFlags(value: unknown): value is Record<string, boolean> {
   return isRecord(value) && Object.values(value).every((flag) => typeof flag === "boolean");
 }
@@ -678,7 +687,9 @@ function isGameState(value: unknown): value is GameState {
     !isVendorSales(value.vendorSales) ||
     !(value.deathCause === null || typeof value.deathCause === "string") ||
     !Array.isArray(value.log) ||
-    !value.log.every(isLogEntry)
+    !value.log.every(isLogEntry) ||
+    !Array.isArray(value.playLog) ||
+    !value.playLog.every(isPlayLogEntry)
   ) {
     return false;
   }
@@ -1150,6 +1161,21 @@ function migrateToI13Game(game: Record<string, unknown>): Record<string, unknown
   };
 }
 
+function migrateToI16Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const playLog =
+    Array.isArray(game.playLog) && game.playLog.every(isPlayLogEntry) ? game.playLog : [];
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    playLog,
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -1189,6 +1215,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== I10_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I11_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I12_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I13_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
       return reject("unsupported save schema version");
@@ -1310,6 +1337,20 @@ export function parseSave(value: unknown): SaveParseResult {
       }
 
       const migrated = migrateToI13Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= I13_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI16Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

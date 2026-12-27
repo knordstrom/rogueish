@@ -49,12 +49,18 @@ export interface LogEntry {
   tone: LogTone;
 }
 
+export interface PlayLogEntry {
+  turn: number;
+  message: string;
+}
+
 export interface ExperienceResult {
   character: CharacterState;
   messages: string[];
 }
 
 const MAX_LOG_ENTRIES = 200;
+const MAX_PLAY_LOG_ENTRIES = 500;
 
 export function createCharacter(creation?: CharacterCreation): CharacterState {
   const level = ADVANCEMENT.character.startingLevel;
@@ -141,6 +147,16 @@ export function appendLog(log: LogEntry[], entry: LogEntry): LogEntry[] {
 
   if (next.length > MAX_LOG_ENTRIES) {
     return next.slice(next.length - MAX_LOG_ENTRIES);
+  }
+
+  return next;
+}
+
+export function appendPlayLog(log: PlayLogEntry[], entry: PlayLogEntry): PlayLogEntry[] {
+  const next = [...log, entry];
+
+  if (next.length > MAX_PLAY_LOG_ENTRIES) {
+    return next.slice(next.length - MAX_PLAY_LOG_ENTRIES);
   }
 
   return next;

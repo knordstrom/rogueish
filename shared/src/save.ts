@@ -1,4 +1,5 @@
-export const SAVE_SCHEMA_VERSION = 10;
+export const SAVE_SCHEMA_VERSION = 11;
+export const I13_SAVE_SCHEMA_VERSION = 10;
 export const I12_SAVE_SCHEMA_VERSION = 9;
 export const I11_SAVE_SCHEMA_VERSION = 8;
 export const I10_SAVE_SCHEMA_VERSION = 7;
@@ -68,7 +69,10 @@ export function validateSaveEnvelope(
         value.contentVersion === 10) ||
       (value.schemaVersion === I12_SAVE_SCHEMA_VERSION &&
         value.generatorVersion === 10 &&
-        value.contentVersion === 11));
+        value.contentVersion === 11) ||
+      (value.schemaVersion === I13_SAVE_SCHEMA_VERSION &&
+        value.generatorVersion === 11 &&
+        value.contentVersion === 12));
 
   if ((!current && !legacy) || typeof value.savedAt !== "string") {
     return { ok: false, error: "save envelope versions are unsupported" };
@@ -222,6 +226,14 @@ export function validateSaveEnvelope(
         (entry.turn as number) >= 0 &&
         typeof entry.message === "string" &&
         typeof entry.tone === "string",
+    ) &&
+    Array.isArray(game.playLog) &&
+    game.playLog.every(
+      (entry) =>
+        record(entry) &&
+        Number.isInteger(entry.turn) &&
+        (entry.turn as number) >= 0 &&
+        typeof entry.message === "string",
     );
 
   if (!currentValid) {

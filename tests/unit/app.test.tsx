@@ -367,4 +367,25 @@ describe("App shell", () => {
     await user.click(screen.getByRole("tab", { name: "Log" }));
     expect(screen.getByTestId("log-panel")).toHaveTextContent("You eat the Field ration.");
   });
+
+  it("shows player actions and world events together in the Log tab", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    fireEvent.keyDown(window, { key: "5" });
+    fireEvent.keyDown(window, { key: "e" });
+
+    await user.click(screen.getByRole("tab", { name: "Log" }));
+    const panel = screen.getByTestId("log-panel");
+    const playLog = within(panel).getByRole("region", { name: "Play log" });
+    const events = within(panel).getByRole("region", { name: "Events" });
+
+    expect(playLog).toHaveTextContent("T1");
+    expect(playLog).toHaveTextContent("Wait");
+    expect(playLog).toHaveTextContent("T2");
+    expect(playLog).toHaveTextContent("Quick-eat Field ration");
+    expect(events).toHaveTextContent("You stand in the backyard.");
+    expect(events).toHaveTextContent("You eat the Field ration.");
+  });
 });
