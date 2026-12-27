@@ -385,6 +385,12 @@ The main quests start automatically when their prerequisites are met:
 | **Hold the Line** | The Failing Current is complete | Craft an electronics device and an enchanting ward. Completing it reveals the Hollow Warden's link to the Resonator and begins Act 4. |
 | **The Unmaking** | Hold the Line is complete | Carry all six tier-2 finale parts to The Resonator at depth 9 beneath the Root. Each objective lists the part's skill tier, station, and recipe source. |
 | **Face the Warden** | The Unmaking is complete | Speak with the Hollow Warden at the Resonator. |
+| **The Still Shrine** (optional exploration) | First Crossing is complete | Reach the Still Shrine in the caves. |
+| **The Sunken Mirror** (optional exploration) | The Emberfall Table is complete | Reach the Sunken Mirror in the caves. |
+| **The Hollow Nest** (optional exploration) | The Failing Current is complete | Reach the Hollow Nest in the caves. |
+
+The Still Shrine, The Sunken Mirror, and The Hollow Nest are optional exploration quests: they start
+automatically when their prerequisites are met, but they are not required for the finale.
 
 At the Resonator the Hollow Warden asks what the Current should become. With all six parts in hand,
 choose **Bind** or **Seal**. Both endings consume the six parts, set their ending flag, clear the run,
@@ -396,9 +402,17 @@ talk to the person and accept the quest.
 | Quest | Giver | Available | Objective |
 |---|---|---|---|
 | **A Neighbor's Errand** | Millbrook neighbor | From the start | Bring 2 of the requested item (field ration, candle, or throwing stone) to the neighbor. |
-| **Supplies for the Scout** | Millbrook shopkeeper | After First Crossing | Bring the requested supply item to the scout in the first cave. |
-| **Quiet the Shallows** | First-cave scout | After First Crossing | Defeat a creature in the Under. |
+| **Supplies for the Scout** | Millbrook shopkeeper | After First Crossing | Bring 1 of the requested item (field ration, candle, or throwing stone) to the scout in the first cave. |
+| **Quiet the Shallows** | First-cave scout | After First Crossing | Defeat 1 creature in the Under. |
 | **Find Emberfall** | First-cave scout | After First Crossing | Reach Emberfall. |
+| **A Bundle for the Shop** | Millbrook neighbor | After First Crossing | Bring 1 of the requested item (wild herbs, cave mushroom, or hardwood) to the Millbrook shopkeeper. |
+| **A Parcel for the Neighbor** | Millbrook shopkeeper | After First Crossing | Bring 2 of the requested item (spore bread, smoked eel, or cave salt) to the Millbrook neighbor. |
+| **Medicine for the Scout** | Millbrook neighbor | After First Crossing | Bring 1 of the requested item (linen bandage or herbal tea) to the scout in the first cave. |
+| **Quiet the Deeper Tunnels** | First-cave scout | After First Crossing | Defeat 3 creatures in the Under. |
+| **A Contract for the Dark** | Millbrook shopkeeper | After First Crossing | Defeat 2 creatures in the Under. |
+| **Resin for Repairs** | Millbrook shopkeeper | After First Crossing | Bring 2 resin lumps to the Millbrook shopkeeper. |
+| **Warm Threads** | Millbrook neighbor | After First Crossing | Bring 2 silk wraps to the Millbrook neighbor. |
+| **Salt for the Cellar** | First-cave scout | After First Crossing | Bring 2 cave salt to the Millbrook shopkeeper. |
 
 Talking and trading train Charisma and Persuasion. The Millbrook shopkeeper runs Millbrook Supply:
 you can buy stock, sell carried items, and buy healing services (Hot meal restores 10 health, Tend

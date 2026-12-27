@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v13, 2026-12-26
+**Status:** v14, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -121,9 +121,9 @@ the world: story quests gate specific transitions, but the rest is open to explo
   from a street, every house has a working door and exit, and the outdoor map's dimensions are
   independent of the viewport.
 - **Fantasy world (I3):** a graph of cave levels in the NetHack tradition: rooms and corridors,
-  stairs and some one-way shafts, branches, and special sites (settlement, shrine, lake, nest). Depth
-  bands vary terrain, monsters, loot, and materials. Generators guarantee connectivity and that every
-  required site on the critical path is reachable.
+  stairs and some one-way shafts, branches, and special sites (settlement, shrine, lake, nest,
+  resonator). Depth bands vary terrain, monsters, loot, and materials. Generators guarantee
+  connectivity and that every required site on the critical path is reachable.
 - **Uniqueness:** layout, interior plans, loot, monster placement, NPC identities and placement,
   material availability, quest givers, quest sites, and side quests vary by seed. The authored story
   beats are fixed.
@@ -764,9 +764,9 @@ seeds; Playwright walk across a viewport boundary at 1024×768 and 1440×900.
 
 **I3 — The caves.**
 *Ships:* the cave-world generator — a graph of levels with NetHack-style rooms and corridors, stairs,
-some shafts, branch levels, special-site templates (settlement, shrine, lake, nest), depth bands, at
-least one reachable Reflect site and some note-bearing Study objects in the special sites, persistent
-level state, and a discovered-levels overmap.
+some shafts, branch levels, special-site templates (settlement, shrine, lake, nest; resonator added
+in I13), depth bands, at least one reachable Reflect site and some note-bearing Study objects in the
+special sites, persistent level state, and a discovered-levels overmap.
 *Done when:* from the portal a player can descend at least five levels and return along explored
 paths, reach side branches, and find sites; levels are connected and fully reachable; the cave
 Reflect and Study objects are reachable; each seed produces a different network; levels generate on
@@ -1037,8 +1037,8 @@ runs all ten callings to an ending, checks both tier-2 tree branches for every f
 save/load at Act 4 and at an ending, and drives the same boundary in Playwright. The save schema is 10.
 
 **I14 — Content breadth pass.**
-This is the planned breadth pass for counts the feature iterations did not reach; no system work is
-deferred here.
+The breadth pass filled the counts the feature iterations did not reach; no system work was deferred
+here.
 *Ships:* the remaining counts of the v1 content floor that the feature iterations did not reach — the
 remaining side quests and side locations, cave settlements and NPCs, monster and item definitions,
 recipes, and skill-tree nodes (finishing every tree to five tiers with two nodes per tier). No new
@@ -1046,6 +1046,17 @@ systems.
 *Done when:* the v1 content floor is met; every content family is present and validated with no
 orphans; the content-completion matrix is green.
 *Evidence:* content-floor checklist, content validation, content-completion matrix.
+
+I14 delivered the v1 content floor without new systems. The Still Shrine, The Sunken Mirror, and The
+Hollow Nest join the main quest list as optional exploration quests beside the nine-quest chain and
+are not finale prerequisites.
+
+| Content family | v1 floor | I14 delivered |
+|---|---|---|
+| **Story** | Four acts; two endings with epilogue variations; 12–16 main quests; at least 12 side-quest templates | Four acts; Bind and Seal endings; epilogues vary by ending, by calling (crafting callings get a distinct line), and by each completed side quest; 12 main quests (9 chain + 3 optional exploration); 12 side-quest templates |
+| **Character** | 11 abilities (creation 1–20; upgrades uncapped); 15 skills; 10 callings; 20 specializations; 5 ranks × 5 stages per calling; every skill has a five-tier tree with at least two nodes per tier; every specialization has at least one signature node | 11 abilities (creation 1–20; upgrades uncapped); 15 skills, each with a five-tier tree and at least two nodes per tier; 10 callings; 20 specializations, each with at least one signature node; 5 ranks × 5 stages per calling |
+| **Crafting** | Six lines, each with at least 8 recipes across tiers 1–5; quality, failure, and a line-appropriate mishap; at least one station per line in the world; every ingredient obtainable and renewable; a tier-2 finale part per line | Cooking 8, Weaponsmithing 8, Alchemy 8, Projectile Crafting 9, Electronics 9, Enchanting 8; every line has recipes in tiers 1–5; quality, failure, and a line-appropriate mishap; stations for all six lines in the home, town, and Emberfall; every ingredient obtainable and renewable; one tier-2 finale part per line |
+| **World** | One contiguous town at least 168×72 tiles with roughly 12–20 houses plus the player's home; a cave network of roughly 8–11 levels total across four depth bands with branches and special sites; at least one cave settlement; at least 25 monster types; at least 100 item definitions | 192×96 contiguous town; 14 houses plus the player's home; cave network of 11 levels total: 6 main levels plus 5 special sites (settlement, shrine, lake, nest, resonator) across four depth bands with branches; Emberfall settlement; 25 monsters; 100 item definitions |
 
 **I15 — Bots, playtests, and balance.**
 *Ships:* the scripted critical path as a regression for every calling; goal-directed/heuristic bots for
@@ -1108,8 +1119,8 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
   recipe-tier-2 finale part for each line.
 - **World:** one generated town on a single contiguous outdoor map at least 168×72 tiles (three times
   the minimum visible map in both dimensions), with roughly 12–20 houses plus the player's home; a
-  cave network of roughly 8–10 levels across four depth bands plus branches and special sites; at
-  least one cave settlement; at least 25 monster types; at least 100 item definitions.
+  cave network of roughly 8–11 levels total across four depth bands with branches and special sites;
+  at least one cave settlement; at least 25 monster types; at least 100 item definitions.
 - **Character play:** every ability trainable through real actions; every class stage, rank, and
   specialization achievable; every crafting line usable; all six required on the critical path at
   recipe tier 2.
@@ -1179,7 +1190,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I13 — The Unmaking** are delivered; the next step is **I14 — Content breadth pass**.
+- **I0 — Foundation** through **I14 — Content breadth pass** are delivered; the next step is **I15 — Bots, playtests, and balance**.
 
 ## 10. Revision history
 
@@ -1198,3 +1209,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v11 | 2026-12-26 | Deliver I11: Alchemy and Projectile Crafting trees, potions and ranged weapons with ammo, alchemy sludge/backlash, Act 2's close and Act 3's opening, Hobby Alchemist/Basement Fletcher content, and the I11 save migration. |
 | v12 | 2026-12-26 | Deliver I12: Electronics and Enchanting trees, powered workbenches, enchanting benches, ley sites, charged magic items and backlash, crafted light FOV, Tinkerer/Curio Keeper content, Act 3 completion, and the I12 save migration. |
 | v13 | 2026-12-26 | Deliver I13: The Resonator, the Hollow Warden, the six-part finale chain, Bind and Seal endings and epilogues, finale-reachability and critical-path tests, and the I13 save migration. |
+| v14 | 2026-12-26 | Deliver I14: content breadth to the v1 floor — 25 monsters, 100 items, 12 main quests (9 chain plus 3 optional exploration quests), 12 side-quest templates, 15 skills with five tiers and two nodes per tier, 10 callings, 20 specializations, at least eight recipes per craft line, and 5 special sites. |

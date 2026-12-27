@@ -3,6 +3,10 @@ import { getItemDefinition } from "../../src/content/items";
 import { getNpcTemplate } from "../../src/content/npcs";
 import { MAIN_QUESTS } from "../../src/content/quests";
 import type { QuestDefinition } from "../../src/content/quests";
+import { CALLINGS } from "../../src/content/callings";
+import { LOOT_TABLES } from "../../src/content/loot";
+import { VENDORS } from "../../src/content/vendors";
+import { CRAFTING_RECIPES } from "../../src/content/recipes";
 import { createGame } from "../../src/engine/game";
 import {
   advanceQuests,
@@ -415,7 +419,22 @@ describe("I9 quests and Act 1", () => {
     for (const seed of [0, 7, 12345, 99999]) {
       const state = createGame(seed);
       const catalog = questCatalog(seed);
-      const starter = new Set(state.inventory.map((stack) => stack.id));
+      const obtainable = new Set<string>([
+        ...state.inventory.map((stack) => stack.id),
+        ...Object.values(state.equipment).flatMap((stack) => (stack ? [stack.id] : [])),
+        ...Object.values(CALLINGS).flatMap((calling) =>
+          calling.startingItems.map((item) => item.itemId),
+        ),
+        ...Object.values(LOOT_TABLES).flatMap((table) =>
+          table.entries.map((entry) => entry.itemId),
+        ),
+        ...Object.values(VENDORS).flatMap((vendor) => vendor.stock.map((entry) => entry.itemId)),
+        ...Object.values(CRAFTING_RECIPES).map((recipe) => recipe.output),
+        "iron_ore",
+        "wild_herbs",
+        "alchemy_sludge",
+        "grandmothers_notes",
+      ]);
 
       for (const id of [
         "ring_in_the_yard",
@@ -440,7 +459,7 @@ describe("I9 quests and Act 1", () => {
         for (const objective of definition.objectives) {
           if (objective.type === "deliver") {
             expect(objective.itemId).toBeDefined();
-            expect(starter.has(objective.itemId!)).toBe(true);
+            expect(obtainable.has(objective.itemId!)).toBe(true);
             expect(objective.npcId).toBeDefined();
             expect(getNpcTemplate(objective.npcId!)).toBeDefined();
           }

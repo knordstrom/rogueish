@@ -18,16 +18,7 @@ describe("I9 content validation", () => {
   });
 
   it("keeps NPC, dialogue, quest, and vendor references internally consistent", () => {
-    const questIds = new Set([
-      "ring_in_the_yard",
-      "first_crossing",
-      "side_fetch",
-      "side_deliver",
-      "side_hunt",
-      "side_visit",
-      "the_unmaking",
-      "face_the_warden",
-    ]);
+    const questIds = new Set(Object.keys(questCatalog(12345)));
 
     for (const id of NPC_IDS) {
       const template = NPC_TEMPLATES[id];
