@@ -192,6 +192,23 @@ describe("I9 quests and Act 1", () => {
     expect(questStatus(state, "current_falters")).toBe("completed");
     expect(state.act).toBe(3);
     expect(state.log.some((entry) => entry.message === "Act 3 begins.")).toBe(true);
+    expect(questStatus(state, "hold_the_line")).toBe("active");
+
+    state = advanceQuests(state, {
+      type: "craft",
+      skillId: "electronics",
+      recipeId: "signal_lantern",
+      itemTags: ["light", "device", "metal"],
+    });
+    state = advanceQuests(state, {
+      type: "craft",
+      skillId: "enchanting",
+      recipeId: "ward_charm",
+      itemTags: ["charm", "ward", "rune"],
+    });
+    expect(questStatus(state, "hold_the_line")).toBe("completed");
+    expect(state.act).toBe(4);
+    expect(state.log.some((entry) => entry.message.includes("Hollow Warden"))).toBe(true);
   });
 
   it("accepts and delivers a fetch quest exactly once and trains dialogue skills", () => {

@@ -12,6 +12,7 @@ export interface ItemStack {
   id: string;
   count: number;
   quality: ItemQuality;
+  charges?: number;
 }
 
 export type Equipment = Record<EquipSlot, ItemStack | null>;
@@ -201,6 +202,7 @@ export function createGroundItems(
           { id: "sinew", count: 2 },
           { id: "feathers", count: 2 },
           { id: "hardwood", count: 2 },
+          { id: "crystal_shard", count: 2 },
         ]
       : [];
   const cacheSize = Math.min(cache.length, candidates.length);

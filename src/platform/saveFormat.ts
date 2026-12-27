@@ -6,6 +6,7 @@ import {
   I7_SAVE_SCHEMA_VERSION,
   I9_SAVE_SCHEMA_VERSION,
   I10_SAVE_SCHEMA_VERSION,
+  I11_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -99,13 +100,23 @@ function isItemStack(value: unknown): value is ItemStack {
     return false;
   }
 
-  return (
-    isInteger(value.count) &&
-    value.count > 0 &&
-    typeof value.quality === "string" &&
-    QUALITIES.has(value.quality as ItemQuality) &&
-    getItemDefinition(value.id) !== undefined
-  );
+  const definition = getItemDefinition(value.id);
+
+  if (
+    definition === undefined ||
+    !isInteger(value.count) ||
+    value.count <= 0 ||
+    typeof value.quality !== "string" ||
+    !QUALITIES.has(value.quality as ItemQuality)
+  ) {
+    return false;
+  }
+
+  if (definition.charges === undefined) {
+    return value.charges === undefined;
+  }
+
+  return isInteger(value.charges) && value.charges >= 0 && value.charges <= definition.charges;
 }
 
 function isEquipment(value: unknown): value is Equipment {
@@ -1059,6 +1070,61 @@ function migrateToI11Game(game: Record<string, unknown>): Record<string, unknown
   };
 }
 
+function migrateToI12Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const completed =
+    isRecord(game.quests) && Array.isArray(game.quests.completed)
+      ? game.quests.completed.filter((entry): entry is string => typeof entry === "string")
+      : [];
+  const act = completed.includes("hold_the_line")
+    ? 4
+    : isInteger(game.act) && game.act >= 1 && game.act <= 4
+      ? game.act
+      : 1;
+  const known = new Set<string>(STARTING_RECIPE_IDS);
+
+  if (Array.isArray(game.knownRecipes)) {
+    for (const recipeId of game.knownRecipes) {
+      if (typeof recipeId === "string" && getRecipeDefinition(recipeId)) {
+        known.add(recipeId);
+      }
+    }
+  }
+
+  if (isRecord(game.character) && isRecord(game.character.skills)) {
+    for (const skill of Object.values(game.character.skills)) {
+      if (!isRecord(skill) || !isRecord(skill.picks)) {
+        continue;
+      }
+
+      const picked = [
+        ...(isRecord(skill.picks.regular) ? Object.values(skill.picks.regular) : []),
+        ...(Array.isArray(skill.picks.insight) ? skill.picks.insight : []),
+      ];
+
+      for (const nodeId of picked) {
+        if (typeof nodeId !== "string") {
+          continue;
+        }
+
+        for (const recipeId of getSkillNode(nodeId)?.recipes ?? []) {
+          known.add(recipeId);
+        }
+      }
+    }
+  }
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    act,
+    knownRecipes: [...known],
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -1096,6 +1162,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I9_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I10_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I11_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
       return reject("unsupported save schema version");
@@ -1189,6 +1256,20 @@ export function parseSave(value: unknown): SaveParseResult {
       }
 
       const migrated = migrateToI11Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= I11_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI12Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

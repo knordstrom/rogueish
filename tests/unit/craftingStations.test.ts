@@ -21,10 +21,14 @@ describe("crafting stations and resource nodes", () => {
     expect(town.filter((tile) => tile === "herbPatch").length).toBeGreaterThan(0);
     expect(town).toContain("alchemyBench");
     expect(town).toContain("fletchingBench");
+    expect(town).toContain("poweredWorkbench");
+    expect(town).toContain("enchantingBench");
     expect(home).toContain("kitchen");
     expect(home).toContain("garage");
     expect(home).toContain("alchemyBench");
     expect(home).toContain("fletchingBench");
+    expect(home).toContain("poweredWorkbench");
+    expect(home).toContain("enchantingBench");
 
     expect(settlement.tiles).toContain("kitchen");
     expect(settlement.tiles).toContain("campfire");
@@ -33,10 +37,12 @@ describe("crafting stations and resource nodes", () => {
     expect(settlement.tiles).toContain("oreVein");
     expect(settlement.tiles).toContain("caveLab");
     expect(settlement.tiles).toContain("workbench");
+    expect(settlement.tiles).toContain("leySite");
+    expect(settlement.tiles).toContain("poweredWorkbench");
 
     const cache = createGroundItems(settlement, 12345, "cave-settlement", "settlement");
     expect(cache.map((item) => item.stack.id)).toEqual(
-      expect.arrayContaining(["sinew", "feathers", "hardwood"]),
+      expect.arrayContaining(["sinew", "feathers", "hardwood", "crystal_shard"]),
     );
     expect(LOOT_TABLES.cave.entries.map((entry) => entry.itemId)).toEqual(
       expect.arrayContaining(["sinew", "feathers"]),

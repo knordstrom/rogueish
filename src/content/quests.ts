@@ -44,6 +44,7 @@ export interface QuestDefinition {
   objectives: QuestObjective[];
   reward: QuestReward;
   completionEffect?: "activatePortal";
+  completionText?: string;
   act?: number;
 }
 
@@ -189,6 +190,42 @@ export const MAIN_QUESTS: Record<string, QuestDefinition> = {
       coins: 25,
     },
     act: 3,
+  },
+  hold_the_line: {
+    id: "hold_the_line",
+    name: "Hold the Line",
+    summary:
+      "Outages sweep Millbrook while the caves flood. Build a device and a ward for the people on both sides, and learn who is pulling the Current away.",
+    hint: "Craft an electronics device and an enchanting ward.",
+    autoStart: true,
+    prerequisites: ["current_falters"],
+    objectives: [
+      {
+        id: "build_device",
+        text: "Craft an electronics device",
+        type: "craft",
+        count: 1,
+        skillId: "electronics",
+        itemTag: "device",
+      },
+      {
+        id: "make_ward",
+        text: "Craft an enchanting ward",
+        type: "craft",
+        count: 1,
+        skillId: "enchanting",
+        itemTag: "ward",
+      },
+    ],
+    reward: {
+      xpBand: "major",
+      itemId: "crystal_shard",
+      itemCount: 3,
+      coins: 40,
+    },
+    completionText:
+      "The Hollow Warden is drawing the Current into the Resonator below. Both worlds must be held while you go down.",
+    act: 4,
   },
   first_crossing: {
     id: "first_crossing",

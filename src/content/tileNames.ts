@@ -38,6 +38,9 @@ export const TILE_NAMES: Record<Tile, string> = {
   fletchingBench: "Fletching bench",
   caveLab: "Cave lab",
   workbench: "Workbench",
+  poweredWorkbench: "Powered workbench",
+  enchantingBench: "Enchanting bench",
+  leySite: "Ley site",
 };
 
 export function tileName(tile: Tile): string {

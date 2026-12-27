@@ -34,6 +34,8 @@ export const VENDORS: Record<string, VendorDefinition> = {
       { itemId: "empty_bottle", stock: 4 },
       { itemId: "copper_wire", stock: 3 },
       { itemId: "scrap_metal", stock: 3 },
+      { itemId: "electronics_kit", stock: 1 },
+      { itemId: "enchanting_kit", stock: 1 },
       { itemId: "throwing_stone", stock: 8 },
       { itemId: "hand_drum", stock: 1 },
       { itemId: "lucky_coin", stock: 1 },

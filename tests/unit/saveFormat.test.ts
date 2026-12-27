@@ -7,6 +7,7 @@ import {
   I7_SAVE_SCHEMA_VERSION,
   I9_SAVE_SCHEMA_VERSION,
   I10_SAVE_SCHEMA_VERSION,
+  I11_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -348,6 +349,70 @@ describe("save format", () => {
     }
   });
 
+  it("migrates an I11 save, preserving charges and deriving Act 4", () => {
+    let game = createGame(12345);
+    game = moveGame(game, 0, 1);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    legacyGame.act = 3;
+    legacyGame.quests = {
+      accepted: {},
+      completed: [
+        "ring_in_the_yard",
+        "first_crossing",
+        "emberfall",
+        "current_falters",
+        "hold_the_line",
+      ],
+      tracked: null,
+    };
+    legacyGame.inventory = [{ id: "ward_charm", count: 1, quality: "plain", charges: 2 }];
+    legacyGame.knownRecipes = [
+      "warm_ration",
+      "mushroom_skillet",
+      "ash_club",
+      "iron_knife",
+      "healing_tonic",
+      "steadying_tonic",
+      "short_bow",
+      "wooden_arrows",
+    ];
+    const character = legacyGame.character as {
+      skills: Record<
+        string,
+        {
+          level: number;
+          picks: { regular: Record<string, string>; insight: string[] };
+        }
+      >;
+    };
+    character.skills.electronics!.level = 4;
+    character.skills.electronics!.picks.regular["1"] = "electronics-t1a";
+    character.skills.electronics!.picks.regular["2"] = "electronics-t2a";
+
+    const result = parseSave({
+      schemaVersion: I11_SAVE_SCHEMA_VERSION,
+      generatorVersion: 9,
+      contentVersion: 10,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.act).toBe(4);
+      expect(result.save.game.inventory[0]?.charges).toBe(2);
+      expect(result.save.game.knownRecipes).toEqual(
+        expect.arrayContaining([
+          "signal_lantern",
+          "power_cell",
+          "rune_shard",
+          "ward_charm",
+          "spark_core",
+        ]),
+      );
+    }
+  });
+
   it("migrates an I10 save, adding act and resistance and backfilling I11 recipes", () => {
     let game = createGame(12345);
     game = moveGame(game, 0, 1);
@@ -438,6 +503,10 @@ describe("save format", () => {
         "steadying_tonic",
         "short_bow",
         "wooden_arrows",
+        "signal_lantern",
+        "power_cell",
+        "rune_shard",
+        "ward_charm",
         "hearth_feast",
         "herbal_tea",
       ]);
@@ -492,8 +561,9 @@ describe("save format", () => {
       satiety: 42,
       wellFedTurns: 4,
       resistanceTurns: 6,
-      act: 3,
+      act: 4,
       knownRecipes: [...game.knownRecipes, "hearth_feast"],
+      inventory: [...game.inventory, { id: "ward_charm", count: 1, quality: "plain", charges: 2 }],
       nodeHarvests: { "town:20,46": 2 },
     };
     const parsed = parseSave(clone(createSave(game)));
@@ -503,7 +573,10 @@ describe("save format", () => {
       expect(parsed.save.game.satiety).toBe(42);
       expect(parsed.save.game.wellFedTurns).toBe(4);
       expect(parsed.save.game.resistanceTurns).toBe(6);
-      expect(parsed.save.game.act).toBe(3);
+      expect(parsed.save.game.act).toBe(4);
+      expect(parsed.save.game.inventory.find((stack) => stack.id === "ward_charm")?.charges).toBe(
+        2,
+      );
       expect(parsed.save.game.knownRecipes).toContain("hearth_feast");
       expect(parsed.save.game.nodeHarvests).toEqual({ "town:20,46": 2 });
     }
@@ -515,6 +588,13 @@ describe("save format", () => {
       { resistanceTurns: -1 },
       { act: 0 },
       { act: 5 },
+      {
+        inventory: [{ id: "ward_charm", count: 1, quality: "plain" as const, charges: -1 }],
+      },
+      { inventory: [{ id: "ward_charm", count: 1, quality: "plain" as const }] },
+      {
+        inventory: [{ id: "ward_charm", count: 1, quality: "plain" as const, charges: 4 }],
+      },
       { knownRecipes: ["not-a-recipe"] },
       { nodeHarvests: { "town:20,46": -1 } },
     ]) {

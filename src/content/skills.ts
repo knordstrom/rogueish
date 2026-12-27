@@ -119,6 +119,20 @@ const ACTION_NODE_TITLES: Partial<Record<SkillId, ReadonlyArray<readonly [string
     ["Fine Yew", "Counterweight"],
     ["Masterwork", "Signature"],
   ],
+  electronics: [
+    ["Scrapwork", "Current"],
+    ["Power Cells", "Signals"],
+    ["Devices", "Mechanisms"],
+    ["Arc Arms", "Resonance"],
+    ["Resonant Works", "Signature"],
+  ],
+  enchanting: [
+    ["Runes", "Charms"],
+    ["Wards", "Wands"],
+    ["Bags", "Boundaries"],
+    ["Greater Works", "Sigils"],
+    ["Resonant Art", "Signature"],
+  ],
 };
 
 function makeTree(
@@ -200,9 +214,28 @@ export const SKILLS: Record<SkillId, SkillInfo> = {
     "electronics",
     "Electronics",
     "crafting",
-    "Electronics actions arrive in I12.",
+    "Build lights, sensors, shock weapons, and power cells at a powered workbench.",
+    undefined,
+    {
+      2: ["spark_core", "shock_baton"],
+      3: ["motion_sensor", "powered_crank", "field_repair_kit"],
+      4: ["arc_maul"],
+      5: ["resonant_core"],
+    },
   ),
-  enchanting: skill("enchanting", "Enchanting", "crafting", "Enchanting actions arrive in I12."),
+  enchanting: skill(
+    "enchanting",
+    "Enchanting",
+    "crafting",
+    "Make charms, wands, wards, and bags at an enchanting bench or a cave ley site.",
+    undefined,
+    {
+      2: ["rune_ward", "healing_wand"],
+      3: ["trail_bag", "greater_ward"],
+      4: ["rune_wand"],
+      5: ["resonant_sigil"],
+    },
+  ),
   weaponsmithing: skill(
     "weaponsmithing",
     "Weaponsmithing",

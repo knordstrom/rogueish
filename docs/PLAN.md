@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v11, 2026-12-26
+**Status:** v12, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1001,6 +1001,16 @@ recipe-tier-2 finale parts, and their content is reachable in both worlds.
 *Evidence:* device/charge/effect tests, enchantment/backlash, FOV, cross-line recipes, calling
 content, content validation, save; Playwright craft and use a device.
 
+I12 ships powered workbenches, an enchanting bench, cave ley sites, and portable electronics and
+enchanting kits. Signal lanterns raise the equipped light radius and the visible FOV; charms and wands
+carry per-stack charges, spend them on invoke, can backlash, and can be recharged with a field repair
+kit. Tinkerer and Curio Keeper have kits and signatures. After **The Failing Current**, **Hold the
+Line** asks for an electronics device and an enchanting ward; completing it reveals the Hollow
+Warden's connection to the Resonator and begins Act 4. I12 tells the town outages and cave floods
+through that quest; dedicated global hazard tiles and defense mechanics remain future work. Sensors
+and powered mechanisms are craftable parts for this line, shock weapons use their weapon damage, and
+charges stand in for separate cooldowns.
+
 ### Phase D — The story and release (I13–I16)
 
 **I13 — The Unmaking (Act 4, finale, endings).**
@@ -1162,7 +1172,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I11 — Alchemy and projectile weapons** are delivered; the next step is **I12 — Electronics and enchantment**.
+- **I0 — Foundation** through **I12 — Electronics and enchantment** are delivered; the next step is **I13 — The Unmaking**.
 
 ## 10. Revision history
 
@@ -1179,3 +1189,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v9 | 2026-12-26 | Add I9.6: a bottom-right toggleable panel listing the actions available now and letting the player take them. |
 | v10 | 2026-12-26 | Deliver I10: the crafting framework, Cooking and Weaponsmithing trees and recipes, stations and resource nodes, hunger and satiety, Emberfall and its food and forge quests, the Hearth Cook and Garage Smith callings, and the I10 save migration. |
 | v11 | 2026-12-26 | Deliver I11: Alchemy and Projectile Crafting trees, potions and ranged weapons with ammo, alchemy sludge/backlash, Act 2's close and Act 3's opening, Hobby Alchemist/Basement Fletcher content, and the I11 save migration. |
+| v12 | 2026-12-26 | Deliver I12: Electronics and Enchanting trees, powered workbenches, enchanting benches, ley sites, charged magic items and backlash, crafted light FOV, Tinkerer/Curio Keeper content, Act 3 completion, and the I12 save migration. |

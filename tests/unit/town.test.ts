@@ -246,8 +246,8 @@ describe("town generation", () => {
   });
 
   it("produces stable golden-seed fingerprints", () => {
-    expect(fingerprintWorld(generateWorld(12345))).toBe("bf98a2ac");
-    expect(fingerprintWorld(generateWorld(7))).toBe("df9747b6");
+    expect(fingerprintWorld(generateWorld(12345))).toBe("0bc6f700");
+    expect(fingerprintWorld(generateWorld(7))).toBe("df5086b6");
   });
 
   it("keeps every generated town connected and navigable across many seeds", () => {

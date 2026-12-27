@@ -371,6 +371,10 @@ export function completeQuest(state: GameState, questId: string): GameState {
     messages.push("The ring in the yard hums to life.");
   }
 
+  if (definition.completionText) {
+    messages.push(definition.completionText);
+  }
+
   if (definition.act !== undefined && definition.act > state.act) {
     messages.push(`Act ${definition.act} begins.`);
   }

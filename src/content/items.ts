@@ -37,7 +37,18 @@ export type ItemTag =
   | "healing"
   | "buff"
   | "resistance"
-  | "utility";
+  | "utility"
+  | "device"
+  | "component"
+  | "power"
+  | "sensor"
+  | "shock"
+  | "crystal"
+  | "rune"
+  | "ward"
+  | "wand"
+  | "bag"
+  | "conduit";
 
 export interface ItemDefinition {
   id: string;
@@ -49,7 +60,7 @@ export interface ItemDefinition {
   stackable: boolean;
   slot?: EquipSlot;
   lightRadius?: number;
-  use?: "equip" | "eat" | "perform" | "drink";
+  use?: "equip" | "eat" | "perform" | "drink" | "invoke";
   damage?: number;
   thrownDamage?: number;
   defense?: number;
@@ -60,6 +71,11 @@ export interface ItemDefinition {
   ammoTag?: ItemTag;
   wellFedTurns?: number;
   resistanceTurns?: number;
+  charges?: number;
+  backlashChance?: number;
+  backlashDamage?: number;
+  carryBonus?: number;
+  recharge?: boolean;
 }
 
 export const ITEMS = {
@@ -764,6 +780,234 @@ export const ITEMS = {
     weight: 0.2,
     value: 25,
     stackable: true,
+  },
+  electronics_kit: {
+    id: "electronics_kit",
+    name: "Electronics kit",
+    description: "A soldering iron, a coil of wire, and a multimeter that mostly works.",
+    tags: ["tool", "metal"],
+    weight: 1.5,
+    value: 18,
+    stackable: false,
+  },
+  enchanting_kit: {
+    id: "enchanting_kit",
+    name: "Enchanting kit",
+    description: "A set of blank conduits, measuring pins, and a quiet place to work.",
+    tags: ["tool", "conduit"],
+    weight: 1.5,
+    value: 20,
+    stackable: false,
+  },
+  crystal_shard: {
+    id: "crystal_shard",
+    name: "Crystal shard",
+    description: "A humming crystal splinter that lights the cave around it like a held note.",
+    tags: ["material", "crystal", "reagent"],
+    weight: 0.2,
+    value: 5,
+    stackable: true,
+    thrownDamage: 2,
+  },
+  signal_lantern: {
+    id: "signal_lantern",
+    name: "Signal lantern",
+    description:
+      "A repurposed lantern with a crystal core. It throws a wide, steady circle of light.",
+    tags: ["light", "device", "metal"],
+    weight: 0.8,
+    value: 45,
+    stackable: false,
+    slot: "light",
+    lightRadius: 11,
+    use: "equip",
+  },
+  power_cell: {
+    id: "power_cell",
+    name: "Power cell",
+    description: "A squat metal cell with a charge enough for a small device.",
+    tags: ["component", "power", "metal"],
+    weight: 0.3,
+    value: 8,
+    stackable: true,
+  },
+  spark_core: {
+    id: "spark_core",
+    name: "Spark core",
+    description: "A crystal core wrapped in copper. It ticks faintly when the light falls on it.",
+    tags: ["component", "device", "power", "finale"],
+    weight: 0.5,
+    value: 30,
+    stackable: true,
+  },
+  shock_baton: {
+    id: "shock_baton",
+    name: "Shock baton",
+    description: "A short iron baton with a crystal contact at the tip.",
+    tags: ["weapon", "shock", "metal", "device"],
+    weight: 1.5,
+    value: 30,
+    stackable: false,
+    slot: "weapon",
+    damage: 6,
+  },
+  motion_sensor: {
+    id: "motion_sensor",
+    name: "Motion sensor",
+    description: "A small lens and a tuning fork that twitches when something moves nearby.",
+    tags: ["device", "sensor", "metal"],
+    weight: 0.5,
+    value: 22,
+    stackable: false,
+  },
+  powered_crank: {
+    id: "powered_crank",
+    name: "Powered crank",
+    description: "A hand crank and gear assembly with a cell socket.",
+    tags: ["component", "device", "power", "metal"],
+    weight: 1,
+    value: 20,
+    stackable: true,
+  },
+  arc_maul: {
+    id: "arc_maul",
+    name: "Arc maul",
+    description: "A heavy maul with a crystal-bright arc along its head.",
+    tags: ["weapon", "shock", "metal", "device"],
+    weight: 4,
+    value: 55,
+    stackable: false,
+    slot: "weapon",
+    damage: 9,
+  },
+  field_repair_kit: {
+    id: "field_repair_kit",
+    name: "Field repair kit",
+    description:
+      "A compact kit of contacts, solder, and a spare cell that can restore spent charges.",
+    tags: ["tool", "device", "power", "metal"],
+    weight: 0.8,
+    value: 36,
+    stackable: false,
+    use: "invoke",
+    charges: 1,
+    recharge: true,
+  },
+  resonant_core: {
+    id: "resonant_core",
+    name: "Resonant core",
+    description: "A latticed core that answers any nearby Current with a low, steady hum.",
+    tags: ["component", "device", "power", "metal"],
+    weight: 1,
+    value: 60,
+    stackable: true,
+  },
+  rune_shard: {
+    id: "rune_shard",
+    name: "Rune shard",
+    description: "A crystal splinter scored with a careful, repeating mark.",
+    tags: ["material", "rune", "crystal"],
+    weight: 0.2,
+    value: 7,
+    stackable: true,
+  },
+  ward_charm: {
+    id: "ward_charm",
+    name: "Ward charm",
+    description: "A copper-wrapped charm that holds three soft, warding charges.",
+    tags: ["charm", "ward", "rune"],
+    weight: 0.2,
+    value: 24,
+    stackable: false,
+    slot: "charm",
+    use: "invoke",
+    charges: 3,
+    resistanceTurns: 20,
+    backlashChance: 0.25,
+    backlashDamage: 2,
+  },
+  rune_ward: {
+    id: "rune_ward",
+    name: "Rune ward",
+    description:
+      "A finished ward-plate, scored and sealed. It hums when the Current passes through.",
+    tags: ["material", "ward", "finale"],
+    weight: 0.4,
+    value: 32,
+    stackable: true,
+  },
+  healing_wand: {
+    id: "healing_wand",
+    name: "Healing wand",
+    description:
+      "A rune-carved wand that warms in the hand and closes a wound with a pulse of light.",
+    tags: ["wand", "healing", "rune"],
+    weight: 0.3,
+    value: 34,
+    stackable: false,
+    use: "invoke",
+    charges: 2,
+    heal: 14,
+    backlashChance: 0.2,
+    backlashDamage: 2,
+  },
+  trail_bag: {
+    id: "trail_bag",
+    name: "Trail bag",
+    description: "A rune-stitched bag that seems to carry more than its size promises.",
+    tags: ["bag", "charm", "cloth", "rune"],
+    weight: 0.5,
+    value: 28,
+    stackable: false,
+    slot: "charm",
+    use: "equip",
+    carryBonus: 3,
+  },
+  greater_ward: {
+    id: "greater_ward",
+    name: "Greater ward",
+    description: "A layered charm with four strong charges of protection.",
+    tags: ["charm", "ward", "rune"],
+    weight: 0.2,
+    value: 44,
+    stackable: false,
+    slot: "charm",
+    use: "invoke",
+    charges: 4,
+    resistanceTurns: 40,
+    backlashChance: 0.2,
+    backlashDamage: 2,
+  },
+  rune_wand: {
+    id: "rune_wand",
+    name: "Rune wand",
+    description: "A polished wand with a steady crystal tip and a deeper reserve.",
+    tags: ["wand", "healing", "rune"],
+    weight: 0.3,
+    value: 46,
+    stackable: false,
+    use: "invoke",
+    charges: 3,
+    heal: 20,
+    backlashChance: 0.2,
+    backlashDamage: 2,
+  },
+  resonant_sigil: {
+    id: "resonant_sigil",
+    name: "Resonant sigil",
+    description: "A master-cut sigil that steadies body and ward together.",
+    tags: ["charm", "ward", "rune"],
+    weight: 0.3,
+    value: 70,
+    stackable: false,
+    slot: "charm",
+    use: "invoke",
+    charges: 3,
+    resistanceTurns: 30,
+    wellFedTurns: 30,
+    heal: 10,
+    backlashChance: 0.15,
+    backlashDamage: 2,
   },
   grandmothers_notes: {
     id: "grandmothers_notes",

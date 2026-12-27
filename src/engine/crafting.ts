@@ -20,6 +20,8 @@ const PORTABLE_KITS: Record<CraftingSkillId, string> = {
   weaponsmithing: "forge_kit",
   alchemy: "alembic_kit",
   projectile_crafting: "fletching_kit",
+  electronics: "electronics_kit",
+  enchanting: "enchanting_kit",
 };
 
 const STATION_TILES: Record<CraftStation, readonly Tile[]> = {
@@ -31,6 +33,9 @@ const STATION_TILES: Record<CraftStation, readonly Tile[]> = {
   fletchingBench: ["fletchingBench"],
   caveLab: ["caveLab"],
   workbench: ["workbench"],
+  poweredWorkbench: ["poweredWorkbench"],
+  enchantingBench: ["enchantingBench"],
+  leySite: ["leySite"],
 };
 
 export interface RecipeInputStatus {
