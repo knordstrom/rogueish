@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { NewGameWizard } from "../../src/components/NewGameWizard";
 import { validateCreation } from "../../src/engine/creation";
+import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 describe("new game wizard", () => {
   it("validates the name, spends the full pool, reviews, and creates the character", async () => {
@@ -66,5 +67,48 @@ describe("new game wizard", () => {
     expect(screen.getByRole("textbox", { name: "Character name" })).toHaveValue("Tester");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("moves focus inside, traps it, cancels with Escape, and returns it to the opener", async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    const Harness = createDialogHarness((close) => (
+      <NewGameWizard
+        onCreate={vi.fn()}
+        onCancel={() => {
+          onCancel();
+          close();
+        }}
+      />
+    ));
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "New game" });
+    const name = within(dialog).getByRole("textbox", { name: "Character name" });
+
+    expect(name).toHaveFocus();
+    await user.type(name, "Tester");
+    await expectDialogFocusTrap(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "New game" })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("recovers focus inside the wizard when Back removes the focused button", async () => {
+    const user = userEvent.setup();
+    render(<NewGameWizard onCreate={vi.fn()} onCancel={vi.fn()} />);
+
+    await user.type(screen.getByRole("textbox", { name: "Character name" }), "Tester");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Character name" })).toHaveFocus(),
+    );
   });
 });

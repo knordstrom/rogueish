@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GameLimits, LeaseInfo, SlotSummary } from "@rogueish/shared";
 import { GamesScreen } from "../../src/components/GamesScreen";
 import type { RemoteSaveStatus } from "../../src/platform/RemoteSaveController";
+import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 const baseSlot: SlotSummary = {
   id: "slot",
@@ -153,6 +154,92 @@ describe("GamesScreen", () => {
     expect(handlers.onPark).toHaveBeenCalledOnce();
     expect(handlers.onDelete).toHaveBeenCalledWith("active");
     expect(handlers.onPlay).toHaveBeenCalledWith("foreign", true);
+  });
+});
+
+describe("GamesScreen focus management", () => {
+  function renderDialogHarness(busy = false) {
+    const handlers = callbacks();
+    const Harness = createDialogHarness((close) => (
+      <GamesScreen
+        slots={[]}
+        lease={null}
+        limits={limits}
+        activeSlotId={null}
+        currentClientInstanceId="tab-mine"
+        playerKey="recovery-code"
+        status={"saved" satisfies RemoteSaveStatus}
+        busy={busy}
+        error={null}
+        legacyImportAvailable={false}
+        {...handlers}
+        onClose={() => {
+          handlers.onClose();
+          close();
+        }}
+      />
+    ));
+    return { Harness, handlers };
+  }
+
+  it("moves focus inside, traps it, closes with Escape, and returns it to the opener", async () => {
+    const user = userEvent.setup();
+    const { Harness, handlers } = renderDialogHarness();
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Games" });
+
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+    await expectDialogFocusTrap(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(handlers.onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("moves focus off the Close button when it becomes disabled", async () => {
+    const props = {
+      slots: [],
+      lease: null,
+      limits,
+      activeSlotId: null,
+      currentClientInstanceId: "tab-mine",
+      playerKey: "recovery-code",
+      status: "saved" as RemoteSaveStatus,
+      error: null,
+      legacyImportAvailable: false,
+      ...callbacks(),
+    };
+    const { rerender } = render(<GamesScreen {...props} busy={false} />);
+
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+
+    rerender(<GamesScreen {...props} busy />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Copy recovery code" })).toHaveFocus(),
+    );
+  });
+
+  it("ignores Escape while busy and focuses the first enabled control", async () => {
+    const user = userEvent.setup();
+    const { Harness, handlers } = renderDialogHarness(true);
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Games" });
+
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Copy recovery code" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(handlers.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
   });
 });
 

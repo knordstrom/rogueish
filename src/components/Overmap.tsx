@@ -1,6 +1,7 @@
 import type { GameState } from "../engine/game";
 import type { AreaKind } from "../engine/tiles";
 import type { SpecialSite } from "../engine/cave";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type OvermapProps = {
   game: GameState;
@@ -23,20 +24,29 @@ const SITE_LABELS: Record<SpecialSite, string> = {
 
 export function Overmap({ game, onClose }: OvermapProps) {
   const sites = game.visited.map((id) => ({ id, area: game.areas[id]! }));
+  const dialogRef = useDialogFocus<HTMLDivElement>({ onEscape: onClose });
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="overmap-title">
+    <div
+      ref={dialogRef}
+      className="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="overmap-title"
+      aria-describedby="overmap-description"
+      tabIndex={-1}
+    >
       <div className="overlay-panel">
         <header className="overlay-header">
           <div>
             <p className="overlay-kicker">Discovered sites</p>
             <h2 id="overmap-title">Overmap</h2>
           </div>
-          <button type="button" className="overlay-close" onClick={onClose} autoFocus>
+          <button type="button" className="overlay-close" onClick={onClose}>
             Close
           </button>
         </header>
-        <p className="overlay-copy">
+        <p id="overmap-description" className="overlay-copy">
           The places you have found so far and the connections you have walked between them.
         </p>
         <ul className="site-list">

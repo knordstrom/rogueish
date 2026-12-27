@@ -13,6 +13,7 @@ import {
   validateCharacterName,
 } from "../engine/creation";
 import type { CharacterCreationInput } from "../engine/creation";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type NewGameWizardProps = {
   onCreate: (creation: CharacterCreationInput) => void;
@@ -30,7 +31,12 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
   const [name, setName] = useState("");
   const [calling, setCalling] = useState<CallingId | null>(null);
   const [abilities, setAbilities] = useState<Record<AbilityId, number> | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    initialFocusSelector: "#wizard-name",
+    onEscape: onCancel,
+  });
   const nameValidation = validateCharacterName(name);
+  const nameError = name.length > 0 && !nameValidation.ok;
   const remaining = useMemo(() => {
     if (!calling || !abilities) {
       return 0;
@@ -126,17 +132,20 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
 
   return (
     <div
+      ref={dialogRef}
       className="overlay wizard-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wizard-heading"
+      aria-describedby="wizard-description"
+      tabIndex={-1}
     >
       <div className="overlay-panel wizard-panel">
         <header className="overlay-header">
           <div>
             <p className="overlay-kicker">Step {step} of 4</p>
             <h2 id="wizard-heading">New game</h2>
-            <p className="overlay-copy">
+            <p id="wizard-description" className="overlay-copy">
               Name your character, choose a calling, and spend creation points before the first
               turn.
             </p>
@@ -157,15 +166,18 @@ export function NewGameWizard({ onCreate, onCancel }: NewGameWizardProps) {
               className="wizard-input"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              autoFocus
+              aria-describedby={
+                nameError ? "wizard-name-hint wizard-name-error" : "wizard-name-hint"
+              }
+              aria-invalid={nameError}
               maxLength={40}
               placeholder="Wanderer"
             />
-            <p className="wizard-hint">
+            <p id="wizard-name-hint" className="wizard-hint">
               Up to 32 letters, numbers, spaces, apostrophes, periods, underscores, or hyphens.
             </p>
-            {name.length > 0 && !nameValidation.ok ? (
-              <p className="wizard-error" role="alert">
+            {nameError ? (
+              <p id="wizard-name-error" className="wizard-error" role="alert">
                 {nameValidation.error}
               </p>
             ) : null}

@@ -137,26 +137,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (wizardOpen) {
-          setWizardOpen(false);
-          return;
-        }
-
-        if (skillTreeSkill !== null) {
-          setSkillTreeSkill(null);
-          return;
-        }
-
-        if (dialogueOpen) {
-          runCommand({ type: "closeDialogue" });
-          return;
-        }
-
-        if (vendorOpen) {
-          runCommand({ type: "closeVendor" });
-          return;
-        }
-
+        // Dialogs own their Escape handling through useDialogFocus. These are the non-modal
+        // panels that still use the app-level shortcut.
         if (legendOpen) {
           setLegendOpen(false);
           return;
@@ -168,15 +150,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           return;
         }
 
-        if (overmapOpen) {
-          setOvermapOpen(false);
-          return;
-        }
-
-        if (sync && remoteState.gamesOpen && !remoteState.busy) {
-          controller.closeGames();
-          return;
-        }
+        return;
       }
 
       if (overmapOpen) {
@@ -272,21 +246,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    blocked,
-    controller,
-    dialogueOpen,
-    legendOpen,
-    actionsOpen,
-    overmapOpen,
-    remoteState.busy,
-    remoteState.gamesOpen,
-    runCommand,
-    skillTreeSkill,
-    sync,
-    vendorOpen,
-    wizardOpen,
-  ]);
+  }, [actionsOpen, blocked, controller, legendOpen, overmapOpen, runCommand, sync]);
 
   useEffect(() => {
     if (!game) {
@@ -369,7 +329,6 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         syncStatus={syncStatus}
         paused={remotePaused}
         busy={sync && (remoteState.busy || remoteState.status === "connecting")}
-        inert={dialogueOpen || vendorOpen}
         newGameDisabled={
           sync &&
           (!remoteState.connected ||
@@ -391,7 +350,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           }}
         />
       ) : null}
-      <main className="workspace" inert={dialogueOpen || vendorOpen ? true : undefined}>
+      <main className="workspace">
         <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={setSkillTreeSkill} />
         <MapPane footer={game ? <SiteMessage game={game} /> : undefined}>
           <GameCanvas state={game} onViewChange={setMapView} />

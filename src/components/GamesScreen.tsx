@@ -3,6 +3,7 @@ import type { GameLimits, LeaseInfo, SlotSummary } from "@rogueish/shared";
 import { ADVANCEMENT } from "../content/advancement";
 import { CALLINGS } from "../content/callings";
 import type { RemoteSaveStatus } from "../platform/RemoteSaveController";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type GamesScreenProps = {
   slots: SlotSummary[];
@@ -57,6 +58,9 @@ export function GamesScreen({
 }: GamesScreenProps) {
   const [code, setCode] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    onEscape: busy ? undefined : onClose,
+  });
 
   const copyRecoveryCode = async () => {
     try {
@@ -68,7 +72,15 @@ export function GamesScreen({
   };
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="games-title">
+    <div
+      ref={dialogRef}
+      className="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="games-title"
+      aria-describedby="games-description"
+      tabIndex={-1}
+    >
       <div className="overlay-panel">
         <header className="overlay-header">
           <div>
@@ -79,7 +91,7 @@ export function GamesScreen({
             Close
           </button>
         </header>
-        <p className="overlay-copy">
+        <p id="games-description" className="overlay-copy">
           Every run is saved to its own slot. Only one slot per player is being played at a time,
           and the current slot has to be parked or saved before another one can take its place.
         </p>

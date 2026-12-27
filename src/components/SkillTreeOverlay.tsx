@@ -6,6 +6,7 @@ import { effectiveSkillCheckBonus } from "../engine/classes";
 import { canChooseSkillNode, nextSkillLevelCost, regularPickTiers } from "../engine/skills";
 import type { Command } from "../engine/commands";
 import type { GameState } from "../engine/game";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type SkillTreeOverlayProps = {
   game: GameState;
@@ -51,6 +52,10 @@ function pickStatus(game: GameState, skillId: SkillId, node: SkillNode): string 
 export function SkillTreeOverlay({ game, skillId, onCommand, onClose }: SkillTreeOverlayProps) {
   const info = getSkillInfo(skillId);
   const skill = game.character.skills[skillId];
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    active: Boolean(info && skill),
+    onEscape: onClose,
+  });
 
   if (!info || !skill) {
     return null;
@@ -62,17 +67,22 @@ export function SkillTreeOverlay({ game, skillId, onCommand, onClose }: SkillTre
 
   return (
     <div
+      ref={dialogRef}
       className="overlay skill-tree-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="skill-tree-heading"
+      aria-describedby="skill-tree-description"
+      tabIndex={-1}
     >
       <div className="overlay-panel skill-tree-panel">
         <header className="overlay-header">
           <div>
             <p className="overlay-kicker">Skill tree</p>
             <h2 id="skill-tree-heading">{info.name}</h2>
-            <p className="overlay-copy">{info.hint}</p>
+            <p id="skill-tree-description" className="overlay-copy">
+              {info.hint}
+            </p>
           </div>
           <button type="button" className="overlay-close" onClick={onClose}>
             Close

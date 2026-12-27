@@ -2,6 +2,7 @@ import { getNpcTemplate, npcRoleName } from "../content/npcs";
 import type { Command } from "../engine/commands";
 import { dialogueNode } from "../engine/dialogue";
 import type { GameState } from "../engine/game";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type DialogueOverlayProps = {
   game: GameState;
@@ -29,6 +30,10 @@ function findNpc(game: GameState, npcId: string) {
 
 export function DialogueOverlay({ game, onCommand, onClose }: DialogueOverlayProps) {
   const node = dialogueNode(game);
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    active: node !== null,
+    onEscape: onClose,
+  });
 
   if (!node) {
     return null;
@@ -43,10 +48,13 @@ export function DialogueOverlay({ game, onCommand, onClose }: DialogueOverlayPro
 
   return (
     <div
+      ref={dialogRef}
       className="overlay dialogue-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dialogue-heading"
+      aria-describedby="dialogue-text"
+      tabIndex={-1}
     >
       <div className="overlay-panel dialogue-panel">
         <header className="overlay-header">
@@ -54,7 +62,7 @@ export function DialogueOverlay({ game, onCommand, onClose }: DialogueOverlayPro
             <p className="overlay-kicker">{role}</p>
             <h2 id="dialogue-heading">Talk to {name}</h2>
           </div>
-          <button type="button" className="overlay-close" onClick={onClose} autoFocus>
+          <button type="button" className="overlay-close" onClick={onClose}>
             Close
           </button>
         </header>
@@ -73,10 +81,12 @@ export function DialogueOverlay({ game, onCommand, onClose }: DialogueOverlayPro
           </div>
         </div>
 
-        <p className="dialogue-text">{node.text}</p>
+        <p id="dialogue-text" className="dialogue-text">
+          {node.text}
+        </p>
 
         {node.choices.length > 0 ? (
-          <div className="dialogue-choices">
+          <div className="dialogue-choices" role="group" aria-label="Dialogue choices">
             {node.choices.map((choice) => (
               <button
                 key={choice.id}

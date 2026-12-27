@@ -39,7 +39,9 @@ function setupServer(): {
 
 async function renderConnected(api: RemoteApi) {
   const result = render(<App createSeed={() => 12345} api={api} />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "New game" })).toBeEnabled());
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "New game", hidden: true })).toBeEnabled(),
+  );
   return result;
 }
 
@@ -102,6 +104,49 @@ describe("App save service", () => {
       level: 1,
       act: 1,
     });
+  });
+
+  it("isolates the Games dialog while the wizard is open and restores it on cancel", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    const topbar = screen.getByRole("banner");
+    await user.click(screen.getByTestId("games-button"));
+    const games = screen.getByRole("dialog", { name: "Games" });
+    expect(topbar).toHaveAttribute("inert");
+    expect(topbar).toHaveAttribute("aria-hidden", "true");
+
+    const newGameButton = within(games).getByRole("button", { name: "New game" });
+    await user.click(newGameButton);
+    const wizard = await screen.findByRole("dialog", { name: "New game" });
+
+    expect(games).toHaveAttribute("inert");
+    expect(games).toHaveAttribute("aria-hidden", "true");
+    expect(wizard).not.toHaveAttribute("aria-hidden");
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New game" })).not.toBeInTheDocument(),
+    );
+    expect(games).not.toHaveAttribute("inert");
+    expect(games).not.toHaveAttribute("aria-hidden");
+    expect(newGameButton).toHaveFocus();
+    expect(topbar).toHaveAttribute("inert");
+    expect(topbar).toHaveAttribute("aria-hidden", "true");
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument(),
+    );
+    expect(topbar).not.toHaveAttribute("inert");
+    expect(topbar).not.toHaveAttribute("aria-hidden");
+    expect(screen.getByTestId("games-button")).toHaveFocus();
   });
 
   it("creates a server run, saves on demand, copies the code, and parks, plays, and deletes it", async () => {
@@ -265,6 +310,9 @@ describe("App save service", () => {
 
     await user.click(screen.getByTestId("games-button"));
     expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument(),

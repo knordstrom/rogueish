@@ -104,6 +104,30 @@ describe("App shell", () => {
     expect(screen.queryByRole("dialog", { name: "Overmap" })).not.toBeInTheDocument();
   });
 
+  it("blocks movement while the new-game wizard is open and returns focus on Escape", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    const newGameButton = screen.getByRole("button", { name: "New game" });
+    await user.click(newGameButton);
+    const dialog = screen.getByRole("dialog", { name: "New game" });
+    const name = within(dialog).getByRole("textbox", { name: "Character name" });
+    expect(name).toHaveFocus();
+
+    fireEvent.keyDown(name, { key: "ArrowRight" });
+    fireEvent.keyDown(name, { key: "g" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 0");
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "New game" })).not.toBeInTheDocument();
+    expect(newGameButton).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+  });
+
   it("ignores unbound and modified keys", async () => {
     render(<App createSeed={() => 12345} sync={false} />);
 

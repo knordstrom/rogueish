@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CharacterStatus } from "../../src/components/CharacterStatus";
 import { LogPanel } from "../../src/components/LogPanel";
@@ -6,6 +7,7 @@ import { RunEndSummary } from "../../src/components/RunEndSummary";
 import { createGame, moveGame, restGame } from "../../src/engine/game";
 import { createRunSummary } from "../../src/engine/runSummary";
 import { makeMonster } from "./combatUtils";
+import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 function campfireState() {
   let state = createGame(12345);
@@ -86,5 +88,35 @@ describe("log and run summary", () => {
     expect(screen.getByText(/could not confirm/)).toBeInTheDocument();
     screen.getByRole("button", { name: "Close" }).click();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("moves focus inside, traps it, closes with Escape, and returns it to the opener", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const state = createGame(12345);
+    const summary = createRunSummary({ ...state, deathCause: "Slain by a cave rat." }, "Run 3");
+    const Harness = createDialogHarness((close) => (
+      <RunEndSummary
+        summary={summary}
+        onClose={() => {
+          onClose();
+          close();
+        }}
+      />
+    ));
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "The run ends" });
+
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+    await expectDialogFocusTrap(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "The run ends" })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });

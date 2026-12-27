@@ -1,4 +1,5 @@
 import type { CachedSnapshot } from "../platform/localSave";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
 type TailRecoveryProps = {
   tail: CachedSnapshot;
@@ -10,9 +11,18 @@ type TailRecoveryProps = {
 
 export function TailRecovery({ tail, busy, error, onSaveAsNewSlot, onDiscard }: TailRecoveryProps) {
   const game = tail.save.game;
+  const dialogRef = useDialogFocus<HTMLDivElement>();
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="tail-title">
+    <div
+      ref={dialogRef}
+      className="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tail-title"
+      aria-describedby="tail-description"
+      tabIndex={-1}
+    >
       <div className="overlay-panel">
         <header className="overlay-header">
           <div>
@@ -20,7 +30,7 @@ export function TailRecovery({ tail, busy, error, onSaveAsNewSlot, onDiscard }: 
             <h2 id="tail-title">Recover the unsaved tail?</h2>
           </div>
         </header>
-        <p className="overlay-copy">
+        <p id="tail-description" className="overlay-copy">
           The server-confirmed snapshot is loaded. A newer local autosave was interrupted before it
           could be confirmed. You can preserve it as a new game slot or discard it.
         </p>

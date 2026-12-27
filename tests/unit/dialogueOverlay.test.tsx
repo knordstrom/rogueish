@@ -1,12 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DIALOGUE_TREES } from "../../src/content/dialogue";
 import type { DialogueTree } from "../../src/content/dialogue";
 import { getNpcTemplate } from "../../src/content/npcs";
 import { DialogueOverlay } from "../../src/components/DialogueOverlay";
+import { dispatch } from "../../src/engine/commands";
 import { dialogueNode, openDialogue } from "../../src/engine/dialogue";
 import { createGame } from "../../src/engine/game";
+import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 function townGame() {
   return { ...createGame(12345), currentArea: "town" as const };
@@ -130,5 +133,62 @@ describe("DialogueOverlay", () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("moves focus inside, traps it, closes with Escape, and returns it to the opener", async () => {
+    const user = userEvent.setup();
+    const onCommand = vi.fn();
+    const onClose = vi.fn();
+    const game = openNeighbourDialogue();
+    const Harness = createDialogHarness((close) => (
+      <DialogueOverlay
+        game={game}
+        onCommand={onCommand}
+        onClose={() => {
+          onClose();
+          close();
+        }}
+      />
+    ));
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: /Talk to/ });
+
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+    await expectDialogFocusTrap(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("recovers focus inside the dialog when a choice replaces the focused button", async () => {
+    const user = userEvent.setup();
+
+    function InteractiveDialogue() {
+      const [game, setGame] = useState(() => openNeighbourDialogue());
+
+      return (
+        <DialogueOverlay
+          game={game}
+          onCommand={(command) => setGame((current) => dispatch(current, command))}
+          onClose={() => undefined}
+        />
+      );
+    }
+
+    render(<InteractiveDialogue />);
+    const dialog = screen.getByRole("dialog", { name: /Talk to/ });
+    await user.click(within(dialog).getByRole("button", { name: "Share a little news." }));
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Leave." })).toBeVisible(),
+    );
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
   });
 });
