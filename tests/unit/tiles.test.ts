@@ -34,6 +34,7 @@ describe("tile rules", () => {
       "water",
       "lantern",
       "nest",
+      "resonator",
       "ledge",
       "rubble",
       "forceDoor",

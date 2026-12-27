@@ -1,5 +1,7 @@
 import type { AbilityId } from "./abilities";
 import type { SkillId } from "./skills";
+import { ENDING_IDS, FINAL_PART_IDS } from "./endings";
+import type { EndingId } from "./endings";
 
 export type DialogueQuestStatus = "available" | "active" | "deliverable" | "completed";
 
@@ -13,7 +15,8 @@ export type DialogueEffect =
   | { kind: "acceptQuest"; questId: string }
   | { kind: "deliverQuest"; questId: string }
   | { kind: "openVendor"; vendorId: string }
-  | { kind: "setFlag"; flag: string };
+  | { kind: "setFlag"; flag: string }
+  | { kind: "ending"; ending: EndingId };
 
 export interface DialogueCheck {
   ability: AbilityId;
@@ -79,6 +82,12 @@ const LEAVE_CHOICE: DialogueChoice = {
   text: "Just passing through.",
   next: null,
 };
+
+const FINALE_PART_CONDITIONS: DialogueCondition[] = FINAL_PART_IDS.map((itemId) => ({
+  kind: "hasItem",
+  itemId,
+  count: 1,
+}));
 
 export const DIALOGUE_TREES: Record<string, DialogueTree> = {
   town_neighbor: {
@@ -279,6 +288,43 @@ export const DIALOGUE_TREES: Record<string, DialogueTree> = {
         choices: [{ id: "close", text: "I will find it.", next: null }],
       },
       ...CHAT_NODES,
+    },
+  },
+  hollow_warden: {
+    id: "hollow_warden",
+    start: "start",
+    nodes: {
+      start: {
+        id: "start",
+        text: 'The Hollow Warden stands where the Current gathers, a shape of old light and borrowed iron. "Six hands made this place," it says. "Six pieces can decide what it becomes."',
+        choices: [
+          {
+            id: "bind_current",
+            text: "Bind the Current into the Warden and end the drain.",
+            next: null,
+            conditions: [
+              { kind: "quest", questId: "face_the_warden", status: "completed" },
+              ...FINALE_PART_CONDITIONS,
+            ],
+            effects: [{ kind: "ending", ending: ENDING_IDS[0]! }],
+          },
+          {
+            id: "seal_resonator",
+            text: "Seal the Resonator and close the way between worlds.",
+            next: null,
+            conditions: [
+              { kind: "quest", questId: "face_the_warden", status: "completed" },
+              ...FINALE_PART_CONDITIONS,
+            ],
+            effects: [{ kind: "ending", ending: ENDING_IDS[1]! }],
+          },
+          {
+            id: "leave",
+            text: "Not yet. I need to think.",
+            next: null,
+          },
+        ],
+      },
     },
   },
 };

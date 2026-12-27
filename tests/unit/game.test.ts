@@ -195,6 +195,7 @@ function makeState(
     coins: 0,
     flags: {},
     act: 1,
+    ending: null,
     npcs: { a: [], b: [] },
     quests: { accepted: {}, completed: [], tracked: null },
     dialogue: null,
@@ -232,7 +233,7 @@ describe("game state and movement", () => {
     expect(first.turns).toBe(0);
     expect(first.visited).toEqual(["town"]);
     expect(Object.keys(first.areas)).toHaveLength(16);
-    expect(Object.keys(first.cavePlan.levels)).toHaveLength(first.cavePlan.mainCount + 4);
+    expect(Object.keys(first.cavePlan.levels)).toHaveLength(first.cavePlan.mainCount + 5);
     expect(first.areas["cave-1"]).toBeUndefined();
   });
 

@@ -167,8 +167,8 @@ describe("cave network", () => {
     expect(plan.entry).toBe("cave-1");
     expect(plan.mainCount).toBe(6);
     expect(mains).toHaveLength(plan.mainCount);
-    expect(sites).toHaveLength(4);
-    expect(levels).toHaveLength(plan.mainCount + 4);
+    expect(sites).toHaveLength(5);
+    expect(levels).toHaveLength(plan.mainCount + 5);
     expect(new Set(levels.map((level) => level.band)).size).toBe(4);
     expect(levels.find((level) => level.id === "cave-1")?.arrival).toEqual({ x: 7, y: 6 });
 
@@ -176,6 +176,7 @@ describe("cave network", () => {
     expect(siteSpec(plan, "shrine").depth).toBe(4);
     expect(siteSpec(plan, "lake").depth).toBe(6);
     expect(siteSpec(plan, "nest").depth).toBe(8);
+    expect(siteSpec(plan, "resonator").depth).toBe(9);
     expect(siteSpec(plan, "settlement").name).toBe("Emberfall");
     expect(siteSpec(plan, "nest").band).toBe("The Root");
 
@@ -277,6 +278,7 @@ describe("cave level generation", () => {
       shrine: ["reflect", "mirror"],
       lake: ["desk", "books", "notes"],
       nest: ["desk", "books", "notes"],
+      resonator: ["notes", "books", "resonator"],
     } as const;
 
     for (const site of Object.keys(expectedStudy) as SpecialSite[]) {

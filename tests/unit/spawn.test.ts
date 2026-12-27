@@ -13,7 +13,8 @@ const SPECIES_BY_DEPTH: Record<number, readonly string[]> = {
   5: ["cave_lizard", "goblin_scavenger", "bone_walker", "stone_brute"],
   6: ["cave_lizard", "goblin_scavenger", "bone_walker", "stone_brute"],
   7: ["bone_walker", "stone_brute", "deep_horror"],
-  8: ["bone_walker", "stone_brute", "deep_horror"],
+  8: ["bone_walker", "stone_brute", "deep_horror", "resonator_shade"],
+  9: ["bone_walker", "stone_brute", "deep_horror", "resonator_shade"],
 };
 
 describe("monster spawns", () => {

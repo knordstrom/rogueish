@@ -90,6 +90,7 @@ export interface GameState {
   coins: number;
   flags: Record<string, boolean>;
   act: number;
+  ending: "bind" | "seal" | null;
   satiety: number;
   wellFedTurns: number;
   resistanceTurns: number;
@@ -234,6 +235,7 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
     coins: STARTING_COINS,
     flags: {},
     act: 1,
+    ending: null,
     satiety: ADVANCEMENT.hunger.startingSatiety,
     wellFedTurns: 0,
     resistanceTurns: 0,
@@ -256,7 +258,7 @@ function tileAt(area: AreaState, x: number, y: number): Tile {
 }
 
 export function isPlayerAlive(state: GameState): boolean {
-  return state.character.hp > 0;
+  return state.character.hp > 0 && state.ending === null;
 }
 
 interface TurnOptions {
@@ -1872,6 +1874,11 @@ export function craftRecipeGame(state: GameState, recipeId: string): GameState {
       recipeId: recipe.id,
       site: state.cavePlan.levels[state.currentArea]?.site ?? undefined,
       itemTags: definition?.tags ?? [],
+    });
+    next = advanceQuests(next, {
+      type: "collect",
+      itemId: recipe.output,
+      count: recipe.outputCount,
     });
   } else {
     if (recipe.skill === "alchemy") {

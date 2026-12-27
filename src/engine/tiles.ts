@@ -29,6 +29,7 @@ export type Tile =
   | "water"
   | "lantern"
   | "nest"
+  | "resonator"
   | "campfire"
   | "ledge"
   | "rubble"
@@ -76,6 +77,7 @@ const GLYPHS: Record<Tile, string> = {
   water: "~",
   lantern: "L",
   nest: "N",
+  resonator: "Ω",
   campfire: "*",
   ledge: "_",
   rubble: "%",
@@ -124,6 +126,7 @@ const OPAQUE = new Set<Tile>([
   "water",
   "lantern",
   "nest",
+  "resonator",
   "ledge",
   "rubble",
   "forceDoor",

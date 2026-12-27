@@ -43,6 +43,7 @@ describe("overmap", () => {
       coins: 0,
       flags: {},
       act: 1,
+      ending: null,
       npcs: {},
       quests: { accepted: {}, completed: [], tracked: null },
       dialogue: null,

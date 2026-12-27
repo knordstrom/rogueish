@@ -1,3 +1,4 @@
+import { ENDING_TITLES } from "../content/endings";
 import type { RunSummary } from "../engine/runSummary";
 
 type RunEndSummaryProps = {
@@ -12,14 +13,16 @@ export function RunEndSummary({ summary, error, onClose }: RunEndSummaryProps) {
       <div className="overlay-panel">
         <header className="overlay-header">
           <div>
-            <p className="overlay-kicker">Run complete</p>
-            <h2 id="run-end-title">The run ends</h2>
+            <p className="overlay-kicker">{summary.ending ? "Ending" : "Run complete"}</p>
+            <h2 id="run-end-title">
+              {summary.ending ? ENDING_TITLES[summary.ending] : "The run ends"}
+            </h2>
           </div>
           <button type="button" className="overlay-close" onClick={onClose}>
             Close
           </button>
         </header>
-        <p className="overlay-copy">{summary.cause}</p>
+        <p className="overlay-copy">{summary.epilogue ?? summary.cause}</p>
         <ul className="site-list">
           <li className="site-card">
             <h3>{summary.label}</h3>

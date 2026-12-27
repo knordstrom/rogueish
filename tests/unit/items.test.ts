@@ -93,8 +93,10 @@ describe("loot placement", () => {
     const plan = generateCavePlan(12345, { x: 24, y: 48 });
     const caveSpec = plan.levels["cave-1"]!;
     const siteSpec = Object.values(plan.levels).find((level) => level.site === "settlement")!;
+    const resonatorSpec = Object.values(plan.levels).find((level) => level.site === "resonator")!;
     const caveMap = generateCaveLevel(caveSpec);
     const siteMap = generateCaveLevel(siteSpec);
+    const resonatorMap = generateCaveLevel(resonatorSpec);
 
     const town = world.areas.town!;
     const home = world.areas.home!;
@@ -106,6 +108,7 @@ describe("loot placement", () => {
       { map: house, id: "house-1", site: null, table: "house" },
       { map: caveMap, id: "cave-1", site: null, table: "cave" },
       { map: siteMap, id: "cave-settlement", site: "settlement", table: "settlement" },
+      { map: resonatorMap, id: "cave-resonator", site: "resonator", table: "resonator" },
     ] as const;
 
     for (const entry of cases) {

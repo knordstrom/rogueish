@@ -60,6 +60,7 @@ function makeState(
     coins: 0,
     flags: {},
     act: 1,
+    ending: null,
     npcs: { test: [] },
     quests: { accepted: {}, completed: [], tracked: null },
     dialogue: null,

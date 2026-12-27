@@ -18,6 +18,7 @@ const SITE_LABELS: Record<SpecialSite, string> = {
   shrine: "Shrine",
   lake: "Lake",
   nest: "Nest",
+  resonator: "Resonator",
 };
 
 export function Overmap({ game, onClose }: OvermapProps) {

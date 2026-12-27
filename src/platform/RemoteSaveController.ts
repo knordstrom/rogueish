@@ -370,7 +370,7 @@ export class RemoteSaveController {
       return;
     }
 
-    if (next.character.hp <= 0) {
+    if (next.character.hp <= 0 || next.ending !== null) {
       this.update({ game: next });
       void this.finishDeadRun(next);
       return;
@@ -668,6 +668,10 @@ export class RemoteSaveController {
     }
 
     this.activate(loaded.slot, parsed.save, parsed.save.game, leased.lease, false);
+
+    if (parsed.save.game.ending !== null || parsed.save.game.character.hp <= 0) {
+      await this.finishDeadRun(parsed.save.game);
+    }
   }
 
   private activate(
@@ -946,6 +950,10 @@ export class RemoteSaveController {
       }
 
       this.activate(target ?? loaded.slot, parsed.save, parsed.save.game, lease, true);
+
+      if (parsed.save.game.ending !== null || parsed.save.game.character.hp <= 0) {
+        await this.finishDeadRun(parsed.save.game);
+      }
     } catch (error) {
       this.handleActionError(error);
     } finally {

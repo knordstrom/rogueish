@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v12, 2026-12-26
+**Status:** v13, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1029,6 +1029,13 @@ covers both branches of every exclusive skill-tree tier that can gate a finale p
 at least one allowed branch remains for each part); ending and flag tests; quest-chain validation;
 save/load at act boundaries; content validation; long fuzz/bot runs; Playwright act-boundary smoke.
 
+I13 adds The Resonator at depth 9 beneath the Root, the Hollow Warden, and Resonator shades. **The
+Unmaking** lists every finale part's skill tier, station, and recipe source, then **Face the Warden**
+turns on the Warden's Bind and Seal choices. Both endings consume the six parts, set ending flags, and
+end the run with an epilogue varied by ending, calling, and completed side quests. The I13 test harness
+runs all ten callings to an ending, checks both tier-2 tree branches for every finale part, validates
+save/load at Act 4 and at an ending, and drives the same boundary in Playwright. The save schema is 10.
+
 **I14 — Content breadth pass.**
 This is the planned breadth pass for counts the feature iterations did not reach; no system work is
 deferred here.
@@ -1172,7 +1179,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I12 — Electronics and enchantment** are delivered; the next step is **I13 — The Unmaking**.
+- **I0 — Foundation** through **I13 — The Unmaking** are delivered; the next step is **I14 — Content breadth pass**.
 
 ## 10. Revision history
 
@@ -1190,3 +1197,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v10 | 2026-12-26 | Deliver I10: the crafting framework, Cooking and Weaponsmithing trees and recipes, stations and resource nodes, hunger and satiety, Emberfall and its food and forge quests, the Hearth Cook and Garage Smith callings, and the I10 save migration. |
 | v11 | 2026-12-26 | Deliver I11: Alchemy and Projectile Crafting trees, potions and ranged weapons with ammo, alchemy sludge/backlash, Act 2's close and Act 3's opening, Hobby Alchemist/Basement Fletcher content, and the I11 save migration. |
 | v12 | 2026-12-26 | Deliver I12: Electronics and Enchanting trees, powered workbenches, enchanting benches, ley sites, charged magic items and backlash, crafted light FOV, Tinkerer/Curio Keeper content, Act 3 completion, and the I12 save migration. |
+| v13 | 2026-12-26 | Deliver I13: The Resonator, the Hollow Warden, the six-part finale chain, Bind and Seal endings and epilogues, finale-reachability and critical-path tests, and the I13 save migration. |

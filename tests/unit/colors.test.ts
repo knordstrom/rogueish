@@ -61,7 +61,7 @@ describe("full-color palette", () => {
     const creatures = Object.values(MONSTERS);
     const colors = creatures.map((creature) => creature.color);
 
-    expect(creatures).toHaveLength(7);
+    expect(creatures).toHaveLength(8);
 
     for (const creature of creatures) {
       expect(channels(creature.color)).toHaveLength(3);

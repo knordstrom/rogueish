@@ -153,7 +153,8 @@ failed attempt can be retried.
 - **Millbrook** is the starting town. It contains your home and backyard, houses you can enter, the
   shop, workshop stations, resource nodes, and townspeople.
 - **The Under** is a cave network with six main levels and special sites: Emberfall (a settlement),
-  The Still Shrine, The Sunken Mirror (a lake), and The Hollow Nest. Deeper levels are more dangerous.
+  The Still Shrine, The Sunken Mirror (a lake), The Hollow Nest, and The Resonator at depth 9 beneath
+  the Root. Deeper levels are more dangerous.
 - Walk onto stairs, shafts, and portals to move between areas. The **Overmap** lists every discovered
   area and the connections you have walked; cave entries show depth, band, and special site.
 - The ring in the backyard starts dormant. Search **Your home** for grandmother's notes, carry them
@@ -382,9 +383,12 @@ The main quests start automatically when their prerequisites are met:
 | **The Emberfall Forge** | Emberfall is reached | Forge a weapon at Emberfall's forge. |
 | **The Failing Current** | Both Emberfall food and forge quests are complete | Tell the neighbor in Millbrook and the scout in the first cave. Completing it begins Act 3. |
 | **Hold the Line** | The Failing Current is complete | Craft an electronics device and an enchanting ward. Completing it reveals the Hollow Warden's link to the Resonator and begins Act 4. |
+| **The Unmaking** | Hold the Line is complete | Carry all six tier-2 finale parts to The Resonator at depth 9 beneath the Root. Each objective lists the part's skill tier, station, and recipe source. |
+| **Face the Warden** | The Unmaking is complete | Speak with the Hollow Warden at the Resonator. |
 
-**Hold the Line** is the last main quest in this build; completing it begins Act 4 and reveals the
-next thread of the story.
+At the Resonator the Hollow Warden asks what the Current should become. With all six parts in hand,
+choose **Bind** or **Seal**. Both endings consume the six parts, set their ending flag, clear the run,
+and show an ending summary. The epilogue varies by ending, calling, and completed side quests.
 
 Town NPCs and the first-cave scout offer side quests through dialogue. Side quests are not automatic:
 talk to the person and accept the quest.

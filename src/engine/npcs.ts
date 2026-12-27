@@ -130,6 +130,10 @@ export function createNpcsForArea(
     );
   }
 
+  if (areaId === "cave-resonator") {
+    npcs.push(createNpc("hollow_warden", seed, areaId, { x: 40, y: 35 }, used, usedColors, map));
+  }
+
   return npcs;
 }
 

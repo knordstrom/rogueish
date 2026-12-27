@@ -5,6 +5,7 @@ import { getNpcTemplate } from "../../src/content/npcs";
 import { moveGame, interactGame } from "../../src/engine/game";
 import { adjacentNpc, createNpcsForArea, npcAt, npcNameFor } from "../../src/engine/npcs";
 import { createAreaMap } from "../../src/engine/world";
+import { generateCaveLevel } from "../../src/engine/cave";
 import type { NpcId } from "../../src/content/npcs";
 import { makeArena } from "./combatUtils";
 import { newHeroGame } from "./i9Helpers";
@@ -75,6 +76,17 @@ describe("I9 NPCs and map markers", () => {
     });
     const avoiding = createNpcsForArea(12345, "cave-1", open, ["7,5"]);
     expect(avoiding[0]).not.toMatchObject({ x: 7, y: 5 });
+  });
+
+  it("places the Hollow Warden at the Resonator", () => {
+    const plan = newHeroGame().cavePlan;
+    const spec = Object.values(plan.levels).find((level) => level.site === "resonator")!;
+    const map = generateCaveLevel(spec);
+    const npcs = createNpcsForArea(12345, spec.id, map, ["40,36"]);
+
+    expect(npcs).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: "hollow_warden" })]),
+    );
   });
 
   it("handles missing NPC maps and unknown template names", () => {

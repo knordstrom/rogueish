@@ -25,6 +25,8 @@ describe("I9 content validation", () => {
       "side_deliver",
       "side_hunt",
       "side_visit",
+      "the_unmaking",
+      "face_the_warden",
     ]);
 
     for (const id of NPC_IDS) {

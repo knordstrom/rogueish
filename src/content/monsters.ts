@@ -93,6 +93,18 @@ export const MONSTERS = {
     damageMax: 4,
     xpTier: "brute",
   },
+  resonator_shade: {
+    id: "resonator_shade",
+    name: "Resonator shade",
+    glyph: "R",
+    color: "#77d9e8",
+    maxHp: 18,
+    attackBonus: 2,
+    defense: 12,
+    damageMin: 3,
+    damageMax: 5,
+    xpTier: "horror",
+  },
   deep_horror: {
     id: "deep_horror",
     name: "Deep horror",
@@ -166,6 +178,7 @@ const SPAWN_BANDS: readonly SpawnBand[] = [
       { species: "bone_walker", weight: 1 },
       { species: "stone_brute", weight: 2 },
       { species: "deep_horror", weight: 2 },
+      { species: "resonator_shade", weight: 1 },
     ],
   },
 ];

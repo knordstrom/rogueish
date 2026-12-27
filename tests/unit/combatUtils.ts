@@ -98,6 +98,7 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     coins: 0,
     flags: {},
     act: 1,
+    ending: null,
     npcs: { arena: [] },
     quests: { accepted: {}, completed: [], tracked: null },
     dialogue: null,

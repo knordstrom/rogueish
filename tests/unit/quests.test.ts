@@ -208,6 +208,7 @@ describe("I9 quests and Act 1", () => {
     });
     expect(questStatus(state, "hold_the_line")).toBe("completed");
     expect(state.act).toBe(4);
+    expect(questStatus(state, "the_unmaking")).toBe("active");
     expect(state.log.some((entry) => entry.message.includes("Hollow Warden"))).toBe(true);
   });
 

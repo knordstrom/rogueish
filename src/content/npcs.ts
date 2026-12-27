@@ -1,13 +1,14 @@
-export const NPC_IDS = ["town_neighbor", "town_vendor", "cave_scout"] as const;
+export const NPC_IDS = ["town_neighbor", "town_vendor", "cave_scout", "hollow_warden"] as const;
 
 export type NpcId = (typeof NPC_IDS)[number];
 
-export type NpcRole = "neighbor" | "vendor" | "scout";
+export type NpcRole = "neighbor" | "vendor" | "scout" | "warden";
 
 export const NPC_ROLE_NAMES: Record<NpcRole, string> = {
   neighbor: "Neighbor",
   vendor: "Shopkeeper",
   scout: "Scout",
+  warden: "Warden",
 };
 
 export function npcRoleName(role: NpcRole | undefined): string {
@@ -45,6 +46,13 @@ export const NPC_TEMPLATES: Record<NpcId, NpcTemplate> = {
     glyph: "@",
     names: ["Kel", "Sable", "Wren", "Talo", "Iri"],
     dialogueId: "cave_scout",
+  },
+  hollow_warden: {
+    id: "hollow_warden",
+    role: "warden",
+    glyph: "W",
+    names: ["The Hollow Warden"],
+    dialogueId: "hollow_warden",
   },
 };
 
