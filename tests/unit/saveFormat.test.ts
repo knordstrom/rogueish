@@ -8,6 +8,7 @@ import {
   I9_SAVE_SCHEMA_VERSION,
   I10_SAVE_SCHEMA_VERSION,
   I11_SAVE_SCHEMA_VERSION,
+  I12_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -413,6 +414,39 @@ describe("save format", () => {
     }
   });
 
+  it("migrates an I12 save, adding the ending field and preserving Act 4", () => {
+    let game = createGame(12345);
+    game = moveGame(game, 0, 1);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    delete legacyGame.ending;
+    legacyGame.act = 3;
+    legacyGame.quests = {
+      accepted: {},
+      completed: [
+        "ring_in_the_yard",
+        "first_crossing",
+        "emberfall",
+        "current_falters",
+        "hold_the_line",
+      ],
+      tracked: null,
+    };
+
+    const result = parseSave({
+      schemaVersion: I12_SAVE_SCHEMA_VERSION,
+      generatorVersion: 10,
+      contentVersion: 11,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.ending).toBeNull();
+      expect(result.save.game.act).toBe(4);
+    }
+  });
+
   it("migrates an I10 save, adding act and resistance and backfilling I11 recipes", () => {
     let game = createGame(12345);
     game = moveGame(game, 0, 1);
@@ -588,6 +622,7 @@ describe("save format", () => {
       { resistanceTurns: -1 },
       { act: 0 },
       { act: 5 },
+      { ending: "neither" as never },
       {
         inventory: [{ id: "ward_charm", count: 1, quality: "plain" as const, charges: -1 }],
       },

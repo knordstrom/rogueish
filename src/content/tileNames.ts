@@ -27,6 +27,7 @@ export const TILE_NAMES: Record<Tile, string> = {
   water: "Water",
   lantern: "Lantern",
   nest: "Nest",
+  resonator: "Resonator",
   campfire: "Campfire",
   ledge: "Ledge",
   rubble: "Rubble",

@@ -5,7 +5,7 @@ import type { AreaId, Position, Tile } from "./tiles";
 export const CAVE_WIDTH = 80;
 export const CAVE_HEIGHT = 80;
 
-export type SpecialSite = "settlement" | "shrine" | "lake" | "nest";
+export type SpecialSite = "settlement" | "shrine" | "lake" | "nest" | "resonator";
 
 export type CaveBand = "The Shallows" | "The Lantern Deeps" | "The Drowned Galleries" | "The Root";
 
@@ -50,6 +50,7 @@ const SITE_NAMES: Record<SpecialSite, string> = {
   shrine: "The Still Shrine",
   lake: "The Sunken Mirror",
   nest: "The Hollow Nest",
+  resonator: "The Resonator",
 };
 
 const SITE_DEPTHS: Record<SpecialSite, number> = {
@@ -57,6 +58,7 @@ const SITE_DEPTHS: Record<SpecialSite, number> = {
   shrine: 4,
   lake: 6,
   nest: 8,
+  resonator: 9,
 };
 
 const SITE_SLOTS: Record<SpecialSite, Position> = {
@@ -64,6 +66,7 @@ const SITE_SLOTS: Record<SpecialSite, Position> = {
   shrine: { x: 6, y: CAVE_HEIGHT - 7 },
   lake: { x: Math.floor(CAVE_WIDTH / 2), y: 6 },
   nest: { x: Math.floor(CAVE_WIDTH / 2), y: CAVE_HEIGHT - 7 },
+  resonator: { x: Math.floor(CAVE_WIDTH / 2), y: Math.floor(CAVE_HEIGHT / 2) },
 };
 
 const UP: Position = { x: 6, y: 6 };
@@ -98,6 +101,7 @@ export function generateCavePlan(seed: number, townArrival: Position): CavePlan 
     shrine: 3 + rng.nextInt(2),
     lake: 5 + rng.nextInt(mainCount - 4),
     nest: mainCount - 1 + rng.nextInt(2),
+    resonator: mainCount,
   };
   const levels: Record<AreaId, CaveLevelSpec> = {};
 
@@ -116,7 +120,7 @@ export function generateCavePlan(seed: number, townArrival: Position): CavePlan 
     };
   }
 
-  for (const site of ["settlement", "shrine", "lake", "nest"] as const) {
+  for (const site of ["settlement", "shrine", "lake", "nest", "resonator"] as const) {
     const id = `cave-${site}`;
     const depth = SITE_DEPTHS[site];
     levels[id] = {
@@ -141,7 +145,7 @@ export function generateCavePlan(seed: number, townArrival: Position): CavePlan 
     addEdge(levels[lowerId]!, UP, upperId, DOWN, "stairsUp");
   }
 
-  for (const site of ["settlement", "shrine", "lake", "nest"] as const) {
+  for (const site of ["settlement", "shrine", "lake", "nest", "resonator"] as const) {
     const siteId = `cave-${site}`;
     const parentId = `cave-${siteParents[site]}`;
     const parent = levels[parentId]!;
@@ -215,6 +219,11 @@ function carveSiteBase(map: ReturnType<typeof createAreaMap>, site: SpecialSite)
     return { connection: { x: 56, y: 55 } };
   }
 
+  if (site === "resonator") {
+    carveRoom(map, 28, 28, 24, 20);
+    return { connection: { x: 40, y: 37 } };
+  }
+
   if (site === "lake") {
     carveRoom(map, 40, 16, 28, 22);
 
@@ -261,6 +270,17 @@ function placeSiteDetails(map: ReturnType<typeof createAreaMap>, site: SpecialSi
     setTile(map, 60, 50, "lantern");
     setTile(map, 54, 57, "furniture");
     setTile(map, 60, 58, "reflect");
+    return;
+  }
+
+  if (site === "resonator") {
+    setTile(map, 40, 38, "resonator");
+    setTile(map, 36, 30, "lantern");
+    setTile(map, 44, 30, "lantern");
+    setTile(map, 36, 44, "lantern");
+    setTile(map, 44, 44, "lantern");
+    setTile(map, 37, 35, "notes");
+    setTile(map, 38, 35, "books");
     return;
   }
 

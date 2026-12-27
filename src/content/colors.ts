@@ -31,6 +31,7 @@ export const TILE_COLORS: Record<Tile, string> = {
   water: "#4fa8e8",
   lantern: "#ffd166",
   nest: "#b57b4f",
+  resonator: "#7de3ff",
   campfire: "#ff8a3d",
   ledge: "#cfa878",
   rubble: "#9a9a9a",

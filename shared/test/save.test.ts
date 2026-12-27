@@ -8,6 +8,7 @@ import {
   I9_SAVE_SCHEMA_VERSION,
   I10_SAVE_SCHEMA_VERSION,
   I11_SAVE_SCHEMA_VERSION,
+  I12_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -83,6 +84,7 @@ function validSave() {
       sprintRecovery: false,
       portalActive: true,
       coins: 0,
+      ending: null,
       flags: { seen: true },
       npcs: {
         town: [
@@ -207,6 +209,15 @@ describe("save envelope validation", () => {
     };
     expect(validateSaveEnvelope(i11).ok).toBe(false);
     expect(validateSaveEnvelope(i11, { allowLegacy: true }).ok).toBe(true);
+
+    const i12 = {
+      ...current,
+      schemaVersion: I12_SAVE_SCHEMA_VERSION,
+      generatorVersion: 10,
+      contentVersion: 11,
+    };
+    expect(validateSaveEnvelope(i12).ok).toBe(false);
+    expect(validateSaveEnvelope(i12, { allowLegacy: true }).ok).toBe(true);
   });
 
   it("rejects malformed game state field by field", () => {
@@ -233,6 +244,7 @@ describe("save envelope validation", () => {
       { ...valid.game, equipment: [] },
       { ...valid.game, groundItems: [] },
       { ...valid.game, advancementVersion: 0 },
+      { ...valid.game, ending: "neither" },
       { ...valid.game, character: null },
       { ...valid.game, character: { ...valid.game.character, hp: -1 } },
       { ...valid.game, clock: [] },

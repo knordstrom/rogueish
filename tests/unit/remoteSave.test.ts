@@ -13,6 +13,7 @@ import {
   saveLocalGame,
 } from "../../src/platform/localSave";
 import { RemoteSaveController } from "../../src/platform/RemoteSaveController";
+import { createSave } from "../../src/platform/saveFormat";
 import { buildApp, createServerApi } from "./serverApi";
 
 const apps: Array<ReturnType<typeof buildApp>> = [];
@@ -418,6 +419,37 @@ describe("RemoteSaveController", () => {
     const loaded = await api.loadGame(slotId);
     expect(loaded.slot.revision).toBe(3);
     expect((loaded.snapshot.game as { turns: number }).turns).toBe(2);
+  });
+
+  it("ends the run on an Act 4 ending and reports the ending", async () => {
+    let seed = 700;
+    const { api, controller } = await startController(() => seed++);
+
+    await controller.createNewGame();
+    controller.applyGame((game) => ({ ...game, ending: "seal" }));
+
+    await waitFor(() => controller.getSnapshot().runSummary !== null);
+    const ended = controller.getSnapshot();
+    expect(ended.game).toBeNull();
+    expect(ended.runSummary).toMatchObject({ ending: "seal", label: "Run 1" });
+    expect(ended.runSummary?.epilogue).toContain("Resonator");
+    expect(ended.slots).toHaveLength(0);
+    expect((await api.getGames()).slots).toHaveLength(0);
+  });
+
+  it("finalizes an already-ended slot when it is resumed", async () => {
+    let seed = 800;
+    const { api, controller } = await startController(() => seed++);
+    const ended = { ...createGame(seed++), ending: "bind" as const };
+    const created = await api.createGame("Ended", createSave(ended));
+
+    await controller.playSlot(created.slot.id);
+    await waitFor(() => controller.getSnapshot().runSummary !== null);
+    const summary = controller.getSnapshot();
+
+    expect(summary.game).toBeNull();
+    expect(summary.runSummary).toMatchObject({ ending: "bind", label: "Ended" });
+    expect((await api.getGames()).slots).toHaveLength(0);
   });
 
   it("ends the run on death, clears only the active slot, and releases its lease", async () => {

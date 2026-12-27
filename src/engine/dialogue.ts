@@ -8,6 +8,7 @@ import type {
 } from "../content/dialogue";
 import { getNpcTemplate } from "../content/npcs";
 import { getVendorDefinition } from "../content/vendors";
+import { FINAL_PART_IDS, ENDING_TITLES, endingEpilogue } from "../content/endings";
 import { abilityCheck, baseChallenge } from "./abilities";
 import { appendLog } from "./character";
 import { effectiveSkillCheckBonus } from "./classes";
@@ -19,6 +20,7 @@ import {
   deliverQuestItems,
   questStatus,
 } from "./quests";
+import { removeItemCount } from "./items";
 import { awardAbilityPractice, awardCheckLuck, awardSkillPractice } from "./training";
 import { wellFedBonus } from "./hunger";
 
@@ -130,6 +132,29 @@ function applyEffect(state: GameState, effect: DialogueEffect): GameState {
         ...state,
         flags: { ...state.flags, [effect.flag]: true },
       };
+    case "ending": {
+      let inventory = state.inventory;
+
+      for (const itemId of FINAL_PART_IDS) {
+        inventory = removeItemCount(inventory, itemId, 1);
+      }
+
+      return {
+        ...state,
+        inventory,
+        ending: effect.ending,
+        flags: {
+          ...state.flags,
+          [`ending_${effect.ending}`]: true,
+        },
+        dialogue: null,
+        log: appendLog(state.log, {
+          turn: state.turns,
+          message: `${ENDING_TITLES[effect.ending]}. ${endingEpilogue(state, effect.ending)}`,
+          tone: "reward",
+        }),
+      };
+    }
   }
 }
 

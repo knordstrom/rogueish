@@ -151,7 +151,7 @@ describe("town generation", () => {
     expect(world.areas.home?.name).toBe("Your home");
     expect(world.areas.cave).toBeUndefined();
     expect(interiorsOf(world)).toHaveLength(15);
-    expect(Object.keys(world.cavePlan.levels)).toHaveLength(world.cavePlan.mainCount + 4);
+    expect(Object.keys(world.cavePlan.levels)).toHaveLength(world.cavePlan.mainCount + 5);
   });
 
   it("wires every house door to an enterable interior and an exit", () => {
@@ -256,7 +256,7 @@ describe("town generation", () => {
       const town = world.areas.town!;
 
       expect(Object.keys(world.areas)).toHaveLength(16);
-      expect(Object.keys(world.cavePlan.levels)).toHaveLength(world.cavePlan.mainCount + 4);
+      expect(Object.keys(world.cavePlan.levels)).toHaveLength(world.cavePlan.mainCount + 5);
       expect(canReach(town, ROAD, town.portal!)).toBe(true);
       expect(findTiles(town, "reflect").some((site) => canReach(town, ROAD, site))).toBe(true);
 

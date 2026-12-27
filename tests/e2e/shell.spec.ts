@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -557,6 +558,31 @@ test("crafts and equips a powered light", async ({ page }) => {
   await page.getByRole("button", { name: /Use .*Signal lantern/ }).click();
   await expect(page.getByTestId("pack-panel")).toContainText("Light");
   await expect(page.getByTestId("pack-panel")).toContainText("Signal lantern");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("reaches the Act 4 ending from a saved Resonator run", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "New game" })).toBeEnabled();
+
+  const snapshot = JSON.parse(readFileSync("tests/e2e/act4-snapshot.json", "utf8")) as unknown;
+  const created = await page.request.post("/v1/games", {
+    headers: { "idempotency-key": "act4-e2e-seed" },
+    data: { label: "Act 4", snapshot },
+  });
+  expect(created.ok()).toBe(true);
+
+  await page.reload();
+  const games = page.getByRole("dialog", { name: "Games" });
+  await expect(games).toBeVisible();
+  await expect(games.getByTestId("game-slot")).toHaveCount(1);
+  await games.getByRole("button", { name: "Play Act 4" }).click();
+
+  await expect(page.getByTestId("area-label")).toHaveText("The Resonator");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("dialog")).toContainText("Hollow Warden");
+  await page.getByRole("button", { name: /Bind the Current/ }).click();
+  await expect(page.getByRole("heading", { name: "The Current Bound" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 

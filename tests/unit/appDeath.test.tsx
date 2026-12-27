@@ -20,6 +20,23 @@ afterEach(async () => {
 });
 
 describe("run end", () => {
+  it("shows the ending summary when a locally loaded run has reached Act 4's ending", async () => {
+    const ended = createGame(12345);
+    ended.ending = "bind";
+    ended.act = 4;
+    await saveLocalGame(ended);
+
+    render(<App createSeed={() => 12345} sync={false} />);
+
+    await waitFor(
+      () => expect(screen.getByRole("heading", { name: "The Current Bound" })).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
+    expect(screen.getByText(/The Current folds back/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The Current Bound" })).toBeInTheDocument();
+    expect(await loadLocalSave()).toBeNull();
+  });
+
   it("shows a summary when a locally loaded run is dead and clears its cache", async () => {
     const user = userEvent.setup();
     const dead = createGame(12345);

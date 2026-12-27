@@ -125,7 +125,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   }, [localGame, sync]);
 
   useEffect(() => {
-    if (sync || !localGame || localGame.character.hp > 0) {
+    if (sync || !localGame || (localGame.character.hp > 0 && localGame.ending === null)) {
       return;
     }
 

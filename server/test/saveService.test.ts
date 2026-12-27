@@ -122,6 +122,7 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     sprintRecovery: false,
     portalActive: true,
     coins: 0,
+    ending: null,
     flags: {},
     npcs: {},
     quests: { accepted: {}, completed: [], tracked: null },

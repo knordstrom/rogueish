@@ -12,7 +12,7 @@ export interface LootTable {
 }
 
 export type LootTableKey =
-  "town" | "home" | "house" | "cave" | "settlement" | "shrine" | "lake" | "nest";
+  "town" | "home" | "house" | "cave" | "settlement" | "shrine" | "lake" | "nest" | "resonator";
 
 export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
   town: {
@@ -99,6 +99,16 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "cave_mushroom", weight: 3, minCount: 1, maxCount: 2 },
       { itemId: "empty_bottle", weight: 2 },
       { itemId: "copper_wire", weight: 1 },
+    ],
+  },
+  resonator: {
+    dropsMin: 2,
+    dropsMax: 4,
+    entries: [
+      { itemId: "crystal_shard", weight: 3, minCount: 1, maxCount: 2 },
+      { itemId: "empty_bottle", weight: 1 },
+      { itemId: "linen_bandage", weight: 1 },
+      { itemId: "candle", weight: 2 },
     ],
   },
   nest: {

@@ -52,6 +52,7 @@ const ROLE_LABELS: Record<string, string> = {
   neighbor: "the neighbor",
   vendor: "the shopkeeper",
   scout: "the scout",
+  warden: "the Hollow Warden",
 };
 
 function roleLabel(npcId: NpcId): string {

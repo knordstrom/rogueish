@@ -7,6 +7,7 @@ import {
   I9_SAVE_SCHEMA_VERSION,
   I10_SAVE_SCHEMA_VERSION,
   I11_SAVE_SCHEMA_VERSION,
+  I12_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -54,7 +55,7 @@ export type SaveParseResult = { ok: true; save: CurrentSave } | { ok: false; rea
 const SLOTS: readonly EquipSlot[] = ["weapon", "body", "light", "charm"];
 const QUALITIES = new Set<ItemQuality>(Object.keys(QUALITY_NAMES) as ItemQuality[]);
 const AREA_KINDS = new Set<AreaKind>(["town", "interior", "cave"]);
-const SPECIAL_SITES = new Set<SpecialSite>(["settlement", "shrine", "lake", "nest"]);
+const SPECIAL_SITES = new Set<SpecialSite>(["settlement", "shrine", "lake", "nest", "resonator"]);
 const EDGE_TILES = new Set<CaveEdge["tile"]>(["portal", "stairsUp", "stairsDown", "shaft"]);
 const LEVEL_ROLES = new Set<CaveLevelSpec["role"]>(["main", "site"]);
 const MONSTER_MODES = new Set<SpawnedMonster["mode"]>(["wander", "chase", "attack", "flee"]);
@@ -653,6 +654,7 @@ function isGameState(value: unknown): value is GameState {
     !isInteger(value.act) ||
     value.act < 1 ||
     value.act > 4 ||
+    (value.ending !== null && value.ending !== "bind" && value.ending !== "seal") ||
     !Array.isArray(value.knownRecipes) ||
     !value.knownRecipes.every(
       (recipeId) =>
@@ -1125,6 +1127,29 @@ function migrateToI12Game(game: Record<string, unknown>): Record<string, unknown
   };
 }
 
+function migrateToI13Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const completed =
+    isRecord(game.quests) && Array.isArray(game.quests.completed)
+      ? game.quests.completed.filter((entry): entry is string => typeof entry === "string")
+      : [];
+  const act = completed.includes("hold_the_line")
+    ? 4
+    : isInteger(game.act) && game.act >= 1 && game.act <= 4
+      ? game.act
+      : 1;
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    act,
+    ending: game.ending === "bind" || game.ending === "seal" ? game.ending : null,
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -1163,6 +1188,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== I9_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I10_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I11_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I12_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
       return reject("unsupported save schema version");
@@ -1270,6 +1296,20 @@ export function parseSave(value: unknown): SaveParseResult {
       }
 
       const migrated = migrateToI12Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= I12_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI13Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

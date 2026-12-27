@@ -9,3 +9,5 @@ docs/
 README.md
 pnpm-lock.yaml
 .playwright/
+
+tests/e2e/act4-snapshot.json
