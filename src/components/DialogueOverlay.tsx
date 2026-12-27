@@ -1,4 +1,4 @@
-import { getNpcTemplate } from "../content/npcs";
+import { getNpcTemplate, npcRoleName } from "../content/npcs";
 import type { Command } from "../engine/commands";
 import { dialogueNode } from "../engine/dialogue";
 import type { GameState } from "../engine/game";
@@ -7,12 +7,6 @@ type DialogueOverlayProps = {
   game: GameState;
   onCommand: (command: Command) => void;
   onClose: () => void;
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  neighbor: "Neighbor",
-  vendor: "Shopkeeper",
-  scout: "Scout",
 };
 
 function findNpc(game: GameState, npcId: string) {
@@ -45,7 +39,7 @@ export function DialogueOverlay({ game, onCommand, onClose }: DialogueOverlayPro
   const npc = findNpc(game, npcId);
   const name = npc?.name ?? template?.names[0] ?? npcId;
   const color = npc?.color ?? "#e6b45d";
-  const role = ROLE_LABELS[template?.role ?? ""] ?? "Conversation";
+  const role = template ? npcRoleName(template.role) : "Conversation";
 
   return (
     <div

@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v7, 2026-12-26
+**Status:** v8, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -707,6 +707,7 @@ schedule:
 | Eleven abilities, ability/character advancement config, Study, Reflect, Lift/Force, Sprint, Climb/Vault, encumbrance | I7 |
 | Initial screens (name, calling, ability points), five-rank/five-stage class progression with class XP, advancement config extension, skill/tree framework, content for the actions that exist | I8 |
 | NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I9 |
+| Standing-site message and toggleable on-screen map legend | I9.5 |
 | Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I10 |
 | Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I11 |
 | Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I12 |
@@ -922,6 +923,18 @@ four social and field callings have working specialization content; journal and 
 validity, portal gate, social/musical training, calling content validation, per-calling Adept
 transitions, mid-quest save/load, content validation; Playwright accept and complete a quest.
 
+**I9.5 — Site message and map legend.**
+*Ships:* a persistent message below the map naming the surface the player is standing on, the town or
+cave site, any special-site role, and the stacks, counts, and qualities underfoot; a toggleable
+**Legend** overlay that lists every glyph, label, color, and count actually rendered in the current map
+viewport, including the player, NPCs, creatures, ground items, quest markers, and remembered terrain.
+*Done when:* the site message updates on every turn and names items underfoot; the legend opens and
+closes from the map, follows the actual canvas viewport (including remembered terrain), distinguishes
+dormant rings and quest markers, closes with Escape, and the map keeps its supported 24-row viewport
+under the site-message bar at 1024×768.
+*Evidence:* tile-name coverage, standing-site message tests, viewport-legend tests, keyboard/Escape
+tests, component tests, and Playwright coverage of the message and legend toggle.
+
 **I10 — Cooking and weaponsmithing (Act 2 begins).**
 *Ships:* the crafting framework (recipes, tag inputs, stations/tools, skill + ability check,
 difficulty, turns, plain/fine/masterwork quality, failures and mishaps, practice), stations in both
@@ -1123,7 +1136,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I9 — People, quests, and Act 1** are delivered; the next step is **I10 — Cooking and weaponsmithing**.
+- **I0 — Foundation** through **I9.5 — Site message and map legend** are delivered; the next step is **I10 — Cooking and weaponsmithing**.
 
 ## 10. Revision history
 
@@ -1136,3 +1149,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v5 | 2026-12-24 | Add character name and ability-point creation screens, five-rank/five-stage class XP progression (50% per stage across rank boundaries), uncapped ability upgrades, check/soft-cap curves, and the single advancement configuration. |
 | v6 | 2026-12-26 | Add the I8.5 full-color map requirement: deliberate colors for every tile, item, person, and creature, with grass green, streets gray, varied brown people, and species-specific creature colors, without relying on color alone. |
 | v7 | 2026-12-26 | Deliver I9: the quest framework, dialogue, town and cave NPCs, vendors, coins, Act 1 and the ring gate, side-quest templates, instruments and mirrors, social/musical training, and the four social and field callings' specialization signatures. |
+| v8 | 2026-12-26 | Add I9.5: a standing-site message under the map and a toggleable legend for the characters currently visible on screen. |

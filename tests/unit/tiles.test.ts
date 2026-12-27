@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isClimbable, isOpaque, isWalkable, tileGlyph } from "../../src/engine/tiles";
+import { TILE_NAMES, tileName } from "../../src/content/tileNames";
+import { isClimbable, isOpaque, isWalkable, TILE_IDS, tileGlyph } from "../../src/engine/tiles";
 import type { Tile } from "../../src/engine/tiles";
 
 describe("tile rules", () => {
@@ -56,6 +57,14 @@ describe("tile rules", () => {
     expect(isClimbable("wall")).toBe(false);
     expect(isClimbable("forceDoor")).toBe(false);
     expect(isWalkable("fence")).toBe(false);
+  });
+
+  it("names every terrain tile", () => {
+    expect(Object.keys(TILE_NAMES).sort()).toEqual([...TILE_IDS].sort());
+
+    for (const tile of TILE_IDS) {
+      expect(tileName(tile).length).toBeGreaterThan(0);
+    }
   });
 
   it("gives the map features their glyphs", () => {
