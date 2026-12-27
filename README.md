@@ -1,6 +1,6 @@
 # rogueish
 
-A rich roguelike game with server-backed saves and multiple game slots, developed by a gated
+A rich roguelike game with server-backed saves and multiple game slots, developed by a
 loop-engineering team.
 
 **How to play:** see the [Game instructions](docs/INSTRUCTIONS.md) for controls, character creation,
@@ -14,7 +14,7 @@ combat, crafting, quests, and saves.
 | [`docs/PLAN.md`](docs/PLAN.md) | The development plan: the game design, server-backed saves and game slots, the engineering architecture, the quality gates, and the layer-by-layer iteration roadmap. |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Production server security settings: session cookies, trusted origins, rate limits, security headers, and proxy trust assumptions. |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Self-hosted production deployment: one-origin client and API serving, HTTPS, database backup and restore, and the restart/restore drill. |
-| [`AGENTS.md`](AGENTS.md) | The standing instructions for all work, which take precedence over conflicting process prose: documentation as code, atomic pull requests, domain specialists, automatic plan continuation, and merge authority. |
+| [`AGENTS.md`](AGENTS.md) | The standing instructions for all work, which take precedence over conflicting process prose: documentation as code, test-driven bug fixes, tests for "should" and "must" conditions, atomic pull requests, every request implying a pull request and merge, isolation of work in its own pull request, domain specialists, automatic plan continuation, and merge authority. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the loop-preset tests and the workspace checks (lint, format, typecheck, coverage, build, browser smoke) on every pull request. |
 
@@ -103,31 +103,42 @@ teammate with `agent_preset` and pass only the task-specific context.
 
 | Preset | What it is |
 |---|---|
-| **Loop engineering** | The Lead. Plans, delegates to the layer owners, verifies, commits nothing itself, and stops after every review verdict. |
+| **Loop engineering** | The Lead. Plans, delegates to the layer owners, verifies, commits nothing itself, merges after reviewer approval once checks are green and no review comment requires human input, and continues to the next atom automatically. |
 | **Loop planner** | Read-only investigator. Returns numbered atoms, each with files, tests, and one commit subject per layer slice. |
 | **Loop database developer** | Owns schema, migrations, queries and data integrity; never edits the UI. |
 | **Loop backend developer** | Owns routes, services, domain rules and integrations; never edits templates or the schema. |
 | **Loop frontend developer** | Owns templates, styles, client behaviour and accessibility; never queries the database. |
-| **Loop committer** | Applies the atomicity tests, runs the slice's tests, creates one commit per layer slice; never pushes. |
-| **Loop reviewer** | Judges each layer commit and the merge request for intent, message match, greenness, series revert; never fixes them. |
+| **Loop committer** | Applies the atomicity tests, runs the slice's tests, creates one commit per layer slice; never pushes or merges. |
+| **Loop reviewer** | Judges each layer commit and the merge request for intent, message match, greenness, series revert; never fixes them. Approval authorizes the merge once checks are green and no review comment requires human input. |
 
 ## Process
 
 ```
-plan -> code -> commit -> review -> gate (you approve) -> next round
+plan -> code -> commit -> review -> merge -> next atom
 ```
 
 - **One round, one atom.** The Lead plans, delegates in layer order (database, then backend, then
-  frontend), and the round ends at the gate. Nothing starts again until you approve.
+  frontend), and carries the atom through review to merge. A round never accumulates several atoms.
 - **Commit is one layer slice of an atom.** It has a single intent, is green at its point in the
   series, reverts cleanly, and its message matches the diff.
 - **Quality gates.** Branch coverage must stay above 85% (85.0% fails), and every behaviour ships with
-  at least one edge-case or boundary test alongside the happy path.
+  at least one edge-case or boundary test alongside the happy path. Bug fixes are test-first: add or
+  update the test that reproduces the bug, confirm it fails for the expected reason, then fix the
+  code; the test and fix ship together in the same pull request. Any condition stated with "should"
+  or "must" gets a test that asserts it.
+- **Documentation is code.** Documentation changes follow the same review, pull request, and merge
+  rules as any other change.
 - **Branches and merge requests.** `main` is never written directly. Each atom lives on
-  `feat/<atom-slug>`, reaches `main` only through a reviewed pull request, and merging waits for the
-  human's go-ahead.
-- **Stop at every verdict.** The loop never iterates by itself; the reviewer's verdict and the round
-  report are where a round ends.
+  `feat/<atom-slug>`, reaches `main` only through a reviewed pull request, and the reviewer's
+  approval authorizes the merge once checks are green and no review comment requires human input.
+- **Every request is a pull request.** A request implies the feature branch, pull request, review,
+  and merge process even when the prompt does not mention it; do not stop at a local edit or commit.
+- **Isolate work in its own pull request.** Each request starts a new feature branch and a new pull
+  request, even when an existing pull request touches the same files; never add the new work to an
+  existing pull request.
+- **Continue automatically.** Once the reviewer approves and the pull request merges, the next atom
+  or iteration starts without a human gate. Stop only for an open question about fundamental design
+  or a review comment that requires human input.
 
 The full specification, including the atomicity tests and layer ownership rules, is in
 [`loop-preset/README.md`](loop-preset/README.md).

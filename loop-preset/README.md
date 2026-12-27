@@ -1,9 +1,9 @@
 # Loop engineering presets
 
-A gated engineering loop for a coding repository:
+An engineering loop for a coding repository:
 
 ```
-plan -> code -> commit -> review -> gate (you approve) -> next round
+plan -> code -> commit -> review -> merge -> next atom
 ```
 
 The agents are not hard-coded in one YAML file: each one is a Claude-style markdown file under
@@ -13,13 +13,13 @@ The Lead's subagent tool is wired to the imported role presets, so the Lead star
 
 | Preset | What it is |
 |---|---|
-| **Loop engineering** | The Lead. Plans, delegates to the layer owners, verifies, commits nothing itself, and stops after every review verdict. |
+| **Loop engineering** | The Lead. Plans, delegates to the layer owners, verifies, commits nothing itself, merges after reviewer approval once checks are green and no review comment requires human input, and continues to the next atom automatically. |
 | **Loop planner** | Read-only investigator. Returns numbered atoms, each with files, tests, and one commit subject per layer slice. |
 | **Loop database developer** | Owns schema, migrations, queries and data integrity; never edits the UI. |
 | **Loop backend developer** | Owns routes, services, domain rules and integrations; never edits templates or the schema. |
 | **Loop frontend developer** | Owns templates, styles, client behaviour and accessibility; never queries the database. |
-| **Loop committer** | Applies the atomicity tests, runs the slice's tests, creates one commit per layer slice; never pushes. |
-| **Loop reviewer** | Judges each layer commit and the merge request for intent, message match, greenness, series revert; never fixes them. |
+| **Loop committer** | Applies the atomicity tests, runs the slice's tests, creates one commit per layer slice; never pushes or merges. |
+| **Loop reviewer** | Judges each layer commit and the merge request for intent, message match, greenness, series revert; never fixes them. Approval authorizes the merge once checks are green and no review comment requires human input. |
 
 The six role presets exist so you can also open a session directly as one role — a planning session before you have a branch, or a review session on someone else's commit.
 
@@ -40,32 +40,41 @@ Reverting a middle slice alone need not build: the atom is the unit that returns
 
 Consequences:
 
-- **One round, one atom.** If planning reveals several atoms, the loop runs one atom per round and gates
-  each. The round never accumulates a mixed diff; the developer is sent back rather than the committer
-  being asked to split behavior across commits.
+- **One round, one atom.** If planning reveals several atoms, the loop runs one atom per round and
+  carries it through review and merge. The round never accumulates a mixed diff; the developer is sent
+  back rather than the committer being asked to split behavior across commits.
 - **Mechanical work is its own atom.** Renames, moves, formatting, and regenerated files land before or
   after the behavior atom, never inside it.
 - **Tests ship with the behavior.** A separate "fix the tests" commit is rejected at plan time.
+- **Documentation is code.** Documentation changes follow the same review, pull request, and merge
+  rules as any other change.
 - **Pull requests are atoms too.** One PR per atom; a cross-layer atom is a short stack of layer commits
   for one outcome, never several atoms. The title is the atom's intent rather than the round's, the body
   lists exactly the commits present, and the PR stays a draft while checks are red. More than roughly six
   files or 300 changed lines is two PRs.
 - **Merge requests are the deliverable.** The Lead pushes the feature branch and opens the merge
-  request as the normal end of an atom, then sends it to the reviewer. Merging waits for the reviewer's
-  approval and your go-ahead, and the branch is deleted afterwards.
+  request as the normal end of an atom, then sends it to the reviewer. Merging follows the reviewer's
+  approval once checks are green and no review comment requires human input, and the branch is deleted
+  afterwards.
+- **Every request implies a pull request and merge.** Even when the prompt does not mention it, carry
+  the change through a feature branch, pull request, review, and merge; do not stop at a local edit or
+  commit.
+- **Isolate work in its own pull request.** Each request starts a new feature branch and a new pull
+  request, even when an existing pull request touches the same files; never add the new work to an
+  existing pull request.
 
 ## Use it
 
 1. Start a new session and choose **Loop engineering** as its preset.
 2. Open the repository you want to change, and state the change plus what "done" means.
 3. The Lead spawns `planner`, `db`, `backend`, `frontend`, `committer`, and `reviewer` as named subagents, one round at a time, and keeps them for later rounds. An atom that spans layers is implemented in dependency order: database, then backend, then frontend.
-4. Each round ends at the gate: which atom, its commits (one line each), the PR link if one was opened, the checks, the verdict, and the next atom. Nothing starts again until you approve.
+4. Each round ends after the atom is merged: which atom, its commits (one line each), the PR link, the checks, the verdict, and the next atom. When the plan has more room, the next atom starts automatically; stop only for an open question about fundamental design or a review comment that requires human input.
 
-The loop is sequential and gated by design. Each role is a separate imported preset with its own
+The loop is sequential by design. Each role is a separate imported preset with its own
 persona and tools, and the Lead starts a teammate with `agent_preset` and passes only the task-specific
 context. The Lead's own tool list is read-only: planning and delegation need no file edits, and it
 drives git and tests through Bash. Role separation remains policy plus narrower tools — every role
-keeps Bash, which can modify files — so review and the human gate are still the safety net, not a
+keeps Bash, which can modify files — so review and reviewer approval are still the safety net, not a
 sandbox.
 
 ## Agent files and team import
@@ -140,8 +149,12 @@ instead of editing across the boundary, and the reviewer treats a contract misma
 
 ## Quality gates
 
-Both gates are enforced by the Lead, the committer, and the reviewer:
+The quality rules are enforced by the Lead, the committer, and the reviewer:
 
+- **Tests prove the requirement.** Any condition stated with "should" or "must" gets a test that
+  asserts it. Bug fixes are test-first: add or update the test that reproduces the bug, confirm it
+  fails for the expected reason, then change the code; the test and fix ship together in the same
+  pull request.
 - **Branch coverage above 85%.** Measured with `--cov-branch`; the bar is strict, so 85.0% fails. An
   atom that lowers branch coverage past the bar is not ready, even if the suite is green.
 - **Edge cases alongside the happy path.** Every behavior needs at least one failure or boundary test —
@@ -162,9 +175,9 @@ coverage so the gate is visible.
    listing its commits, checks, and review notes.
 3. Send the request to the reviewer agent; iterate until it approves. A green request is not a done
    request.
-4. Merge on the hosting service (`gh pr merge --merge`) after the reviewer approves and the human gates
-   it, then delete the feature branch locally and on the remote and fast-forward `main`. Merging is the
-   only step that waits for the human; opening the request does not.
+4. Merge on the hosting service (`gh pr merge --merge`) after the reviewer approves and checks are
+   green, unless a review comment requires human input; no human gate is required. Then delete the
+   feature branch locally and on the remote and fast-forward `main`.
 
 The merge request is the deliverable; the commit is only how it gets there.
 
@@ -173,11 +186,11 @@ The merge request is the deliverable; the commit is only how it gets there.
 - **No direct pushes to `main`.** Changes travel by feature branch and reviewed merge request; nothing commits to the default branch.
 - **No history rewriting.** No force-push, no amend outside the round's own commit, no tags.
 - **No parallel writers.** One round touches one scope; the Lead runs the four phases in order.
-- **No automatic gate.** The loop stops after every review verdict. If you want it to iterate until green, say so per session and give a round cap.
+- **No human gate.** Reviewer approval authorizes the merge once checks are green and no review comment requires human input; the next atom starts automatically unless an open question about fundamental design needs a decision.
 
 ## Notes
 
 - The commit policy is conventional commits with explicit path staging, one intent per commit, and tests run before the commit rather than after it.
-- The quality gate is branch coverage above 85% plus edge-case tests; a suite that only covers the happy path does not pass review.
+- The quality rules are branch coverage above 85%, edge-case tests, test-first bug fixes, and a test for every "should" or "must" condition; a suite that only covers the happy path does not pass review.
 - Team mode (shared task board) is a separate DSH setting. When it is on, the Lead can also track each layer's tasks durably with the `team_task_*` tools; the loop works without it.
 - Removing the bundle removes the seven presets. Sessions already open keep the composition they started with.
