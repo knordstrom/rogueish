@@ -77,6 +77,12 @@ button {
   font: inherit;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .app-shell {
   width: 100%;
   height: 100dvh;
@@ -115,7 +121,7 @@ button {
 }
 
 .status-separator {
-  color: #3e5264;
+  color: #768b9f;
 }
 
 .new-game {
@@ -1400,7 +1406,7 @@ button {
   flex: 1 1 260px;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid #2a4257;
+  border: 1px solid #55718b;
   border-radius: 6px;
   background: #081018;
   color: #e7eef6;
@@ -1868,7 +1874,7 @@ button {
   width: 100%;
   max-width: 420px;
   padding: 10px 12px;
-  border: 1px solid #3e5a73;
+  border: 1px solid #55718b;
   border-radius: 6px;
   background: rgba(8, 14, 20, 0.8);
   color: #f0d6b8;
@@ -2513,7 +2519,7 @@ button {
 }
 
 .journal-quest--completed {
-  border-color: rgba(230, 180, 93, 0.35);
+  border-color: rgba(230, 180, 93, 0.55);
   background: rgba(230, 180, 93, 0.05);
 }
 
