@@ -19,7 +19,12 @@
     "test": "pnpm --filter @rogueish/shared build && vitest run && pnpm --filter @rogueish/shared test && pnpm --filter @rogueish/server test",
     "test:coverage": "pnpm --filter @rogueish/shared build && vitest run --coverage && pnpm --filter @rogueish/shared test:coverage && pnpm --filter @rogueish/server test:coverage",
     "test:e2e": "pnpm build:all && playwright test",
-    "server:dev": "pnpm --filter @rogueish/server dev"
+    "server:dev": "pnpm --filter @rogueish/server dev",
+    "server:start": "pnpm --filter @rogueish/server start",
+    "db:backup": "pnpm --filter @rogueish/server backup",
+    "db:restore": "pnpm --filter @rogueish/server restore",
+    "cert:dev": "node scripts/generate-dev-cert.mjs",
+    "drill:restore": "node scripts/restore-drill.mjs"
   },
   "dependencies": {
     "@rogueish/shared": "workspace:*",

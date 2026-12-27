@@ -1,5 +1,6 @@
 import Fastify from "fastify";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyHttpsOptions, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Server as HttpsServer } from "node:https";
 import {
   APP_NAME,
   APP_VERSION,
@@ -35,6 +36,7 @@ import type {
 } from "@rogueish/shared";
 import { SaveStore } from "./db/store.js";
 import type { SessionRecord } from "./db/store.js";
+import { StaticSite, installStaticSite } from "./static.js";
 import {
   FixedWindowRateLimiter,
   HSTS_HEADER_VALUE,
@@ -55,6 +57,8 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 
 export interface BuildAppOptions extends SecurityOptions {
   dbPath?: string;
+  staticDir?: string;
+  https?: NonNullable<FastifyHttpsOptions<HttpsServer>["https"]>;
   maxSlots?: number;
   maxSnapshotBytes?: number;
   maxTotalBytes?: number;
@@ -104,7 +108,11 @@ function readCookie(header: string | undefined, name: string): string | null {
     const cookieName = part.slice(0, separator).trim();
 
     if (cookieName === name) {
-      return decodeURIComponent(part.slice(separator + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(separator + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
 
@@ -127,7 +135,13 @@ function clearSessionCookie(reply: FastifyReply, secure: boolean): void {
 
 function apiPath(url: string): string {
   const queryIndex = url.indexOf("?");
-  return queryIndex === -1 ? url : url.slice(0, queryIndex);
+  const pathname = queryIndex === -1 ? url : url.slice(0, queryIndex);
+
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
 }
 
 function isApiPath(path: string): boolean {
@@ -256,6 +270,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const security = resolveSecurityOptions(options);
   const now = options.now ?? (() => Date.now());
   const maxSlotBytes = options.maxSnapshotBytes ?? DEFAULT_MAX_SNAPSHOT_BYTES;
+  const staticSite = options.staticDir ? new StaticSite(options.staticDir) : null;
   const store = new SaveStore({
     path: options.dbPath ?? "data/rogueish.sqlite",
     maxSlots: options.maxSlots ?? DEFAULT_MAX_SLOTS,
@@ -264,11 +279,16 @@ export function buildApp(options: BuildAppOptions = {}) {
     leaseTtlMs: options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS,
     now,
   });
-  const app = Fastify({
-    logger: false,
+  const serverOptions = {
+    logger: false as const,
     bodyLimit: maxSlotBytes + 128_000,
     trustProxy: security.trustProxy,
-  });
+  };
+  // Fastify's factory returns a different instance type for HTTP and HTTPS while the routes
+  // below are identical, so keep one instance type for the rest of the builder.
+  const app = (options.https
+    ? Fastify({ ...serverOptions, https: options.https })
+    : Fastify(serverOptions)) as unknown as FastifyInstance;
   const identityLimiter = new FixedWindowRateLimiter(
     security.rateLimit.identity.limit,
     security.rateLimit.identity.windowMs,
@@ -959,6 +979,10 @@ export function buildApp(options: BuildAppOptions = {}) {
 
     return replyMutation(reply, result);
   });
+
+  if (staticSite) {
+    installStaticSite(app, staticSite);
+  }
 
   return app;
 }

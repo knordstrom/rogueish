@@ -6,7 +6,9 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/index.ts"],
+      // index.ts and the CLI files are entrypoints: they only bootstrap the tested server and
+      // maintenance libraries with process-level arguments, signals, and exit codes.
+      exclude: ["src/index.ts", "src/cli/**"],
       thresholds: {
         branches: 85.01,
         functions: 85.01,
