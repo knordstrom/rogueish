@@ -78,17 +78,30 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
     [
       { itemId: "scrap_metal", count: 2 },
       { itemId: "copper_wire", count: 2 },
+      { itemId: "electronics_kit", count: 1 },
     ],
     [
       {
         id: "tinkerer_gadgeteer",
         name: "Gadgeteer",
         description: "Builds practical devices and dependable tools.",
+        signature: {
+          id: "gadgeteer_field_circuit",
+          name: "Field Circuit",
+          description: "Electronics checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "electronics" },
+        },
       },
       {
         id: "tinkerer_sparkwright",
         name: "Sparkwright",
         description: "Coaxes lightning and motion out of wire and crystal.",
+        signature: {
+          id: "sparkwright_live_current",
+          name: "Live Current",
+          description: "Electronics checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "electronics" },
+        },
       },
     ],
   ),
@@ -172,17 +185,35 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
     "A collector of odd relics and older music, always listening for what an object remembers.",
     ["enchanting"],
     ["wisdom", "musicality"],
-    [{ itemId: "lucky_coin", count: 1 }],
+    [
+      { itemId: "lucky_coin", count: 1 },
+      { itemId: "copper_wire", count: 2 },
+      { itemId: "crystal_shard", count: 2 },
+      { itemId: "empty_bottle", count: 2 },
+      { itemId: "enchanting_kit", count: 1 },
+    ],
     [
       {
         id: "curio_keeper_wardwright",
         name: "Wardwright",
         description: "Makes protective charms and boundaries.",
+        signature: {
+          id: "wardwright_safe_edge",
+          name: "Safe Edge",
+          description: "Enchanting checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "enchanting" },
+        },
       },
       {
         id: "curio_keeper_wandmaker",
         name: "Wandmaker",
         description: "Makes tools that store and release magic.",
+        signature: {
+          id: "wandmaker_stored_light",
+          name: "Stored Light",
+          description: "Enchanting checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "enchanting" },
+        },
       },
     ],
   ),

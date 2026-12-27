@@ -125,6 +125,7 @@ describe("character creation validation", () => {
     expect(items(noCreation)).toEqual(base.inventory.map((stack) => `${stack.id}:${stack.count}`));
     expect(items(tinkerer)).toContain("scrap_metal:2");
     expect(items(tinkerer)).toContain("copper_wire:2");
-    expect(CALLINGS.tinkerer.startingItems).toHaveLength(2);
+    expect(items(tinkerer)).toContain("electronics_kit:1");
+    expect(CALLINGS.tinkerer.startingItems).toHaveLength(3);
   });
 });

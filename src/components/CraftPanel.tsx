@@ -10,7 +10,14 @@ type CraftPanelProps = {
   onCraft: (recipeId: string) => void;
 };
 
-const SKILL_ORDER = ["cooking", "weaponsmithing", "alchemy", "projectile_crafting"] as const;
+const SKILL_ORDER = [
+  "cooking",
+  "weaponsmithing",
+  "alchemy",
+  "projectile_crafting",
+  "electronics",
+  "enchanting",
+] as const;
 
 function RecipeCard({
   game,

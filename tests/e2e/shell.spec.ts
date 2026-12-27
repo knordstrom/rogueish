@@ -529,6 +529,37 @@ test("brews and drinks a potion", async ({ page }) => {
   await expectNoHorizontalOverflow(page);
 });
 
+test("crafts and equips a powered light", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((values: Uint32Array) => {
+      if (values.length === 1) {
+        values[0] = 1;
+        return values;
+      }
+
+      return original(values);
+    }) as typeof crypto.getRandomValues;
+  });
+
+  await page.goto("/");
+  await startNewRun(page, "Tinker Run", "Tinkerer");
+
+  await page.getByRole("tab", { name: "Craft" }).click();
+  const lantern = page.getByRole("button", { name: "Craft Signal lantern" });
+  await expect(lantern).toBeEnabled();
+  await lantern.click();
+
+  await page.getByRole("tab", { name: "Log" }).click();
+  await expect(page.getByTestId("log-panel")).toContainText("Signal lantern");
+
+  await page.getByRole("tab", { name: "Pack" }).click();
+  await page.getByRole("button", { name: /Use .*Signal lantern/ }).click();
+  await expect(page.getByTestId("pack-panel")).toContainText("Light");
+  await expect(page.getByTestId("pack-panel")).toContainText("Signal lantern");
+  await expectNoHorizontalOverflow(page);
+});
+
 test("the first cave encounter can be attacked with a thrown stone", async ({ page }) => {
   await page.addInitScript(() => {
     const original = crypto.getRandomValues.bind(crypto);

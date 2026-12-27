@@ -454,6 +454,30 @@ describe("slots and quota", () => {
     expect(
       list.json<{ slots: SlotSummary[] }>().slots.find((entry) => entry.id === slot.id)?.act,
     ).toBe(2);
+
+    const actFour = snapshot();
+    (actFour.game as Record<string, unknown>).quests = {
+      accepted: {},
+      completed: [
+        "ring_in_the_yard",
+        "first_crossing",
+        "emberfall",
+        "current_falters",
+        "hold_the_line",
+      ],
+      tracked: null,
+    };
+    const fourth = await createSlot(app, client, { label: "Act 4", snapshot: actFour });
+    const secondList = await app.inject({
+      method: "GET",
+      url: "/v1/games",
+      headers: auth(client),
+    });
+
+    expect(
+      secondList.json<{ slots: SlotSummary[] }>().slots.find((entry) => entry.id === fourth.id)
+        ?.act,
+    ).toBe(4);
   });
 
   it("creates, lists, loads, idempotently creates, and validates snapshots", async () => {

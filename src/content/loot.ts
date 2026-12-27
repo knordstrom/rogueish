@@ -60,6 +60,7 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "iron_ore", weight: 2 },
       { itemId: "sinew", weight: 2, minCount: 1, maxCount: 2 },
       { itemId: "feathers", weight: 1, minCount: 2, maxCount: 4 },
+      { itemId: "crystal_shard", weight: 2, minCount: 1, maxCount: 2 },
       { itemId: "candle", weight: 2 },
       { itemId: "hand_torch", weight: 1 },
       { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },

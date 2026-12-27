@@ -1331,6 +1331,10 @@ export function activateInventoryItem(state: GameState, index: number): GameStat
     return drinkInventoryItem(state, index, definition.name);
   }
 
+  if (definition?.use === "invoke") {
+    return invokeInventoryItem(state, index, definition.name);
+  }
+
   if (definition?.use === "perform") {
     return performInventoryItem(state, index);
   }
@@ -1401,6 +1405,137 @@ export function drinkInventoryItem(state: GameState, index: number, name: string
       tone: "info",
     }),
   };
+  return finishItemAction(next);
+}
+
+export function invokeInventoryItem(state: GameState, index: number, name: string): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const stack = state.inventory[index];
+  const definition = stack ? getItemDefinition(stack.id) : undefined;
+
+  if (!stack || definition?.use !== "invoke") {
+    return state;
+  }
+
+  const charges = stack.charges ?? definition.charges ?? 0;
+
+  if (charges <= 0) {
+    return {
+      ...state,
+      log: appendLog(state.log, {
+        turn: state.turns,
+        message: `The ${name.toLowerCase()} has no charges left.`,
+        tone: "info",
+      }),
+    };
+  }
+
+  const turn = state.turns + 1;
+  const quality = stack.quality === "fine" ? 1.25 : stack.quality === "masterwork" ? 1.5 : 1;
+  const nextHp = Math.min(
+    state.character.maxHp,
+    state.character.hp + Math.round((definition.heal ?? 0) * quality),
+  );
+  const restoredHealth = nextHp - state.character.hp;
+  const satiety = Math.min(
+    ADVANCEMENT.hunger.maxSatiety,
+    state.satiety + Math.round((definition.satiety ?? 0) * quality),
+  );
+  const wellFedTurns =
+    definition.wellFedTurns !== undefined
+      ? Math.max(state.wellFedTurns, Math.round(definition.wellFedTurns * quality))
+      : state.wellFedTurns;
+  const resistanceTurns =
+    definition.resistanceTurns !== undefined
+      ? Math.max(state.resistanceTurns, Math.round(definition.resistanceTurns * quality))
+      : state.resistanceTurns;
+  let inventory = state.inventory.slice();
+  inventory[index] = { ...stack, charges: charges - 1 };
+
+  if (definition.recharge) {
+    inventory = inventory.map((entry, entryIndex) => {
+      if (entryIndex === index) {
+        return entry;
+      }
+
+      const itemDefinition = getItemDefinition(entry.id);
+      const chargesForItem = itemDefinition?.charges;
+      return chargesForItem !== undefined && !itemDefinition?.recharge
+        ? { ...entry, charges: chargesForItem }
+        : entry;
+    });
+  }
+
+  const equipment = definition.recharge
+    ? (Object.fromEntries(
+        Object.entries(state.equipment).map(([slot, entry]) => {
+          const itemDefinition = entry ? getItemDefinition(entry.id) : undefined;
+          const chargesForItem = itemDefinition?.charges;
+          return [
+            slot,
+            chargesForItem !== undefined && entry && !itemDefinition?.recharge
+              ? { ...entry, charges: chargesForItem }
+              : entry,
+          ];
+        }),
+      ) as Equipment)
+    : state.equipment;
+  const parts: string[] = [];
+
+  if (restoredHealth > 0) {
+    parts.push(`you recover ${restoredHealth} health`);
+  }
+
+  if (definition.wellFedTurns !== undefined) {
+    parts.push("steadying light settles on you");
+  }
+
+  if (definition.resistanceTurns !== undefined) {
+    parts.push("a ward settles over you");
+  }
+
+  if (definition.recharge) {
+    parts.push("the charged gear is whole again");
+  }
+
+  let next: GameState = {
+    ...state,
+    inventory,
+    equipment,
+    satiety,
+    wellFedTurns,
+    resistanceTurns,
+    character: restoredHealth > 0 ? { ...state.character, hp: nextHp } : state.character,
+    log: appendLog(state.log, {
+      turn,
+      message: `You invoke the ${name}.${parts.length > 0 ? ` ${parts.join("; ")}.` : ""} ${charges - 1} charge${charges - 1 === 1 ? "" : "s"} remain.`,
+      tone: "info",
+    }),
+  };
+
+  if (
+    definition.backlashChance !== undefined &&
+    definition.backlashChance > 0 &&
+    new Rng(deriveSeed(state.seed, `invoke:${stack.id}:${state.turns}:${charges}`)).next() <
+      definition.backlashChance
+  ) {
+    const damage = definition.backlashDamage ?? 2;
+    const hp = Math.max(0, next.character.hp - damage);
+    next = {
+      ...next,
+      character: { ...next.character, hp },
+      deathCause: hp <= 0 ? "Killed by an enchantment backlash." : next.deathCause,
+      log: appendLog(next.log, {
+        turn,
+        message: `The ${name.toLowerCase()} backlashes. You lose ${damage} health.`,
+        tone: "danger",
+      }),
+    };
+  }
+
   return finishItemAction(next);
 }
 
@@ -1721,6 +1856,7 @@ export function craftRecipeGame(state: GameState, recipeId: string): GameState {
         id: recipe.output,
         count: recipe.outputCount,
         quality,
+        ...(definition?.charges !== undefined ? { charges: definition.charges } : {}),
       }),
       log: appendLog(next.log, {
         turn,

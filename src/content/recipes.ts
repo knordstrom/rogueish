@@ -1,7 +1,8 @@
 import type { AbilityId } from "./abilities";
 import type { ItemTag } from "./items";
 
-export type CraftingSkillId = "cooking" | "weaponsmithing" | "alchemy" | "projectile_crafting";
+export type CraftingSkillId =
+  "cooking" | "weaponsmithing" | "alchemy" | "projectile_crafting" | "electronics" | "enchanting";
 
 export type CraftStation =
   | "kitchen"
@@ -11,7 +12,10 @@ export type CraftStation =
   | "alchemyBench"
   | "fletchingBench"
   | "caveLab"
-  | "workbench";
+  | "workbench"
+  | "poweredWorkbench"
+  | "enchantingBench"
+  | "leySite";
 
 export interface RecipeInput {
   itemId?: string;
@@ -44,6 +48,9 @@ export const STATION_NAMES: Record<CraftStation, string> = {
   fletchingBench: "Fletching bench",
   caveLab: "Cave lab",
   workbench: "Workbench",
+  poweredWorkbench: "Powered workbench",
+  enchantingBench: "Enchanting bench",
+  leySite: "Ley site",
 };
 
 export const CRAFTING_SKILLS: readonly CraftingSkillId[] = [
@@ -51,6 +58,8 @@ export const CRAFTING_SKILLS: readonly CraftingSkillId[] = [
   "weaponsmithing",
   "alchemy",
   "projectile_crafting",
+  "electronics",
+  "enchanting",
 ];
 
 export const CRAFTING_RECIPES: Record<string, RecipeDefinition> = {
@@ -590,6 +599,294 @@ export const CRAFTING_RECIPES: Record<string, RecipeDefinition> = {
     output: "master_arbalest",
     outputCount: 1,
   },
+  signal_lantern: {
+    id: "signal_lantern",
+    name: "Signal lantern",
+    skill: "electronics",
+    recipeTier: 1,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 0,
+    turns: 2,
+    inputs: [
+      { itemId: "scrap_metal", count: 2, label: "Scrap metal" },
+      { itemId: "copper_wire", count: 2, label: "Copper wire" },
+      { itemId: "candle", count: 1, label: "Candle" },
+    ],
+    output: "signal_lantern",
+    outputCount: 1,
+  },
+  power_cell: {
+    id: "power_cell",
+    name: "Power cell",
+    skill: "electronics",
+    recipeTier: 1,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 0,
+    turns: 1,
+    inputs: [
+      { itemId: "scrap_metal", count: 1, label: "Scrap metal" },
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+    ],
+    output: "power_cell",
+    outputCount: 1,
+  },
+  spark_core: {
+    id: "spark_core",
+    name: "Spark core",
+    skill: "electronics",
+    recipeTier: 2,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 6,
+    turns: 2,
+    inputs: [
+      { itemId: "crystal_shard", count: 2, label: "Crystal shard" },
+      { itemId: "scrap_metal", count: 2, label: "Scrap metal" },
+      { itemId: "copper_wire", count: 2, label: "Copper wire" },
+    ],
+    output: "spark_core",
+    outputCount: 1,
+    finalePart: true,
+  },
+  shock_baton: {
+    id: "shock_baton",
+    name: "Shock baton",
+    skill: "electronics",
+    recipeTier: 2,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 6,
+    turns: 2,
+    inputs: [
+      { itemId: "scrap_metal", count: 2, label: "Scrap metal" },
+      { itemId: "crystal_shard", count: 1, label: "Crystal shard" },
+      { itemId: "copper_wire", count: 2, label: "Copper wire" },
+    ],
+    output: "shock_baton",
+    outputCount: 1,
+  },
+  motion_sensor: {
+    id: "motion_sensor",
+    name: "Motion sensor",
+    skill: "electronics",
+    recipeTier: 3,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "crystal_shard", count: 1, label: "Crystal shard" },
+      { itemId: "copper_wire", count: 2, label: "Copper wire" },
+      { itemId: "power_cell", count: 1, label: "Power cell" },
+    ],
+    output: "motion_sensor",
+    outputCount: 1,
+  },
+  powered_crank: {
+    id: "powered_crank",
+    name: "Powered crank",
+    skill: "electronics",
+    recipeTier: 3,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "scrap_metal", count: 2, label: "Scrap metal" },
+      { itemId: "power_cell", count: 1, label: "Power cell" },
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+    ],
+    output: "powered_crank",
+    outputCount: 1,
+  },
+  field_repair_kit: {
+    id: "field_repair_kit",
+    name: "Field repair kit",
+    skill: "electronics",
+    recipeTier: 3,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "scrap_metal", count: 2, label: "Scrap metal" },
+      { itemId: "power_cell", count: 1, label: "Power cell" },
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+    ],
+    output: "field_repair_kit",
+    outputCount: 1,
+  },
+  arc_maul: {
+    id: "arc_maul",
+    name: "Arc maul",
+    skill: "electronics",
+    recipeTier: 4,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 14,
+    turns: 3,
+    inputs: [
+      { itemId: "tempered_ingot", count: 1, label: "Tempered ingot" },
+      { itemId: "crystal_shard", count: 2, label: "Crystal shard" },
+      { itemId: "copper_wire", count: 2, label: "Copper wire" },
+    ],
+    output: "arc_maul",
+    outputCount: 1,
+  },
+  resonant_core: {
+    id: "resonant_core",
+    name: "Resonant core",
+    skill: "electronics",
+    recipeTier: 5,
+    stations: ["poweredWorkbench"],
+    ability: "intelligence",
+    difficulty: 18,
+    turns: 3,
+    inputs: [
+      { itemId: "spark_core", count: 1, label: "Spark core" },
+      { itemId: "power_cell", count: 2, label: "Power cell" },
+      { itemId: "crystal_shard", count: 2, label: "Crystal shard" },
+    ],
+    output: "resonant_core",
+    outputCount: 1,
+  },
+  rune_shard: {
+    id: "rune_shard",
+    name: "Rune shard",
+    skill: "enchanting",
+    recipeTier: 1,
+    stations: ["enchantingBench", "leySite"],
+    ability: "wisdom",
+    difficulty: 0,
+    turns: 1,
+    inputs: [
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+      { itemId: "crystal_shard", count: 1, label: "Crystal shard" },
+    ],
+    output: "rune_shard",
+    outputCount: 2,
+  },
+  ward_charm: {
+    id: "ward_charm",
+    name: "Ward charm",
+    skill: "enchanting",
+    recipeTier: 1,
+    stations: ["enchantingBench", "leySite"],
+    ability: "wisdom",
+    difficulty: 0,
+    turns: 1,
+    inputs: [
+      { itemId: "rune_shard", count: 1, label: "Rune shard" },
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+    ],
+    output: "ward_charm",
+    outputCount: 1,
+  },
+  rune_ward: {
+    id: "rune_ward",
+    name: "Rune ward",
+    skill: "enchanting",
+    recipeTier: 2,
+    stations: ["leySite"],
+    ability: "wisdom",
+    difficulty: 6,
+    turns: 2,
+    inputs: [
+      { itemId: "crystal_shard", count: 2, label: "Crystal shard" },
+      { itemId: "rune_shard", count: 2, label: "Rune shard" },
+      { itemId: "copper_wire", count: 2, label: "Copper wire" },
+    ],
+    output: "rune_ward",
+    outputCount: 1,
+    finalePart: true,
+  },
+  healing_wand: {
+    id: "healing_wand",
+    name: "Healing wand",
+    skill: "enchanting",
+    recipeTier: 2,
+    stations: ["enchantingBench", "leySite"],
+    ability: "wisdom",
+    difficulty: 6,
+    turns: 2,
+    inputs: [
+      { itemId: "rune_shard", count: 1, label: "Rune shard" },
+      { itemId: "crystal_shard", count: 1, label: "Crystal shard" },
+      { itemId: "empty_bottle", count: 1, label: "Empty bottle" },
+    ],
+    output: "healing_wand",
+    outputCount: 1,
+  },
+  trail_bag: {
+    id: "trail_bag",
+    name: "Trail bag",
+    skill: "enchanting",
+    recipeTier: 3,
+    stations: ["enchantingBench", "leySite"],
+    ability: "wisdom",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "linen_bandage", count: 2, label: "Linen bandage" },
+      { itemId: "rune_shard", count: 1, label: "Rune shard" },
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+    ],
+    output: "trail_bag",
+    outputCount: 1,
+  },
+  greater_ward: {
+    id: "greater_ward",
+    name: "Greater ward",
+    skill: "enchanting",
+    recipeTier: 3,
+    stations: ["leySite"],
+    ability: "wisdom",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "ward_charm", count: 1, label: "Ward charm" },
+      { itemId: "crystal_shard", count: 2, label: "Crystal shard" },
+      { itemId: "rune_shard", count: 1, label: "Rune shard" },
+    ],
+    output: "greater_ward",
+    outputCount: 1,
+  },
+  rune_wand: {
+    id: "rune_wand",
+    name: "Rune wand",
+    skill: "enchanting",
+    recipeTier: 4,
+    stations: ["leySite"],
+    ability: "wisdom",
+    difficulty: 14,
+    turns: 3,
+    inputs: [
+      { itemId: "healing_wand", count: 1, label: "Healing wand" },
+      { itemId: "rune_shard", count: 2, label: "Rune shard" },
+      { itemId: "crystal_shard", count: 1, label: "Crystal shard" },
+    ],
+    output: "rune_wand",
+    outputCount: 1,
+  },
+  resonant_sigil: {
+    id: "resonant_sigil",
+    name: "Resonant sigil",
+    skill: "enchanting",
+    recipeTier: 5,
+    stations: ["leySite"],
+    ability: "wisdom",
+    difficulty: 18,
+    turns: 3,
+    inputs: [
+      { itemId: "rune_ward", count: 1, label: "Rune ward" },
+      { itemId: "greater_ward", count: 1, label: "Greater ward" },
+      { itemId: "rune_wand", count: 1, label: "Rune wand" },
+    ],
+    output: "resonant_sigil",
+    outputCount: 1,
+  },
 };
 
 export const CRAFTING_RECIPE_LIST = Object.values(CRAFTING_RECIPES);
@@ -616,6 +913,10 @@ export const STARTING_RECIPE_IDS = [
   "steadying_tonic",
   "short_bow",
   "wooden_arrows",
+  "signal_lantern",
+  "power_cell",
+  "rune_shard",
+  "ward_charm",
 ] as const;
 
 export function startingRecipes(skill?: CraftingSkillId): string[] {
@@ -639,6 +940,10 @@ export function recipeSkillLabel(skill: CraftingSkillId): string {
       return "Alchemy";
     case "projectile_crafting":
       return "Projectile Crafting";
+    case "electronics":
+      return "Electronics";
+    case "enchanting":
+      return "Enchanting";
   }
 }
 

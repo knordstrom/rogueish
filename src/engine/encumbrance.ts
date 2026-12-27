@@ -1,6 +1,7 @@
 import { ADVANCEMENT } from "../content/advancement";
 import { derivedStats } from "./abilities";
 import type { GameState } from "./game";
+import { getItemDefinition } from "../content/items";
 import { hungerMovementPenalty, hungerStageFor } from "./hunger";
 import { totalWeight } from "./items";
 
@@ -17,7 +18,12 @@ export function carriedWeight(state: GameState): number {
 }
 
 export function carryCapacity(state: GameState): number {
-  return derivedStats(state.character.abilities).carryingCapacity;
+  const bonus = Object.values(state.equipment).reduce((sum, stack) => {
+    const definition = stack ? getItemDefinition(stack.id) : undefined;
+    return sum + (definition?.carryBonus ?? 0);
+  }, 0);
+
+  return derivedStats(state.character.abilities).carryingCapacity + bonus;
 }
 
 export function isOverCapacity(state: GameState): boolean {

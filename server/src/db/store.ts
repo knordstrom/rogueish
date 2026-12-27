@@ -499,6 +499,8 @@ export class SaveStore {
 
       if (typeof parsed.game?.act === "number") {
         act = parsed.game.act;
+      } else if (completed.includes("hold_the_line")) {
+        act = 4;
       } else if (completed.includes("current_falters")) {
         act = 3;
       } else if (completed.includes("emberfall")) {

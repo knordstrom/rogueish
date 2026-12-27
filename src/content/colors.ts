@@ -42,6 +42,9 @@ export const TILE_COLORS: Record<Tile, string> = {
   fletchingBench: "#d4a56a",
   caveLab: "#9c7bd6",
   workbench: "#c58d55",
+  poweredWorkbench: "#6ab0e6",
+  enchantingBench: "#c17bd9",
+  leySite: "#7bdcf0",
 };
 
 /** Brown skin-tone palette used for the player and, in I9, townspeople. */

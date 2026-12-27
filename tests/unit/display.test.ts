@@ -77,6 +77,10 @@ function makeState(
       "steadying_tonic",
       "short_bow",
       "wooden_arrows",
+      "signal_lantern",
+      "power_cell",
+      "rune_shard",
+      "ward_charm",
     ],
     nodeHarvests: {},
   };

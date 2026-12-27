@@ -39,7 +39,10 @@ export type Tile =
   | "alchemyBench"
   | "fletchingBench"
   | "caveLab"
-  | "workbench";
+  | "workbench"
+  | "poweredWorkbench"
+  | "enchantingBench"
+  | "leySite";
 
 export interface Position {
   x: number;
@@ -84,6 +87,9 @@ const GLYPHS: Record<Tile, string> = {
   fletchingBench: "B",
   caveLab: "C",
   workbench: "W",
+  poweredWorkbench: "P",
+  enchantingBench: "E",
+  leySite: "Y",
 };
 
 export const TILE_IDS = Object.keys(GLYPHS) as Tile[];
@@ -128,6 +134,9 @@ const OPAQUE = new Set<Tile>([
   "fletchingBench",
   "caveLab",
   "workbench",
+  "poweredWorkbench",
+  "enchantingBench",
+  "leySite",
 ]);
 
 export function isWalkable(tile: Tile): boolean {

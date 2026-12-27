@@ -7,6 +7,7 @@ import {
   I7_SAVE_SCHEMA_VERSION,
   I9_SAVE_SCHEMA_VERSION,
   I10_SAVE_SCHEMA_VERSION,
+  I11_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -197,6 +198,15 @@ describe("save envelope validation", () => {
     };
     expect(validateSaveEnvelope(i10).ok).toBe(false);
     expect(validateSaveEnvelope(i10, { allowLegacy: true }).ok).toBe(true);
+
+    const i11 = {
+      ...current,
+      schemaVersion: I11_SAVE_SCHEMA_VERSION,
+      generatorVersion: 9,
+      contentVersion: 10,
+    };
+    expect(validateSaveEnvelope(i11).ok).toBe(false);
+    expect(validateSaveEnvelope(i11, { allowLegacy: true }).ok).toBe(true);
   });
 
   it("rejects malformed game state field by field", () => {

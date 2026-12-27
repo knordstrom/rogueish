@@ -65,6 +65,24 @@ describe("calling content", () => {
     ]);
   });
 
+  it("defines signatures for the Electronics and Enchanting callings", () => {
+    const signatures = ["tinkerer", "curio_keeper"].flatMap((calling) =>
+      CALLINGS[calling as keyof typeof CALLINGS].specializations.map(
+        (specialization) => specialization.signature,
+      ),
+    );
+
+    expect(signatures).toHaveLength(4);
+    expect(signatures.every((signature) => signature?.effect.type === "skillCheck")).toBe(true);
+    expect(new Set(signatures.map((signature) => signature?.id)).size).toBe(4);
+    expect(signatures.map((signature) => signature?.effect.skill)).toEqual([
+      "electronics",
+      "electronics",
+      "enchanting",
+      "enchanting",
+    ]);
+  });
+
   it("detects invalid favored skills, kits, and specialization counts", () => {
     const broken = {
       ...CALLINGS,

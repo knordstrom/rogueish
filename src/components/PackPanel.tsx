@@ -27,8 +27,12 @@ function stackLabel(stack: ItemStack): string {
   const name = definition?.name ?? stack.id;
   const quality = stack.quality === "plain" ? "" : `${QUALITY_NAMES[stack.quality]} `;
   const count = stack.count > 1 ? ` ×${stack.count}` : "";
+  const charges =
+    stack.charges !== undefined
+      ? ` (${stack.charges} charge${stack.charges === 1 ? "" : "s"})`
+      : "";
 
-  return `${quality}${name}${count}`;
+  return `${quality}${name}${count}${charges}`;
 }
 
 export function PackPanel({
