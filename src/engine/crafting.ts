@@ -18,6 +18,8 @@ import type { Tile } from "./tiles";
 const PORTABLE_KITS: Record<CraftingSkillId, string> = {
   cooking: "cook_kit",
   weaponsmithing: "forge_kit",
+  alchemy: "alembic_kit",
+  projectile_crafting: "fletching_kit",
 };
 
 const STATION_TILES: Record<CraftStation, readonly Tile[]> = {
@@ -25,6 +27,10 @@ const STATION_TILES: Record<CraftStation, readonly Tile[]> = {
   campfire: ["campfire"],
   garage: ["garage"],
   forge: ["forge"],
+  alchemyBench: ["alchemyBench"],
+  fletchingBench: ["fletchingBench"],
+  caveLab: ["caveLab"],
+  workbench: ["workbench"],
 };
 
 export interface RecipeInputStatus {

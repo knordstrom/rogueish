@@ -58,6 +58,8 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
     entries: [
       { itemId: "cave_mushroom", weight: 3, minCount: 1, maxCount: 2 },
       { itemId: "iron_ore", weight: 2 },
+      { itemId: "sinew", weight: 2, minCount: 1, maxCount: 2 },
+      { itemId: "feathers", weight: 1, minCount: 2, maxCount: 4 },
       { itemId: "candle", weight: 2 },
       { itemId: "hand_torch", weight: 1 },
       { itemId: "throwing_stone", weight: 2, minCount: 2, maxCount: 4 },
@@ -71,6 +73,9 @@ export const LOOT_TABLES: Record<LootTableKey, LootTable> = {
       { itemId: "empty_bottle", weight: 2 },
       { itemId: "copper_wire", weight: 2 },
       { itemId: "linen_bandage", weight: 2 },
+      { itemId: "sinew", weight: 2, minCount: 1, maxCount: 2 },
+      { itemId: "feathers", weight: 2, minCount: 2, maxCount: 4 },
+      { itemId: "hardwood", weight: 1, minCount: 1, maxCount: 2 },
       { itemId: "oil_lantern", weight: 1 },
       { itemId: "leather_armor", weight: 1 },
       { itemId: "iron_maul", weight: 1 },

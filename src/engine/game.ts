@@ -29,9 +29,12 @@ import type { CharacterState, ClockState, LogEntry, LogTone } from "./character"
 import {
   attackMonster,
   hostileInSight,
+  canFireRangedWeapon,
+  fireRangedWeapon as fireItem,
   monsterAt,
   nearestVisibleMonster,
   runMonsterTurn,
+  visibleMonsters,
   throwInventoryItem as throwItem,
 } from "./combat";
 import type { PursuitContext, RestBlocker } from "./combat";
@@ -86,8 +89,10 @@ export interface GameState {
   portalActive: boolean;
   coins: number;
   flags: Record<string, boolean>;
+  act: number;
   satiety: number;
   wellFedTurns: number;
+  resistanceTurns: number;
   knownRecipes: string[];
   nodeHarvests: Record<string, number>;
   npcs: NpcStates;
@@ -228,8 +233,10 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
     portalActive,
     coins: STARTING_COINS,
     flags: {},
+    act: 1,
     satiety: ADVANCEMENT.hunger.startingSatiety,
     wellFedTurns: 0,
+    resistanceTurns: 0,
     knownRecipes: [...STARTING_RECIPE_IDS],
     nodeHarvests: {},
     npcs: createNpcsForWorld(normalizedSeed, world.areas, {
@@ -1320,11 +1327,81 @@ export function activateInventoryItem(state: GameState, index: number): GameStat
     return eatInventoryItem(state, index, definition.name);
   }
 
+  if (definition?.use === "drink") {
+    return drinkInventoryItem(state, index, definition.name);
+  }
+
   if (definition?.use === "perform") {
     return performInventoryItem(state, index);
   }
 
   return state;
+}
+
+export function drinkInventoryItem(state: GameState, index: number, name: string): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const stack = state.inventory[index];
+
+  if (!stack) {
+    return state;
+  }
+
+  const definition = getItemDefinition(stack.id);
+
+  if (definition?.use !== "drink") {
+    return state;
+  }
+
+  const turn = state.turns + 1;
+  const quality = stack.quality === "fine" ? 1.25 : stack.quality === "masterwork" ? 1.5 : 1;
+  const restored = Math.round((definition.satiety ?? 0) * quality);
+  const healed = Math.round((definition.heal ?? 0) * quality);
+  const satiety = Math.min(ADVANCEMENT.hunger.maxSatiety, state.satiety + restored);
+  const wellFedTurns =
+    definition.wellFedTurns !== undefined
+      ? Math.max(state.wellFedTurns, Math.round(definition.wellFedTurns * quality))
+      : state.wellFedTurns;
+  const resistanceTurns =
+    definition.resistanceTurns !== undefined
+      ? Math.max(state.resistanceTurns, Math.round(definition.resistanceTurns * quality))
+      : state.resistanceTurns;
+  const nextHp = Math.min(state.character.maxHp, state.character.hp + healed);
+  const restoredHealth = nextHp - state.character.hp;
+  const parts: string[] = [];
+
+  if (restoredHealth > 0) {
+    parts.push(`You recover ${restoredHealth} health`);
+  }
+
+  if (restored > 0) {
+    parts.push(`satiety rises to ${hungerStage(satiety).toLowerCase()}`);
+  }
+
+  if (definition.wellFedTurns !== undefined) {
+    parts.push("you feel well fed");
+  }
+
+  if (definition.resistanceTurns !== undefined) {
+    parts.push("the air around you feels warded");
+  }
+
+  const next: GameState = {
+    ...state,
+    satiety,
+    wellFedTurns,
+    resistanceTurns,
+    inventory: removeOne(state.inventory, index),
+    character: restoredHealth > 0 ? { ...state.character, hp: nextHp } : state.character,
+    log: appendLog(state.log, {
+      turn,
+      message: `You drink the ${name}.${parts.length > 0 ? ` ${parts.join("; ")}.` : ""}`,
+      tone: "info",
+    }),
+  };
+  return finishItemAction(next);
 }
 
 export function performInventoryItem(state: GameState, index: number): GameState {
@@ -1461,6 +1538,20 @@ export function throwInventoryItem(state: GameState, index: number, targetId?: s
   }
 
   const next = throwItem(state, index, targetId);
+
+  if (next === state) {
+    return state;
+  }
+
+  return endPlayerTurn(next);
+}
+
+export function fireRangedWeaponGame(state: GameState, targetId?: string): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const next = fireItem(state, targetId);
 
   if (next === state) {
     return state;
@@ -1646,30 +1737,48 @@ export function craftRecipeGame(state: GameState, recipeId: string): GameState {
       site: state.cavePlan.levels[state.currentArea]?.site ?? undefined,
       itemTags: definition?.tags ?? [],
     });
-  } else if (check.criticalFailure) {
-    const hp = Math.max(0, next.character.hp - ADVANCEMENT.crafting.mishapDamage);
-    next = {
-      ...next,
-      character: { ...next.character, hp },
-      deathCause: hp <= 0 ? "Killed in a crafting mishap." : next.deathCause,
-      log: appendLog(next.log, {
-        turn,
-        message:
-          recipe.skill === "cooking"
-            ? `The ${recipe.name.toLowerCase()} spoils and the pan spits. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`
-            : `The ${recipe.name.toLowerCase()} cracks in the heat. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`,
-        tone: "danger",
-      }),
-    };
   } else {
-    next = {
-      ...next,
-      log: appendLog(next.log, {
-        turn,
-        message: `You fail to make ${recipe.name.toLowerCase()}. The ingredients are spent.`,
-        tone: "info",
-      }),
-    };
+    if (recipe.skill === "alchemy") {
+      next = {
+        ...next,
+        inventory: addStack(next.inventory, {
+          id: "alchemy_sludge",
+          count: 1,
+          quality: "plain",
+        }),
+      };
+    }
+
+    if (check.criticalFailure) {
+      const hp = Math.max(0, next.character.hp - ADVANCEMENT.crafting.mishapDamage);
+      next = {
+        ...next,
+        character: { ...next.character, hp },
+        deathCause: hp <= 0 ? "Killed in a crafting mishap." : next.deathCause,
+        log: appendLog(next.log, {
+          turn,
+          message:
+            recipe.skill === "cooking"
+              ? `The ${recipe.name.toLowerCase()} spoils and the pan spits. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`
+              : recipe.skill === "alchemy"
+                ? `The mixture backlashes and the glass spits. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`
+                : `The ${recipe.name.toLowerCase()} cracks in the heat. You lose ${ADVANCEMENT.crafting.mishapDamage} health.`,
+          tone: "danger",
+        }),
+      };
+    } else {
+      next = {
+        ...next,
+        log: appendLog(next.log, {
+          turn,
+          message:
+            recipe.skill === "alchemy"
+              ? `You fail to make ${recipe.name.toLowerCase()}. The mixture turns to sludge.`
+              : `You fail to make ${recipe.name.toLowerCase()}. The ingredients are spent.`,
+          tone: "info",
+        }),
+      };
+    }
   }
 
   if (!isPlayerAlive(next) || next.deathCause !== null) {
@@ -1906,6 +2015,21 @@ export function availableActions(state: GameState): AvailableAction[] {
       shortcut: "T",
       command: { type: "throwNearest" },
     });
+  }
+
+  if (canFireRangedWeapon(state)) {
+    const targets = visibleMonsters(state);
+    const nearest = nearestVisibleMonster(state);
+
+    for (const target of targets) {
+      const name = getMonsterDefinition(target.species)?.name ?? target.species;
+      actions.push({
+        id: `fire:${target.id}`,
+        label: `Fire at the ${name.toLowerCase()}`,
+        ...(target.id === nearest?.id ? { shortcut: "F" } : {}),
+        command: { type: "fire", targetId: target.id },
+      });
+    }
   }
 
   actions.push({

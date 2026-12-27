@@ -1,9 +1,17 @@
 import type { AbilityId } from "./abilities";
 import type { ItemTag } from "./items";
 
-export type CraftingSkillId = "cooking" | "weaponsmithing";
+export type CraftingSkillId = "cooking" | "weaponsmithing" | "alchemy" | "projectile_crafting";
 
-export type CraftStation = "kitchen" | "campfire" | "garage" | "forge";
+export type CraftStation =
+  | "kitchen"
+  | "campfire"
+  | "garage"
+  | "forge"
+  | "alchemyBench"
+  | "fletchingBench"
+  | "caveLab"
+  | "workbench";
 
 export interface RecipeInput {
   itemId?: string;
@@ -32,9 +40,18 @@ export const STATION_NAMES: Record<CraftStation, string> = {
   campfire: "Campfire",
   garage: "Garage forge",
   forge: "Forge",
+  alchemyBench: "Alchemy bench",
+  fletchingBench: "Fletching bench",
+  caveLab: "Cave lab",
+  workbench: "Workbench",
 };
 
-export const CRAFTING_SKILLS: readonly CraftingSkillId[] = ["cooking", "weaponsmithing"];
+export const CRAFTING_SKILLS: readonly CraftingSkillId[] = [
+  "cooking",
+  "weaponsmithing",
+  "alchemy",
+  "projectile_crafting",
+];
 
 export const CRAFTING_RECIPES: Record<string, RecipeDefinition> = {
   warm_ration: {
@@ -291,6 +308,288 @@ export const CRAFTING_RECIPES: Record<string, RecipeDefinition> = {
     output: "master_maul",
     outputCount: 1,
   },
+  healing_tonic: {
+    id: "healing_tonic",
+    name: "Healing tonic",
+    skill: "alchemy",
+    recipeTier: 1,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 0,
+    turns: 1,
+    inputs: [
+      { itemId: "wild_herbs", count: 2, label: "Wild herbs" },
+      { itemId: "empty_bottle", count: 1, label: "Empty bottle" },
+    ],
+    output: "healing_tonic",
+    outputCount: 1,
+  },
+  steadying_tonic: {
+    id: "steadying_tonic",
+    name: "Steadying tonic",
+    skill: "alchemy",
+    recipeTier: 1,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 0,
+    turns: 1,
+    inputs: [
+      { itemId: "cave_mushroom", count: 1, label: "Cave mushroom" },
+      { itemId: "wild_herbs", count: 1, label: "Wild herbs" },
+      { itemId: "empty_bottle", count: 1, label: "Empty bottle" },
+    ],
+    output: "steadying_tonic",
+    outputCount: 1,
+  },
+  stabilized_essence: {
+    id: "stabilized_essence",
+    name: "Stabilized essence",
+    skill: "alchemy",
+    recipeTier: 2,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 6,
+    turns: 2,
+    inputs: [
+      { itemId: "cave_mushroom", count: 2, label: "Cave mushroom" },
+      { itemId: "wild_herbs", count: 2, label: "Wild herbs" },
+      { itemId: "empty_bottle", count: 1, label: "Empty bottle" },
+    ],
+    output: "stabilized_essence",
+    outputCount: 1,
+    finalePart: true,
+  },
+  warding_tonic: {
+    id: "warding_tonic",
+    name: "Warding tonic",
+    skill: "alchemy",
+    recipeTier: 2,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 6,
+    turns: 2,
+    inputs: [
+      { itemId: "cave_mushroom", count: 2, label: "Cave mushroom" },
+      { itemId: "empty_bottle", count: 1, label: "Empty bottle" },
+    ],
+    output: "warding_tonic",
+    outputCount: 1,
+  },
+  clearwater_tonic: {
+    id: "clearwater_tonic",
+    name: "Clearwater tonic",
+    skill: "alchemy",
+    recipeTier: 3,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "wild_herbs", count: 2, label: "Wild herbs" },
+      { itemId: "empty_bottle", count: 1, label: "Empty bottle" },
+    ],
+    output: "clearwater_tonic",
+    outputCount: 1,
+  },
+  greater_healing_tonic: {
+    id: "greater_healing_tonic",
+    name: "Greater healing tonic",
+    skill: "alchemy",
+    recipeTier: 4,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 14,
+    turns: 3,
+    inputs: [
+      { itemId: "healing_tonic", count: 1, label: "Healing tonic" },
+      { itemId: "wild_herbs", count: 2, label: "Wild herbs" },
+    ],
+    output: "greater_healing_tonic",
+    outputCount: 1,
+  },
+  greater_warding_tonic: {
+    id: "greater_warding_tonic",
+    name: "Greater warding tonic",
+    skill: "alchemy",
+    recipeTier: 4,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 14,
+    turns: 3,
+    inputs: [
+      { itemId: "warding_tonic", count: 1, label: "Warding tonic" },
+      { itemId: "cave_mushroom", count: 2, label: "Cave mushroom" },
+    ],
+    output: "greater_warding_tonic",
+    outputCount: 1,
+  },
+  current_elixir: {
+    id: "current_elixir",
+    name: "Current elixir",
+    skill: "alchemy",
+    recipeTier: 5,
+    stations: ["alchemyBench", "caveLab"],
+    ability: "intelligence",
+    difficulty: 18,
+    turns: 3,
+    inputs: [
+      { itemId: "stabilized_essence", count: 1, label: "Stabilized essence" },
+      { itemId: "greater_healing_tonic", count: 1, label: "Greater healing tonic" },
+      { itemId: "greater_warding_tonic", count: 1, label: "Greater warding tonic" },
+    ],
+    output: "current_elixir",
+    outputCount: 1,
+  },
+  short_bow: {
+    id: "short_bow",
+    name: "Short bow",
+    skill: "projectile_crafting",
+    recipeTier: 1,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 0,
+    turns: 2,
+    inputs: [
+      { itemId: "hardwood", count: 2, label: "Hardwood" },
+      { itemId: "sinew", count: 1, label: "Sinew cord" },
+    ],
+    output: "short_bow",
+    outputCount: 1,
+  },
+  wooden_arrows: {
+    id: "wooden_arrows",
+    name: "Wooden arrows",
+    skill: "projectile_crafting",
+    recipeTier: 1,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 0,
+    turns: 1,
+    inputs: [
+      { itemId: "hardwood", count: 1, label: "Hardwood" },
+      { itemId: "feathers", count: 2, label: "Feathers" },
+    ],
+    output: "wooden_arrows",
+    outputCount: 4,
+  },
+  sling: {
+    id: "sling",
+    name: "Sling",
+    skill: "projectile_crafting",
+    recipeTier: 2,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 6,
+    turns: 1,
+    inputs: [
+      { itemId: "linen_bandage", count: 2, label: "Linen bandage" },
+      { itemId: "hardwood", count: 1, label: "Hardwood" },
+    ],
+    output: "sling",
+    outputCount: 1,
+  },
+  wooden_bolts: {
+    id: "wooden_bolts",
+    name: "Wooden bolts",
+    skill: "projectile_crafting",
+    recipeTier: 2,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 6,
+    turns: 1,
+    inputs: [
+      { itemId: "hardwood", count: 1, label: "Hardwood" },
+      { itemId: "feathers", count: 1, label: "Feathers" },
+      { itemId: "scrap_metal", count: 1, label: "Scrap metal" },
+    ],
+    output: "wooden_bolts",
+    outputCount: 4,
+  },
+  taut_bowstring: {
+    id: "taut_bowstring",
+    name: "Taut bowstring",
+    skill: "projectile_crafting",
+    recipeTier: 2,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 6,
+    turns: 1,
+    inputs: [
+      { itemId: "sinew", count: 2, label: "Sinew cord" },
+      { itemId: "linen_bandage", count: 1, label: "Linen bandage" },
+    ],
+    output: "taut_bowstring",
+    outputCount: 1,
+    finalePart: true,
+  },
+  crossbow: {
+    id: "crossbow",
+    name: "Crossbow",
+    skill: "projectile_crafting",
+    recipeTier: 3,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "hardwood", count: 2, label: "Hardwood" },
+      { itemId: "scrap_metal", count: 2, label: "Scrap metal" },
+      { itemId: "sinew", count: 1, label: "Sinew cord" },
+    ],
+    output: "crossbow",
+    outputCount: 1,
+  },
+  broadhead_arrows: {
+    id: "broadhead_arrows",
+    name: "Broadhead arrows",
+    skill: "projectile_crafting",
+    recipeTier: 3,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 10,
+    turns: 2,
+    inputs: [
+      { itemId: "hardwood", count: 2, label: "Hardwood" },
+      { itemId: "feathers", count: 2, label: "Feathers" },
+      { itemId: "scrap_metal", count: 1, label: "Scrap metal" },
+    ],
+    output: "broadhead_arrows",
+    outputCount: 2,
+  },
+  recurve_bow: {
+    id: "recurve_bow",
+    name: "Recurve bow",
+    skill: "projectile_crafting",
+    recipeTier: 4,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 14,
+    turns: 3,
+    inputs: [
+      { itemId: "hardwood", count: 2, label: "Hardwood" },
+      { itemId: "sinew", count: 2, label: "Sinew cord" },
+      { itemId: "copper_wire", count: 1, label: "Copper wire" },
+    ],
+    output: "recurve_bow",
+    outputCount: 1,
+  },
+  master_arbalest: {
+    id: "master_arbalest",
+    name: "Master arbalest",
+    skill: "projectile_crafting",
+    recipeTier: 5,
+    stations: ["fletchingBench", "workbench"],
+    ability: "dexterity",
+    difficulty: 18,
+    turns: 3,
+    inputs: [
+      { itemId: "hardwood", count: 2, label: "Hardwood" },
+      { itemId: "sinew", count: 2, label: "Sinew cord" },
+      { itemId: "tempered_ingot", count: 1, label: "Tempered ingot" },
+    ],
+    output: "master_arbalest",
+    outputCount: 1,
+  },
 };
 
 export const CRAFTING_RECIPE_LIST = Object.values(CRAFTING_RECIPES);
@@ -313,6 +612,10 @@ export const STARTING_RECIPE_IDS = [
   "mushroom_skillet",
   "ash_club",
   "iron_knife",
+  "healing_tonic",
+  "steadying_tonic",
+  "short_bow",
+  "wooden_arrows",
 ] as const;
 
 export function startingRecipes(skill?: CraftingSkillId): string[] {
@@ -327,7 +630,16 @@ export function recipeTierLabel(recipeTier: number): string {
 }
 
 export function recipeSkillLabel(skill: CraftingSkillId): string {
-  return skill === "cooking" ? "Cooking" : "Weaponsmithing";
+  switch (skill) {
+    case "cooking":
+      return "Cooking";
+    case "weaponsmithing":
+      return "Weaponsmithing";
+    case "alchemy":
+      return "Alchemy";
+    case "projectile_crafting":
+      return "Projectile Crafting";
+  }
 }
 
 export function recipeAbilityLabel(ability: AbilityId): string {
@@ -344,7 +656,7 @@ export function validateRecipes(): string[] {
     }
     seen.add(recipe.id);
 
-    if (recipe.skill !== "cooking" && recipe.skill !== "weaponsmithing") {
+    if (!CRAFTING_SKILLS.includes(recipe.skill)) {
       errors.push(`recipe ${recipe.id} has an unsupported skill`);
     }
 

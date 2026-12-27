@@ -66,6 +66,8 @@ export function ActionsPanel({ game, open, onToggle, onAction, toggleRef }: Acti
           Shift + move: sprint.
           <br />
           Items: use and equip from the Pack tab.
+          <br />
+          F: fire an equipped ranged weapon with matching ammo.
         </p>
       </section>
     </div>

@@ -38,6 +38,10 @@ export const TILE_COLORS: Record<Tile, string> = {
   forge: "#e07a3f",
   oreVein: "#c2a46b",
   herbPatch: "#7fbf7a",
+  alchemyBench: "#b78de0",
+  fletchingBench: "#d4a56a",
+  caveLab: "#9c7bd6",
+  workbench: "#c58d55",
 };
 
 /** Brown skin-tone palette used for the player and, in I9, townspeople. */

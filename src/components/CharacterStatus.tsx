@@ -80,11 +80,12 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           Rest (R)
         </button>
       </div>
-      {game.sneaking || game.sprintRecovery || game.wellFedTurns > 0 ? (
+      {game.sneaking || game.sprintRecovery || game.wellFedTurns > 0 || game.resistanceTurns > 0 ? (
         <div className="status-effects" data-testid="status-effects">
           {game.sneaking ? <span>Sneaking</span> : null}
           {game.sprintRecovery ? <span>Recovering</span> : null}
           {game.wellFedTurns > 0 ? <span>Well fed</span> : null}
+          {game.resistanceTurns > 0 ? <span>Warded</span> : null}
         </div>
       ) : null}
       <p className="rest-hint" data-testid="rest-hint">

@@ -6,6 +6,7 @@ import {
   I6_SAVE_SCHEMA_VERSION,
   I7_SAVE_SCHEMA_VERSION,
   I9_SAVE_SCHEMA_VERSION,
+  I10_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -347,6 +348,49 @@ describe("save format", () => {
     }
   });
 
+  it("migrates an I10 save, adding act and resistance and backfilling I11 recipes", () => {
+    let game = createGame(12345);
+    game = moveGame(game, 0, 1);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    delete legacyGame.act;
+    delete legacyGame.resistanceTurns;
+    legacyGame.knownRecipes = [
+      "warm_ration",
+      "mushroom_skillet",
+      "ash_club",
+      "iron_knife",
+      "hearth_feast",
+    ];
+    legacyGame.quests = {
+      accepted: {},
+      completed: ["ring_in_the_yard", "first_crossing", "emberfall"],
+      tracked: null,
+    };
+
+    const result = parseSave({
+      schemaVersion: I10_SAVE_SCHEMA_VERSION,
+      generatorVersion: 8,
+      contentVersion: 9,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.act).toBe(2);
+      expect(result.save.game.resistanceTurns).toBe(0);
+      expect(result.save.game.knownRecipes).toEqual(
+        expect.arrayContaining([
+          "hearth_feast",
+          "healing_tonic",
+          "steadying_tonic",
+          "short_bow",
+          "wooden_arrows",
+        ]),
+      );
+    }
+  });
+
   it("migrates an I9 save, adding satiety, known recipes, and node harvests", () => {
     let game = createGame(12345);
     game = moveGame(game, 0, 1);
@@ -390,6 +434,10 @@ describe("save format", () => {
         "mushroom_skillet",
         "ash_club",
         "iron_knife",
+        "healing_tonic",
+        "steadying_tonic",
+        "short_bow",
+        "wooden_arrows",
         "hearth_feast",
         "herbal_tea",
       ]);
@@ -443,6 +491,8 @@ describe("save format", () => {
       ...game,
       satiety: 42,
       wellFedTurns: 4,
+      resistanceTurns: 6,
+      act: 3,
       knownRecipes: [...game.knownRecipes, "hearth_feast"],
       nodeHarvests: { "town:20,46": 2 },
     };
@@ -452,6 +502,8 @@ describe("save format", () => {
     if (parsed.ok) {
       expect(parsed.save.game.satiety).toBe(42);
       expect(parsed.save.game.wellFedTurns).toBe(4);
+      expect(parsed.save.game.resistanceTurns).toBe(6);
+      expect(parsed.save.game.act).toBe(3);
       expect(parsed.save.game.knownRecipes).toContain("hearth_feast");
       expect(parsed.save.game.nodeHarvests).toEqual({ "town:20,46": 2 });
     }
@@ -460,6 +512,9 @@ describe("save format", () => {
       { satiety: -1 },
       { satiety: 101 },
       { wellFedTurns: -1 },
+      { resistanceTurns: -1 },
+      { act: 0 },
+      { act: 5 },
       { knownRecipes: ["not-a-recipe"] },
       { nodeHarvests: { "town:20,46": -1 } },
     ]) {

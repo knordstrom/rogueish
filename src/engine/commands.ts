@@ -24,6 +24,7 @@ import {
   buyVendorServiceGame,
   closeVendorGame,
   craftRecipeGame,
+  fireRangedWeaponGame,
 } from "./game";
 import type { GameState } from "./game";
 import type { SkillId } from "../content/skills";
@@ -39,6 +40,7 @@ export type Command =
   | { type: "unequip"; slot: keyof Equipment }
   | { type: "throw"; index: number; targetId?: string }
   | { type: "throwNearest" }
+  | { type: "fire"; targetId?: string }
   | { type: "rest" }
   | { type: "interact" }
   | { type: "study" }
@@ -98,6 +100,8 @@ export function dispatch(state: GameState, command: Command): GameState {
       return throwInventoryItem(state, command.index, command.targetId);
     case "throwNearest":
       return throwNearestInventoryItem(state);
+    case "fire":
+      return fireRangedWeaponGame(state, command.targetId);
     case "rest":
       return restGame(state);
     case "interact":

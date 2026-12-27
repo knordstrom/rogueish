@@ -44,6 +44,7 @@ export interface QuestDefinition {
   objectives: QuestObjective[];
   reward: QuestReward;
   completionEffect?: "activatePortal";
+  act?: number;
 }
 
 export const MAIN_QUESTS: Record<string, QuestDefinition> = {
@@ -103,6 +104,7 @@ export const MAIN_QUESTS: Record<string, QuestDefinition> = {
       itemCount: 2,
       coins: 20,
     },
+    act: 2,
   },
   emberfall_kitchen: {
     id: "emberfall_kitchen",
@@ -155,6 +157,38 @@ export const MAIN_QUESTS: Record<string, QuestDefinition> = {
       itemCount: 2,
       coins: 10,
     },
+  },
+  current_falters: {
+    id: "current_falters",
+    name: "The Failing Current",
+    summary:
+      "The hearth and forge burn again, but the lights in Millbrook flicker and the caves run thin. Tell both sides what you have seen.",
+    hint: "Speak with the neighbor in Millbrook and the scout in the first cave.",
+    autoStart: true,
+    prerequisites: ["emberfall_kitchen", "emberfall_forge"],
+    objectives: [
+      {
+        id: "tell_millbrook",
+        text: "Tell the neighbor in Millbrook",
+        type: "talk",
+        count: 1,
+        npcId: "town_neighbor",
+      },
+      {
+        id: "tell_scout",
+        text: "Tell the scout in the first cave",
+        type: "talk",
+        count: 1,
+        npcId: "cave_scout",
+      },
+    ],
+    reward: {
+      xpBand: "major",
+      itemId: "cave_mushroom",
+      itemCount: 3,
+      coins: 25,
+    },
+    act: 3,
   },
   first_crossing: {
     id: "first_crossing",

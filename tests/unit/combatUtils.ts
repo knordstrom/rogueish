@@ -97,6 +97,7 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     portalActive: true,
     coins: 0,
     flags: {},
+    act: 1,
     npcs: { arena: [] },
     quests: { accepted: {}, completed: [], tracked: null },
     dialogue: null,
@@ -104,7 +105,17 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     vendorSales: {},
     satiety: overrides.satiety ?? 100,
     wellFedTurns: 0,
-    knownRecipes: ["warm_ration", "mushroom_skillet", "ash_club", "iron_knife"],
+    resistanceTurns: 0,
+    knownRecipes: [
+      "warm_ration",
+      "mushroom_skillet",
+      "ash_club",
+      "iron_knife",
+      "healing_tonic",
+      "steadying_tonic",
+      "short_bow",
+      "wooden_arrows",
+    ],
     nodeHarvests: {},
   };
 }

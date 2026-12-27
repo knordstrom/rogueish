@@ -5,6 +5,7 @@ import {
   I6_SAVE_SCHEMA_VERSION,
   I7_SAVE_SCHEMA_VERSION,
   I9_SAVE_SCHEMA_VERSION,
+  I10_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -636,6 +637,11 @@ function isGameState(value: unknown): value is GameState {
     value.satiety > ADVANCEMENT.hunger.maxSatiety ||
     !isInteger(value.wellFedTurns) ||
     value.wellFedTurns < 0 ||
+    !isInteger(value.resistanceTurns) ||
+    value.resistanceTurns < 0 ||
+    !isInteger(value.act) ||
+    value.act < 1 ||
+    value.act > 4 ||
     !Array.isArray(value.knownRecipes) ||
     !value.knownRecipes.every(
       (recipeId) =>
@@ -989,6 +995,70 @@ function migrateToI10Game(game: Record<string, unknown>): Record<string, unknown
   };
 }
 
+function migrateToI11Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const completed =
+    isRecord(game.quests) && Array.isArray(game.quests.completed)
+      ? game.quests.completed.filter((entry): entry is string => typeof entry === "string")
+      : [];
+  const derivedAct = completed.includes("current_falters")
+    ? 3
+    : completed.includes("emberfall")
+      ? 2
+      : 1;
+  const known = new Set<string>(STARTING_RECIPE_IDS);
+
+  if (Array.isArray(game.knownRecipes)) {
+    for (const recipeId of game.knownRecipes) {
+      if (typeof recipeId === "string" && getRecipeDefinition(recipeId)) {
+        known.add(recipeId);
+      }
+    }
+  }
+
+  if (isRecord(game.character) && isRecord(game.character.skills)) {
+    for (const skill of Object.values(game.character.skills)) {
+      if (!isRecord(skill) || !isRecord(skill.picks)) {
+        continue;
+      }
+
+      const picked = [
+        ...(isRecord(skill.picks.regular) ? Object.values(skill.picks.regular) : []),
+        ...(Array.isArray(skill.picks.insight) ? skill.picks.insight : []),
+      ];
+
+      for (const nodeId of picked) {
+        if (typeof nodeId !== "string") {
+          continue;
+        }
+
+        for (const recipeId of getSkillNode(nodeId)?.recipes ?? []) {
+          known.add(recipeId);
+        }
+      }
+    }
+  }
+
+  let act = isInteger(game.act) && game.act >= 1 && game.act <= 4 ? game.act : derivedAct;
+
+  if (completed.includes("current_falters")) {
+    act = Math.max(act, 3);
+  } else if (completed.includes("emberfall")) {
+    act = Math.max(act, 2);
+  }
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    act,
+    resistanceTurns: isInteger(game.resistanceTurns) ? Math.max(0, game.resistanceTurns) : 0,
+    knownRecipes: [...known],
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -1025,6 +1095,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== I7_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I9_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I10_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
       return reject("unsupported save schema version");
@@ -1104,6 +1175,20 @@ export function parseSave(value: unknown): SaveParseResult {
       }
 
       const migrated = migrateToI10Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= I10_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI11Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

@@ -229,6 +229,18 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
+      if (event.key.toLowerCase() === "f") {
+        event.preventDefault();
+
+        if (sync) {
+          controller.applyGame((current) => dispatch(current, { type: "fire" }));
+        } else {
+          setLocalGame((current) => (current ? dispatch(current, { type: "fire" }) : current));
+        }
+
+        return;
+      }
+
       if (event.key.toLowerCase() === "e") {
         event.preventDefault();
         runCommand({ type: "interact" });

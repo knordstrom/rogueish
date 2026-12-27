@@ -146,6 +146,7 @@ describe("I9 quests and Act 1", () => {
 
     state = advanceQuests(state, { type: "visit", site: "settlement" });
     expect(questStatus(state, "emberfall")).toBe("completed");
+    expect(state.act).toBe(2);
     expect(questStatus(state, "emberfall_kitchen")).toBe("active");
     expect(questStatus(state, "emberfall_forge")).toBe("active");
 
@@ -184,6 +185,13 @@ describe("I9 quests and Act 1", () => {
       itemTags: ["weapon", "tool", "metal"],
     });
     expect(questStatus(state, "emberfall_forge")).toBe("completed");
+    expect(questStatus(state, "current_falters")).toBe("active");
+
+    state = advanceQuests(state, { type: "talk", npcId: "town_neighbor" });
+    state = advanceQuests(state, { type: "talk", npcId: "cave_scout" });
+    expect(questStatus(state, "current_falters")).toBe("completed");
+    expect(state.act).toBe(3);
+    expect(state.log.some((entry) => entry.message === "Act 3 begins.")).toBe(true);
   });
 
   it("accepts and delivers a fetch quest exactly once and trains dialogue skills", () => {

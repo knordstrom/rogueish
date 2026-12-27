@@ -138,17 +138,31 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
     [
       { itemId: "empty_bottle", count: 2 },
       { itemId: "cave_mushroom", count: 2 },
+      { itemId: "wild_herbs", count: 2 },
+      { itemId: "alembic_kit", count: 1 },
     ],
     [
       {
         id: "hobby_alchemist_healer",
         name: "Healer",
         description: "Brews restoratives and soothing draughts.",
+        signature: {
+          id: "healer_soothing_measure",
+          name: "Soothing Measure",
+          description: "Alchemy checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "alchemy" },
+        },
       },
       {
         id: "hobby_alchemist_poisoner",
         name: "Poisoner",
         description: "Brews venoms and nasty reactions.",
+        signature: {
+          id: "poisoner_bitter_measure",
+          name: "Bitter Measure",
+          description: "Alchemy checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "alchemy" },
+        },
       },
     ],
   ),
@@ -217,17 +231,33 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
     [
       { itemId: "pocket_knife", count: 1 },
       { itemId: "throwing_stone", count: 2 },
+      { itemId: "hardwood", count: 4 },
+      { itemId: "sinew", count: 2 },
+      { itemId: "feathers", count: 4 },
+      { itemId: "fletching_kit", count: 1 },
     ],
     [
       {
         id: "basement_fletcher_bowyer",
         name: "Bowyer",
         description: "Makes powerful bows and clean arrows.",
+        signature: {
+          id: "bowyer_true_draw",
+          name: "True Draw",
+          description: "Projectile Crafting checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "projectile_crafting" },
+        },
       },
       {
         id: "basement_fletcher_slinger",
         name: "Slinger",
         description: "Makes slings and clever ammunition.",
+        signature: {
+          id: "slinger_sure_release",
+          name: "Sure Release",
+          description: "Projectile Crafting checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "projectile_crafting" },
+        },
       },
     ],
   ),

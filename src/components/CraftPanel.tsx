@@ -10,7 +10,7 @@ type CraftPanelProps = {
   onCraft: (recipeId: string) => void;
 };
 
-const SKILL_ORDER = ["cooking", "weaponsmithing"] as const;
+const SKILL_ORDER = ["cooking", "weaponsmithing", "alchemy", "projectile_crafting"] as const;
 
 function RecipeCard({
   game,
@@ -77,8 +77,9 @@ export function CraftPanel({ game, onCraft }: CraftPanelProps) {
     <div className="craft-panel" data-testid="craft-panel">
       <h2>Craft</h2>
       <p className="craft-copy">
-        Known recipes, with the exact station and check. Work near a kitchen, campfire, garage, or
-        forge. Practice raises the skill automatically; tree picks unlock more recipes.
+        Known recipes, with the exact station and check. Work near a kitchen, campfire, garage,
+        forge, alchemy bench, cave lab, fletching bench, or workbench. Practice raises the skill
+        automatically; tree picks unlock more recipes.
       </p>
       {SKILL_ORDER.map((skill) => {
         const skillRecipes = recipes.filter((recipe) => recipe.skill === skill);

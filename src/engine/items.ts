@@ -195,7 +195,29 @@ export function createGroundItems(
     }
   }
 
-  const drops = table.dropsMin + rng.nextInt(table.dropsMax - table.dropsMin + 1);
+  const cache =
+    site === "settlement"
+      ? [
+          { id: "sinew", count: 2 },
+          { id: "feathers", count: 2 },
+          { id: "hardwood", count: 2 },
+        ]
+      : [];
+  const cacheSize = Math.min(cache.length, candidates.length);
+  candidates.sort((left, right) => {
+    const leftX = left % map.width;
+    const leftY = Math.floor(left / map.width);
+    const rightX = right % map.width;
+    const rightY = Math.floor(right / map.width);
+    const leftDistance = Math.abs(leftX - map.arrival.x) + Math.abs(leftY - map.arrival.y);
+    const rightDistance = Math.abs(rightX - map.arrival.x) + Math.abs(rightY - map.arrival.y);
+    return leftDistance - rightDistance || left - right;
+  });
+  const cachePositions = candidates.splice(0, cacheSize);
+  const drops = Math.max(
+    0,
+    table.dropsMin + rng.nextInt(table.dropsMax - table.dropsMin + 1) - cacheSize,
+  );
   const groundItems: GroundItem[] = [];
 
   for (let drop = 0; drop < drops && candidates.length > 0; drop += 1) {
@@ -213,6 +235,17 @@ export function createGroundItems(
         count,
         quality: rollQuality(rng),
       },
+    });
+  }
+
+  for (let index = 0; index < cache.length && index < cachePositions.length; index += 1) {
+    const position = cachePositions[index]!;
+    const entry = cache[index]!;
+
+    groundItems.push({
+      x: position % map.width,
+      y: Math.floor(position / map.width),
+      stack: { id: entry.id, count: entry.count, quality: "plain" },
     });
   }
 

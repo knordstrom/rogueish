@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v10, 2026-12-26
+**Status:** v11, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -710,7 +710,7 @@ schedule:
 | Standing-site message and toggleable on-screen map legend | I9.5 |
 | Toggleable context-aware available-actions panel | I9.6 |
 | Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts), hunger, mining/foraging nodes, Emberfall food/forge quests, and the Hearth Cook and Garage Smith content | I10 |
-| Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I11 |
+| Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts), potions/ranged combat, and the Hobby Alchemist/Basement Fletcher content | I11 |
 | Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I12 |
 | Act 4, the finale, the endings, and the content the finale requires | I13 |
 | Content breadth to the v1 floor: the rest of the side quests, deep locations, monster and item definitions, recipes, and skill-tree nodes | I14 |
@@ -975,7 +975,13 @@ tiers, all ingredients obtainable, recipe-tier-2 finale parts present), save; Pl
 sludge and backlash), projectile crafting (bows, crossbows, slings, ammunition, fletching, special
 tips), ranged combat with ammo, both full five-tier trees, recipes, and recipe-tier-2 finale parts, the Hobby
 Alchemist and Basement Fletcher specialization and signature content, and the turn of Act 2 into
-Act 3 as the Current falters in both worlds.
+Act 3 as the Current falters in both worlds. Alchemy failures bottle sludge and critical failures
+backlash; potions heal, grant the well-fed check buff, reduce incoming damage, or restore satiety.
+Ranged weapons fire with a matching equipped weapon and ammo, consume one piece of ammunition per
+shot, and train Ranged; the Actions panel lists each visible target and F fires at the nearest.
+Broadhead arrows cover special tips. Warding softens monster attacks. Act 2 closes when both
+Emberfall quests are complete; telling Millbrook and the cave scout opens Act 3. I11's recipe sources
+are starting knowledge and tree nodes, with notes, NPC, and quest-reward recipes remaining later.
 *Done when:* a player can brew a useful potion and craft and use a projectile weapon with ammo; both
 skills train and level; ranged attacks consume ammo; materials and stations are available in both
 worlds; the recipe-tier-2 finale parts for both lines exist; save preserves all state.
@@ -1156,7 +1162,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I10 — Cooking and weaponsmithing** are delivered; the next step is **I11 — Alchemy and projectile weapons**.
+- **I0 — Foundation** through **I11 — Alchemy and projectile weapons** are delivered; the next step is **I12 — Electronics and enchantment**.
 
 ## 10. Revision history
 
@@ -1172,3 +1178,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v8 | 2026-12-26 | Add I9.5: a standing-site message under the map and a toggleable legend for the characters currently visible on screen. |
 | v9 | 2026-12-26 | Add I9.6: a bottom-right toggleable panel listing the actions available now and letting the player take them. |
 | v10 | 2026-12-26 | Deliver I10: the crafting framework, Cooking and Weaponsmithing trees and recipes, stations and resource nodes, hunger and satiety, Emberfall and its food and forge quests, the Hearth Cook and Garage Smith callings, and the I10 save migration. |
+| v11 | 2026-12-26 | Deliver I11: Alchemy and Projectile Crafting trees, potions and ranged weapons with ammo, alchemy sludge/backlash, Act 2's close and Act 3's opening, Hobby Alchemist/Basement Fletcher content, and the I11 save migration. |
