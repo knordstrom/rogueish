@@ -187,6 +187,31 @@ describe("App shell", () => {
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
   });
 
+  it("keeps movement live while actions are open and closes them with Escape", async () => {
+    const user = userEvent.setup();
+    render(<App createSeed={() => 12345} sync={false} />);
+    await completeNewGameWizard({ name: "Tester" });
+
+    await user.click(screen.getByRole("button", { name: "Legend" }));
+    expect(screen.getByRole("region", { name: "Characters on screen" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.queryByRole("region", { name: "Characters on screen" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Available actions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sneak" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    expect(screen.getByRole("region", { name: "Available actions" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Available actions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2");
+  });
+
   it("handles sneak, interact, and shift-sprint input", async () => {
     render(<App createSeed={() => 12345} sync={false} />);
     await completeNewGameWizard({ name: "Tester" });

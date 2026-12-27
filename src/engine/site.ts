@@ -1,14 +1,6 @@
-import { QUALITY_NAMES, getItemDefinition } from "../content/items";
 import { portalLabel, tileName } from "../content/tileNames";
 import type { GameState } from "./game";
-
-function itemLabel(item: GameState["groundItems"][string][number]): string {
-  const definition = getItemDefinition(item.stack.id);
-  const name = definition?.name ?? item.stack.id;
-  const quality = item.stack.quality === "plain" ? "" : `${QUALITY_NAMES[item.stack.quality]} `;
-  const count = item.stack.count > 1 ? ` ×${item.stack.count}` : "";
-  return `${quality}${name}${count}`;
-}
+import { itemStackLabel } from "./items";
 
 /**
  * One line describing the surface the player is standing on and anything
@@ -27,7 +19,7 @@ export function describeStandingSite(state: GameState): string {
   let message = `You stand on the ${place} in ${where}.`;
   const underfoot = (state.groundItems[state.currentArea] ?? [])
     .filter((item) => item.x === state.player.x && item.y === state.player.y)
-    .map(itemLabel)
+    .map((item) => itemStackLabel(item.stack))
     .sort();
 
   if (underfoot.length > 0) {

@@ -55,7 +55,9 @@ picks, class stages and ranks, insight, and specialization choices survive saves
 The message bar under the map names the surface you are standing on, the town or cave area and any
 special site, and the stacks, counts, and qualities underfoot. The **Legend** button toggles a live
 key for the glyphs, colors, labels, and counts currently on screen, including the player, people,
-creatures, items, remembered terrain, and quest markers.
+creatures, items, remembered terrain, and quest markers. The **Actions** button at the bottom-right
+opens the context-aware action list and lets you take those actions directly; the list stays live as
+you move, and movement and pack hints stay in that panel.
 
 Press **E** to talk to a neighbouring townsperson, interact with a Study object, mirror, Reflect
 site, heavy furniture, forceable door, or climbable obstacle; **Z** toggles sneaking. Hold **Shift**
