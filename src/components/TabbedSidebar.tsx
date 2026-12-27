@@ -33,6 +33,7 @@ type TabbedSidebarProps = {
   packPanel?: ReactNode;
   statusPanel?: ReactNode;
   logPanel?: ReactNode;
+  journalPanel?: ReactNode;
 };
 
 export function TabbedSidebar({
@@ -40,6 +41,7 @@ export function TabbedSidebar({
   packPanel,
   statusPanel,
   logPanel,
+  journalPanel,
 }: TabbedSidebarProps) {
   const [active, setActive] = useState<PanelId>("character");
   const panel = PANELS[active];
@@ -73,6 +75,8 @@ export function TabbedSidebar({
           characterPanel
         ) : active === "pack" && packPanel ? (
           packPanel
+        ) : active === "journal" && journalPanel ? (
+          journalPanel
         ) : active === "log" && logPanel ? (
           logPanel
         ) : (

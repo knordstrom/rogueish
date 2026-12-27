@@ -57,6 +57,9 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           Day {clock.day}
         </span>
         <span className="status-value">Kills {character.kills}</span>
+        <span className="status-value" data-testid="coins-label">
+          Coins {game.coins}
+        </span>
         <button
           type="button"
           className="rest-button"

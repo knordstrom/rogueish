@@ -1,12 +1,8 @@
 import { ADVANCEMENT } from "../content/advancement";
 import { getSkillInfo } from "../content/skills";
 import type { SkillId, SkillNode } from "../content/skills";
-import {
-  canChooseSkillNode,
-  nextSkillLevelCost,
-  regularPickTiers,
-  skillBonus,
-} from "../engine/skills";
+import { effectiveSkillCheckBonus } from "../engine/classes";
+import { canChooseSkillNode, nextSkillLevelCost, regularPickTiers } from "../engine/skills";
 import type { Command } from "../engine/commands";
 import type { GameState } from "../engine/game";
 
@@ -95,7 +91,7 @@ export function SkillTreeOverlay({ game, skillId, onCommand, onClose }: SkillTre
           </div>
           <div>
             <dt>Check bonus</dt>
-            <dd>+{skillBonus(skill)}</dd>
+            <dd>+{effectiveSkillCheckBonus(game.character, skillId)}</dd>
           </div>
           <div>
             <dt>Insight</dt>

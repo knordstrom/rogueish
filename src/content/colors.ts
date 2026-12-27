@@ -50,6 +50,7 @@ export const PERSON_COLORS = [
 export const ITEM_COLOR = "#f5b83d";
 export const VOID_COLOR = "#070c11";
 export const MONSTER_FALLBACK_COLOR = "#ef7b7b";
+export const INACTIVE_PORTAL_COLOR = "#8f86a3";
 
 /** Stable, name-derived skin tone so a person keeps the same color across saves. */
 export function personColor(name: string): string {

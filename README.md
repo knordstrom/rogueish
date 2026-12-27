@@ -37,29 +37,40 @@ falling back to an unowned local run. The browser smokes start both processes au
 
 In the current shell, **New game** creates a server-backed slot and starts a seeded run in Millbrook,
 in the home's backyard. Move with the arrow keys, WASD, vi keys, or the numpad. The **Overmap** button
-lists the discovered town, home, house, and cave-level sites, and the backyard portal leads into the
-Under and back. Caves contain depth-appropriate monsters that wander, chase, attack, and flee; moving
-into one is a melee attack, and **T** throws the best carried thrown item at the nearest visible
-hostile. The sidebar shows HP, level, XP, insight, day, kills, and the rest prompt. Press **R** at a
-bed or campfire to restore HP and advance the day; a rest is refused next to hostiles and cannot be
-repeated until a meaningful action. The **Pack** tab shows equipment, carried items, anything
-underfoot, and Throw actions; press **G** or use the Pack tab to pick items up. The **Log** tab
-records combat, XP, rest, and travel events. Death ends the run, shows a summary, and clears the
-active slot while leaving the player's other slots untouched. The **Character** panel shows the calling, class rank and stage, class XP to the next stage,
-insight, all fifteen skills with their levels and tree buttons, all eleven abilities and their
-uncapped values, practice progress, training hints, and the derived stats used by play. Skill
-levels, skill-tree picks, class stages and ranks, insight, and specialization choices survive saves.
+lists the discovered town, home, house, and cave-level sites. The backyard ring begins dormant:
+search the home for grandmother's notes, then step into the ring to wake it, complete **The Ring in
+the Yard**, and begin **First Crossing** in the Under. Caves contain depth-appropriate monsters that
+wander, chase, attack, and flee; moving into one is a melee attack, and **T** throws the best carried
+thrown item at the nearest visible hostile. The sidebar shows HP, level, XP, insight, day, kills,
+coins, and the rest prompt. Press **R** at a bed or campfire to restore HP and advance the day; a rest
+is refused next to hostiles and cannot be repeated until a meaningful action. The **Pack** tab shows
+equipment, carried items, anything underfoot, and Throw actions; press **G** or use the Pack tab to
+pick items up. The **Log** tab records combat, XP, rest, and travel events. Death ends the run, shows
+a summary, and clears the active slot while leaving the player's other slots untouched. The
+**Character** panel shows the calling, class rank and stage, class XP to the next stage, insight, all
+fifteen skills with their levels and tree buttons, all eleven abilities and their uncapped values,
+practice progress, training hints, and the derived stats used by play. Skill levels, skill-tree
+picks, class stages and ranks, insight, and specialization choices survive saves.
 
-Press **E** to interact with a neighbouring Study object, Reflect site, heavy furniture, forceable
-door, or climbable obstacle; **Z** toggles sneaking. Hold **Shift** while moving to sprint, which
-spends the next movement action; walking into a fence, ledge, or rubble attempts a Climb/Vault.
-Abilities train automatically with challenge-scaled practice: attacks and throws train Dexterity,
-dodging and stealth train Agility, chases and sprints train Speed, lifting and over-capacity
-carrying train Strength, taking hits and eating train Healthiness, Study trains Intelligence,
-Reflect and exploration train Wisdom, and bold or critical checks train Luck. Resting never resets
-practice. Ability baselines, practice curves, check modifiers, derived-stat coefficients and
-soft caps, challenge ratings, encumbrance, character-level thresholds, kill XP, combat constants,
-and the day length live in `config/advancement.json`.
+Press **E** to talk to a neighbouring townsperson, interact with a Study object, mirror, Reflect
+site, heavy furniture, forceable door, or climbable obstacle; **Z** toggles sneaking. Hold **Shift**
+while moving to sprint, which spends the next movement action; walking into a fence, ledge, or
+rubble attempts a Climb/Vault. Abilities train automatically with challenge-scaled practice: attacks
+and throws train Dexterity, dodging and stealth train Agility, chases and sprints train Speed,
+lifting and over-capacity carrying train Strength, taking hits and eating train Healthiness, Study
+trains Intelligence, Reflect and exploration train Wisdom, bold or critical checks train Luck,
+talking and trading train Charisma, grooming at a mirror trains Looks, and performing on a starter
+instrument for a visible audience trains Musicality. Resting never resets practice. Ability
+baselines, practice curves, check modifiers, derived-stat coefficients and soft caps, challenge
+ratings, encumbrance, character-level thresholds, kill XP, quest XP, social practice, combat
+constants, and the day length live in `config/advancement.json`.
+
+The **Journal** tab lists active and completed quests with objective progress, hints, a **Track**
+control, and a tracked marker; quest givers and turn-ins carry a `!` or `?` marker on the map. Town
+NPCs and the first-cave scout offer dialogue and side quests, and the town shop buys and sells items,
+restocks daily, and serves healing meals. Quest rewards pay XP, coins, and items exactly once. The
+four social and field callings (Street Musician, Scholar, Athlete, Scrounger) have working Adept
+specialization signatures that add a bonus to their named skill checks.
 
 **Games** lists the player's slots with each character's calling, class rank and stage, level, act,
 seed, and last-played time, and provides park, play, delete, import, and recovery-code controls.
@@ -67,8 +78,8 @@ seed, and last-played time, and provides park, play, delete, import, and recover
 input until the lease and save are confirmed. The save service keeps the server-confirmed snapshot and
 a separate unconfirmed local tail, so a refresh loads only the confirmed state and offers an
 interrupted tail as a new slot. **Abandon** deletes the current server slot conditionally on the
-active lease and revision. I5, I6, and I7 snapshots are read by the service and migrated by the
-client to the current I8 schema when loaded.
+active lease and revision. I5, I6, I7, and I8 snapshots are read by the service and migrated by the
+client to the current I9 schema when loaded.
 
 ## Engineering team
 

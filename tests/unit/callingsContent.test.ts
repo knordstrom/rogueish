@@ -17,6 +17,18 @@ describe("calling content", () => {
     }
   });
 
+  it("defines signature nodes for the four I9 social and field callings", () => {
+    const signatures = ["street_musician", "scholar", "athlete", "scrounger"].flatMap((calling) =>
+      CALLINGS[calling as keyof typeof CALLINGS].specializations.map(
+        (specialization) => specialization.signature,
+      ),
+    );
+
+    expect(signatures).toHaveLength(8);
+    expect(signatures.every((signature) => signature?.effect.type === "skillCheck")).toBe(true);
+    expect(new Set(signatures.map((signature) => signature?.id)).size).toBe(8);
+  });
+
   it("detects invalid favored skills, kits, and specialization counts", () => {
     const broken = {
       ...CALLINGS,

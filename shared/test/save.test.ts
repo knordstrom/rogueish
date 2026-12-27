@@ -4,6 +4,7 @@ import {
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
+  I7_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -27,7 +28,7 @@ function validSave() {
       inventory: [],
       equipment: {},
       groundItems: {},
-      advancementVersion: 3,
+      advancementVersion: 4,
       character: {
         level: 1,
         xp: 0,
@@ -77,6 +78,24 @@ function validSave() {
       restLocked: false,
       sneaking: false,
       sprintRecovery: false,
+      portalActive: true,
+      coins: 0,
+      flags: { seen: true },
+      npcs: {
+        town: [
+          {
+            id: "town_neighbor",
+            name: "Mara",
+            color: "#d19a66",
+            x: 26,
+            y: 46,
+          },
+        ],
+      },
+      quests: { accepted: {}, completed: [], tracked: null },
+      dialogue: null,
+      vendorOpen: null,
+      vendorSales: {},
       deathCause: null,
       log: [{ turn: 0, message: "Ready.", tone: "info" }],
     },
@@ -141,14 +160,23 @@ describe("save envelope validation", () => {
     expect(validateSaveEnvelope(i6).ok).toBe(false);
     expect(validateSaveEnvelope(i6, { allowLegacy: true }).ok).toBe(true);
 
-    const previous = {
+    const i7 = {
       ...current,
-      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      schemaVersion: I7_SAVE_SCHEMA_VERSION,
       generatorVersion: 6,
       contentVersion: 6,
     };
-    expect(validateSaveEnvelope(previous).ok).toBe(false);
-    expect(validateSaveEnvelope(previous, { allowLegacy: true }).ok).toBe(true);
+    expect(validateSaveEnvelope(i7).ok).toBe(false);
+    expect(validateSaveEnvelope(i7, { allowLegacy: true }).ok).toBe(true);
+
+    const i8 = {
+      ...current,
+      schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
+      generatorVersion: 6,
+      contentVersion: 7,
+    };
+    expect(validateSaveEnvelope(i8).ok).toBe(false);
+    expect(validateSaveEnvelope(i8, { allowLegacy: true }).ok).toBe(true);
   });
 
   it("rejects malformed game state field by field", () => {
@@ -181,6 +209,19 @@ describe("save envelope validation", () => {
       { ...valid.game, monsters: [] },
       { ...valid.game, monsters: { town: "bad" } },
       { ...valid.game, restLocked: "yes" },
+      { ...valid.game, portalActive: "yes" },
+      { ...valid.game, coins: -1 },
+      { ...valid.game, flags: [] },
+      { ...valid.game, npcs: [] },
+      { ...valid.game, quests: null },
+      { ...valid.game, dialogue: { npcId: 1, nodeId: "x" } },
+      { ...valid.game, vendorOpen: 2 },
+      {
+        ...valid.game,
+        dialogue: { npcId: "town_neighbor", nodeId: "start" },
+        vendorOpen: "town_vendor",
+      },
+      { ...valid.game, vendorSales: [] },
       { ...valid.game, sneaking: "yes" },
       { ...valid.game, sprintRecovery: "yes" },
       { ...valid.game, character: { ...valid.game.character, abilities: null } },

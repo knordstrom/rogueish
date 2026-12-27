@@ -106,6 +106,12 @@ export function PackPanel({
           <ul className="pack-list">
             {game.inventory.map((stack, index) => {
               const definition = getItemDefinition(stack.id);
+              const useLabel =
+                definition?.use === "eat"
+                  ? "Eat"
+                  : definition?.use === "perform"
+                    ? "Perform"
+                    : "Use";
 
               return (
                 <li key={`${stack.id}-${stack.quality}-${index}`} className="pack-item">
@@ -115,10 +121,10 @@ export function PackPanel({
                       <button
                         type="button"
                         className="pack-button pack-button--small"
-                        aria-label={`${definition.use === "eat" ? "Eat" : "Use"} ${stackLabel(stack)}`}
+                        aria-label={`${useLabel} ${stackLabel(stack)}`}
                         onClick={() => onUse(index)}
                       >
-                        {definition.use === "eat" ? "Eat" : "Use"}
+                        {useLabel}
                       </button>
                     ) : null}
                     {definition?.slot && definition.use !== "equip" ? (

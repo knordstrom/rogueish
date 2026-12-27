@@ -78,6 +78,10 @@ function walkToTransition(state: GameState, target: Position): GameState {
       ...state.monsters,
       [state.currentArea]: [],
     },
+    npcs: {
+      ...state.npcs,
+      [state.currentArea]: [],
+    },
   };
 
   if (current.player.x === target.x && current.player.y === target.y) {
@@ -184,6 +188,14 @@ function makeState(
     log: [],
     sneaking: false,
     sprintRecovery: false,
+    portalActive: true,
+    coins: 0,
+    flags: {},
+    npcs: { a: [], b: [] },
+    quests: { accepted: {}, completed: [], tracked: null },
+    dialogue: null,
+    vendorOpen: null,
+    vendorSales: {},
   };
 }
 

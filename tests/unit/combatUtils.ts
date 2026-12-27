@@ -92,5 +92,13 @@ export function makeArena(overrides: ArenaOptions = {}): GameState {
     log: [],
     sneaking: overrides.sneaking ?? false,
     sprintRecovery: overrides.sprintRecovery ?? false,
+    portalActive: true,
+    coins: 0,
+    flags: {},
+    npcs: { arena: [] },
+    quests: { accepted: {}, completed: [], tracked: null },
+    dialogue: null,
+    vendorOpen: null,
+    vendorSales: {},
   };
 }

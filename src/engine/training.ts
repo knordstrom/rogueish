@@ -11,6 +11,7 @@ import {
   awardSignatureClassXp as awardSignatureClassXpForCharacter,
 } from "./classes";
 import type { GameState } from "./game";
+import { advanceQuests } from "./quests";
 import { practiceForSkillChallenge, trainSkill } from "./skills";
 
 interface PracticeOptions {
@@ -99,8 +100,9 @@ export function awardSkillPractice(
     },
   };
   next = appendMessages(next, result.messages, turn);
+  next = applyFavoredClassXp(next, awardFavoredSkillClassXp(next.character, skill), turn);
 
-  return applyFavoredClassXp(next, awardFavoredSkillClassXp(next.character, skill), turn);
+  return advanceQuests(next, { type: "skill", skillId: skill, count: 1 });
 }
 
 export function awardSignatureClassXp(

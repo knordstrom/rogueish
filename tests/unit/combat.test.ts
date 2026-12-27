@@ -21,6 +21,7 @@ import {
 import { createRunSummary } from "../../src/engine/runSummary";
 import type { GameState } from "../../src/engine/game";
 import type { ItemStack } from "../../src/engine/items";
+import type { Tile } from "../../src/engine/tiles";
 import { makeArena, makeMonster } from "./combatUtils";
 
 describe("combat math and equipment", () => {
@@ -327,5 +328,32 @@ describe("monster AI", () => {
       chasing: new Set(["monster-1"]),
     });
     expect(pursued.character.abilities.speed.value).toBe(11);
+  });
+
+  it("keeps monsters off NPC tiles", () => {
+    const tiles: Array<{ x: number; y: number; tile: Tile }> = [];
+
+    for (let y = 0; y < 9; y += 1) {
+      for (let x = 0; x < 9; x += 1) {
+        tiles.push({ x, y, tile: y === 4 && x >= 3 && x <= 7 ? "floor" : "wall" });
+      }
+    }
+
+    const base = makeArena({
+      player: { x: 7, y: 4 },
+      monster: makeMonster("cave_rat", 4, 4),
+      tiles,
+    });
+    const state: GameState = {
+      ...base,
+      npcs: {
+        arena: [{ id: "town_neighbor", name: "Mara", color: "#d19a66", x: 5, y: 4 }],
+      },
+    };
+
+    const next = runMonsterTurn(state);
+    expect(next.monsters.arena?.[0]?.x).toBe(4);
+    expect(next.monsters.arena?.[0]?.y).toBe(4);
+    expect(next.npcs.arena?.[0]).toEqual(state.npcs.arena?.[0]);
   });
 });

@@ -3,6 +3,7 @@ import type { AbilityId } from "../content/abilities";
 import { CALLINGS } from "../content/callings";
 import type { CallingId } from "../content/callings";
 import type { SkillId } from "../content/skills";
+import { skillBonus } from "./skills";
 import { maxHpForAbilityScores } from "./abilities";
 import type { CharacterState } from "./character";
 
@@ -62,6 +63,23 @@ export function classHpBonus(character: CharacterState): number {
   const specializationBonus = character.specialization ? classes.specializationBenefit.maxHp : 0;
 
   return stageBonus + rankBonus + specializationBonus;
+}
+
+export function signatureSkillBonus(character: CharacterState, skillId: SkillId): number {
+  const specialization = CALLINGS[character.calling]?.specializations.find(
+    (entry) => entry.id === character.specialization,
+  );
+  const signature = specialization?.signature;
+
+  if (signature?.effect.type === "skillCheck" && signature.effect.skill === skillId) {
+    return ADVANCEMENT.classes.signatureSkillBonus;
+  }
+
+  return 0;
+}
+
+export function effectiveSkillCheckBonus(character: CharacterState, skillId: SkillId): number {
+  return skillBonus(character.skills[skillId]) + signatureSkillBonus(character, skillId);
 }
 
 export function maxHpForCharacter(character: CharacterState): number {

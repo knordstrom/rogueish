@@ -1,5 +1,6 @@
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
 import { getItemDefinition } from "../content/items";
+import { STARTING_COINS } from "../content/economy";
 import { CALLINGS } from "../content/callings";
 import type { CharacterCreationInput } from "./creation";
 import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
@@ -26,10 +27,20 @@ import type { PursuitContext, RestBlocker } from "./combat";
 import { abilityCheck, baseChallenge, monsterChallenge } from "./abilities";
 import type { AbilityId } from "../content/abilities";
 import type { SkillId } from "../content/skills";
-import { selectSkillNode, skillBonus } from "./skills";
+import { selectSkillNode } from "./skills";
 import { awardAbilityPractice, awardCheckLuck, awardSkillPractice } from "./training";
-import { chooseSpecialization } from "./classes";
+import { chooseSpecialization, effectiveSkillCheckBonus } from "./classes";
+import { adjacentNpc, createNpcsForArea, createNpcsForWorld, npcAt } from "./npcs";
+import type { NpcStates } from "./npcs";
+import { advanceQuests, createQuestLog } from "./quests";
+import type { QuestLog } from "./quests";
 import { encumbranceChallenge, isOverCapacity, movementAllowanceFor } from "./encumbrance";
+import {
+  chooseDialogue as chooseDialogueState,
+  closeDialogue as closeDialogueState,
+  openDialogue as openDialogueState,
+} from "./dialogue";
+import { buyVendorItem, buyVendorService, sellInventoryItem } from "./vendors";
 
 export interface AreaState {
   map: AreaMap;
@@ -57,6 +68,14 @@ export interface GameState {
   log: LogEntry[];
   sneaking: boolean;
   sprintRecovery: boolean;
+  portalActive: boolean;
+  coins: number;
+  flags: Record<string, boolean>;
+  npcs: NpcStates;
+  quests: QuestLog;
+  dialogue: { npcId: string; nodeId: string } | null;
+  vendorOpen: string | null;
+  vendorSales: Record<string, { day: number; sold: Record<string, number> }>;
 }
 
 const DARKNESS_SIGHT = 1;
@@ -140,6 +159,24 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
     monsters[id] = level ? spawnForArea(map, normalizedSeed, id, level.depth, level.site) : [];
   }
 
+  const homeMap = world.areas.home;
+
+  if (homeMap) {
+    const note = {
+      x: homeMap.width - 5,
+      y: homeMap.height - 2,
+    };
+    groundItems.home = [
+      ...(groundItems.home ?? []).filter((item) => item.x !== note.x || item.y !== note.y),
+      {
+        x: note.x,
+        y: note.y,
+        stack: { id: "grandmothers_notes", count: 1, quality: "plain" },
+      },
+    ];
+  }
+
+  const portalActive = creation ? false : true;
   const state: GameState = {
     seed: normalizedSeed,
     areas,
@@ -161,12 +198,24 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
     log: [
       {
         turn: 0,
-        message: "You stand in the backyard. The portal to the Under hums quietly.",
+        message: portalActive
+          ? "You stand in the backyard. The portal to the Under hums quietly."
+          : "You stand in the backyard. The ring in the yard is silent under the storm clouds.",
         tone: "info",
       },
     ],
     sneaking: false,
     sprintRecovery: false,
+    portalActive,
+    coins: STARTING_COINS,
+    flags: {},
+    npcs: createNpcsForWorld(normalizedSeed, world.areas, {
+      town: [`${world.startPlayer.x},${world.startPlayer.y}`],
+    }),
+    quests: createQuestLog(normalizedSeed),
+    dialogue: null,
+    vendorOpen: null,
+    vendorSales: {},
   };
 
   return withVision(state, world.startArea, world.startPlayer);
@@ -370,7 +419,7 @@ function climbAttempt(
     return null;
   }
 
-  if (monsterAt(state, landing)) {
+  if (monsterAt(state, landing) || npcAt(state, landing)) {
     return null;
   }
 
@@ -383,7 +432,7 @@ function climbAttempt(
     `interaction:${state.currentArea}:${state.turns}:climb:${target.x},${target.y}`,
     abilityValue,
     challenge,
-    skillBonus(state.character.skills.athletics),
+    effectiveSkillCheckBonus(state.character, "athletics"),
   );
   const name = tile === "fence" ? "fence" : tile === "ledge" ? "ledge" : "rubble";
   let next = addCombatLog(
@@ -409,6 +458,7 @@ function enterTransition(state: GameState, transition: Transition): GameState {
   let areas = state.areas;
   let groundItems = state.groundItems;
   let monsters = state.monsters;
+  let npcs = state.npcs;
   let enteredName: string;
 
   if (!areas[transition.to]) {
@@ -426,9 +476,20 @@ function enterTransition(state: GameState, transition: Transition): GameState {
       ...groundItems,
       [transition.to]: createGroundItems(map, state.seed, transition.to, spec.site),
     };
+    const spawnedMonsters = spawnForArea(map, state.seed, transition.to, spec.depth, spec.site);
     monsters = {
       ...monsters,
-      [transition.to]: spawnForArea(map, state.seed, transition.to, spec.depth, spec.site),
+      [transition.to]: spawnedMonsters,
+    };
+    const occupied = new Set(
+      spawnedMonsters
+        .filter((monster) => monster.hp > 0)
+        .map((monster) => `${monster.x},${monster.y}`),
+    );
+    occupied.add(`${transition.arrival.x},${transition.arrival.y}`);
+    npcs = {
+      ...npcs,
+      [transition.to]: createNpcsForArea(state.seed, transition.to, map, occupied),
     };
   } else {
     enteredName = areas[transition.to]!.map.name;
@@ -439,6 +500,7 @@ function enterTransition(state: GameState, transition: Transition): GameState {
     areas,
     groundItems,
     monsters,
+    npcs,
     visited,
     currentArea: transition.to,
     player: transition.arrival,
@@ -453,6 +515,13 @@ function enterTransition(state: GameState, transition: Transition): GameState {
       turn: state.turns + 1,
     });
   }
+
+  const site = state.cavePlan.levels[transition.to]?.site ?? undefined;
+  next = advanceQuests(next, {
+    type: "visit",
+    areaId: transition.to,
+    site,
+  });
 
   return next;
 }
@@ -506,6 +575,10 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
       break;
     }
 
+    if (npcAt(next, { x, y })) {
+      break;
+    }
+
     const tile = tileAt(area, x, y);
 
     if (isClimbable(tile)) {
@@ -528,6 +601,23 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
 
     if (transition) {
       if (stepIndex === 0) {
+        if (tile === "portal") {
+          next = advanceQuests(next, { type: "visit", tile: "portal" });
+        }
+
+        if (tile === "portal" && !next.portalActive) {
+          next = {
+            ...next,
+            log: appendLog(next.log, {
+              turn: next.turns,
+              message: "The ring in the yard is dark. Grandmother's notes might explain it.",
+              tone: "info",
+            }),
+          };
+          special = true;
+          break;
+        }
+
         next = enterTransition(next, transition);
         special = true;
       }
@@ -596,7 +686,7 @@ function actionCheck(
   skill?: SkillId,
 ): { state: GameState; success: boolean } {
   const value = state.character.abilities[ability].value;
-  const bonus = skill ? skillBonus(state.character.skills[skill]) : 0;
+  const bonus = skill ? effectiveSkillCheckBonus(state.character, skill) : 0;
   const check = abilityCheck(state.seed, label, value, challenge, bonus);
   let next = awardAbilityPractice(state, ability, challenge, { turn });
 
@@ -851,9 +941,89 @@ export function toggleSneakGame(state: GameState): GameState {
   };
 }
 
-export function interactGame(state: GameState): GameState {
-  if (!isPlayerAlive(state) || state.deathCause !== null) {
+function mirrorSpot(state: GameState): { position: Position } | null {
+  return findAdjacentTile(state, (tile) => tile === "mirror");
+}
+
+export function groomGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null || !mirrorSpot(state)) {
     return state;
+  }
+
+  const challenge = baseChallenge(ADVANCEMENT.social.groom);
+  const turn = state.turns + 1;
+  let next = {
+    ...state,
+    log: appendLog(state.log, {
+      turn,
+      message: "You tidy yourself at the mirror.",
+      tone: "info",
+    }),
+  };
+  next = awardAbilityPractice(next, "looks", challenge, { turn });
+  return finishItemAction(next);
+}
+
+export function openDialogueGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null || state.dialogue || state.vendorOpen) {
+    return state;
+  }
+
+  const npc = adjacentNpc(state);
+
+  if (!npc) {
+    return state;
+  }
+
+  const opened = openDialogueState(state, npc.id);
+
+  if (opened === state) {
+    return state;
+  }
+
+  const ended = finishItemAction(opened);
+  return ended.character.hp > 0 ? ended : { ...ended, dialogue: null };
+}
+
+export function chooseDialogueGame(state: GameState, choiceId: string): GameState {
+  return chooseDialogueState(state, choiceId);
+}
+
+export function closeDialogueGame(state: GameState): GameState {
+  return closeDialogueState(state);
+}
+
+export function buyVendorItemGame(state: GameState, vendorId: string, itemId: string): GameState {
+  return buyVendorItem(state, vendorId, itemId);
+}
+
+export function sellVendorItemGame(
+  state: GameState,
+  vendorId: string,
+  inventoryIndex: number,
+): GameState {
+  return sellInventoryItem(state, vendorId, inventoryIndex);
+}
+
+export function buyVendorServiceGame(
+  state: GameState,
+  vendorId: string,
+  serviceId: string,
+): GameState {
+  return buyVendorService(state, vendorId, serviceId);
+}
+
+export function closeVendorGame(state: GameState): GameState {
+  return state.vendorOpen ? { ...state, vendorOpen: null } : state;
+}
+
+export function interactGame(state: GameState): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null || state.dialogue || state.vendorOpen) {
+    return state;
+  }
+
+  if (adjacentNpc(state)) {
+    return openDialogueGame(state);
   }
 
   const area = state.areas[state.currentArea]!;
@@ -868,6 +1038,10 @@ export function interactGame(state: GameState): GameState {
 
   if (reflectSpot(state)) {
     return reflectGame(state);
+  }
+
+  if (mirrorSpot(state)) {
+    return groomGame(state);
   }
 
   if (findAdjacentTile(state, (tile) => tile === "forceDoor")) {
@@ -927,7 +1101,7 @@ export function pickupItems(state: GameState): GameState {
     inventory = addStack(inventory, item.stack);
   }
 
-  return finishItemAction({
+  let next: GameState = {
     ...state,
     inventory,
     groundItems: {
@@ -936,7 +1110,17 @@ export function pickupItems(state: GameState): GameState {
         (item) => !(item.x === state.player.x && item.y === state.player.y),
       ),
     },
-  });
+  };
+
+  for (const item of here) {
+    next = advanceQuests(next, {
+      type: "collect",
+      itemId: item.stack.id,
+      count: item.stack.count,
+    });
+  }
+
+  return finishItemAction(next);
 }
 
 function addGroundStack(ground: GroundItem[], position: Position, stack: ItemStack): GroundItem[] {
@@ -1044,7 +1228,65 @@ export function activateInventoryItem(state: GameState, index: number): GameStat
     return eatInventoryItem(state, index, definition.name);
   }
 
+  if (definition?.use === "perform") {
+    return performInventoryItem(state, index);
+  }
+
   return state;
+}
+
+export function performInventoryItem(state: GameState, index: number): GameState {
+  if (!isPlayerAlive(state) || state.deathCause !== null) {
+    return state;
+  }
+
+  const stack = state.inventory[index];
+  const definition = stack ? getItemDefinition(stack.id) : undefined;
+
+  if (!stack || definition?.use !== "perform") {
+    return state;
+  }
+
+  const area = state.areas[state.currentArea]!;
+  const audience = (state.npcs[state.currentArea] ?? []).some(
+    (npc) => state.visible[npc.y * area.map.width + npc.x] === true,
+  );
+  const turn = state.turns + 1;
+
+  if (!audience) {
+    return finishItemAction({
+      ...state,
+      log: appendLog(state.log, {
+        turn,
+        message: `You tap the ${definition.name}, but no one is listening.`,
+        tone: "info",
+      }),
+    });
+  }
+
+  const challenge = baseChallenge(ADVANCEMENT.social.perform);
+  const value = state.character.abilities.musicality.value;
+  const check = abilityCheck(
+    state.seed,
+    `social:${state.currentArea}:${state.turns}:perform:${stack.id}`,
+    value,
+    challenge,
+    effectiveSkillCheckBonus(state.character, "performance"),
+  );
+  let next = {
+    ...state,
+    log: appendLog(state.log, {
+      turn,
+      message: check.success
+        ? `You play the ${definition.name}. A few heads turn.`
+        : `You play the ${definition.name}, but the tune slips.`,
+      tone: "info",
+    }),
+  };
+  next = awardAbilityPractice(next, "musicality", challenge, { turn });
+  next = awardSkillPractice(next, "performance", challenge, { turn });
+  next = awardCheckLuck(next, check, value, { turn });
+  return finishItemAction(next);
 }
 
 export function eatInventoryItem(state: GameState, index: number, name: string): GameState {

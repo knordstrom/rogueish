@@ -3,6 +3,7 @@ import {
   GENERATOR_VERSION,
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
+  I7_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -11,6 +12,14 @@ import type { SaveEnvelope as SharedSaveEnvelope } from "@rogueish/shared";
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
 import { ABILITY_IDS } from "../content/abilities";
 import { getSkillInfo, getSkillNode, SKILL_IDS } from "../content/skills";
+import { STARTING_COINS } from "../content/economy";
+import { getDialogueTree } from "../content/dialogue";
+import { getNpcTemplate } from "../content/npcs";
+import { getVendorDefinition } from "../content/vendors";
+import { createNpcsForWorld } from "../engine/npcs";
+import { questCatalog } from "../engine/quests";
+import type { NpcState } from "../engine/npcs";
+import type { QuestLog } from "../engine/quests";
 import { CALLINGS } from "../content/callings";
 import { validateCharacterName } from "../engine/creation";
 import { getItemDefinition, QUALITY_NAMES } from "../content/items";
@@ -18,6 +27,7 @@ import type { EquipSlot, ItemQuality } from "../content/items";
 import { getMonsterDefinition, spawnMonsters } from "../content/monsters";
 import type { SpawnedMonster } from "../content/monsters";
 import { createAbilityScores, maxHpForAbilityScores } from "../engine/abilities";
+import { isWalkable } from "../engine/tiles";
 import { isCallingId } from "../engine/creation";
 import { maxHpForCharacter } from "../engine/classes";
 import { createSkillStates } from "../engine/skills";
@@ -426,6 +436,169 @@ function isLogEntry(value: unknown): value is LogEntry {
   );
 }
 
+function isFlags(value: unknown): value is Record<string, boolean> {
+  return isRecord(value) && Object.values(value).every((flag) => typeof flag === "boolean");
+}
+
+function isNpcState(value: unknown): value is NpcState {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    getNpcTemplate(value.id) !== undefined &&
+    typeof value.name === "string" &&
+    value.name.length > 0 &&
+    typeof value.color === "string" &&
+    /^#[0-9a-f]{6}$/i.test(value.color) &&
+    isInteger(value.x) &&
+    isInteger(value.y)
+  );
+}
+
+function isNpcs(value: unknown, areas: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  if (!isRecord(areas)) {
+    return false;
+  }
+
+  const maps = new Map<string, AreaMap>();
+
+  for (const areaId of Object.keys(value)) {
+    const areaState = areas[areaId];
+    if (!isRecord(areaState) || !isAreaMap((areaState as { map?: unknown }).map)) {
+      return false;
+    }
+    maps.set(areaId, areaState.map as AreaMap);
+  }
+
+  for (const [areaId, npcs] of Object.entries(value)) {
+    if (!Array.isArray(npcs)) {
+      return false;
+    }
+
+    const map = maps.get(areaId);
+    if (!map) {
+      return false;
+    }
+
+    const used = new Set<string>();
+
+    for (const npc of npcs) {
+      if (
+        !isNpcState(npc) ||
+        npc.x < 0 ||
+        npc.y < 0 ||
+        npc.x >= map.width ||
+        npc.y >= map.height ||
+        !isWalkable(map.tiles[npc.y * map.width + npc.x]!) ||
+        map.transitions[npc.y * map.width + npc.x] ||
+        used.has(`${npc.x},${npc.y}`)
+      ) {
+        return false;
+      }
+      used.add(`${npc.x},${npc.y}`);
+    }
+  }
+
+  return true;
+}
+
+function isQuestLog(value: unknown, seed: number): value is QuestLog {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.accepted) ||
+    !Array.isArray(value.completed) ||
+    !(value.tracked === null || typeof value.tracked === "string")
+  ) {
+    return false;
+  }
+
+  const catalog = questCatalog(seed);
+  const completed = value.completed as unknown[];
+
+  if (
+    completed.some((id) => typeof id !== "string" || !Object.hasOwn(catalog, id)) ||
+    new Set(completed).size !== completed.length
+  ) {
+    return false;
+  }
+
+  for (const [questId, active] of Object.entries(value.accepted)) {
+    const definition = Object.hasOwn(catalog, questId) ? catalog[questId] : undefined;
+
+    if (
+      !definition ||
+      completed.includes(questId) ||
+      !isRecord(active) ||
+      !isRecord(active.progress)
+    ) {
+      return false;
+    }
+
+    for (const objective of definition.objectives) {
+      const progress = active.progress[objective.id];
+
+      if (
+        progress !== undefined &&
+        (!isInteger(progress) || progress < 0 || progress > objective.count)
+      ) {
+        return false;
+      }
+    }
+  }
+
+  if (value.tracked !== null && !Object.hasOwn(catalog, value.tracked)) {
+    return false;
+  }
+
+  return true;
+}
+
+function isDialogueState(value: unknown): boolean {
+  if (value === null) {
+    return true;
+  }
+
+  if (!isRecord(value) || typeof value.npcId !== "string" || typeof value.nodeId !== "string") {
+    return false;
+  }
+
+  const template = getNpcTemplate(value.npcId);
+  const tree = template ? getDialogueTree(template.dialogueId) : undefined;
+
+  return Boolean(tree && Object.hasOwn(tree.nodes, value.nodeId));
+}
+
+function isVendorSales(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  for (const [vendorId, sales] of Object.entries(value)) {
+    const vendor = getVendorDefinition(vendorId);
+
+    if (
+      !vendor ||
+      !isRecord(sales) ||
+      !isInteger(sales.day) ||
+      sales.day < 1 ||
+      !isRecord(sales.sold)
+    ) {
+      return false;
+    }
+
+    for (const [itemId, sold] of Object.entries(sales.sold)) {
+      if (!vendor.stock.some((entry) => entry.itemId === itemId) || !isInteger(sold) || sold < 0) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 function isGameState(value: unknown): value is GameState {
   if (!isRecord(value) || !isRecord(value.areas) || !isCavePlan(value.cavePlan)) {
     return false;
@@ -455,6 +628,18 @@ function isGameState(value: unknown): value is GameState {
     typeof value.restLocked !== "boolean" ||
     typeof value.sneaking !== "boolean" ||
     typeof value.sprintRecovery !== "boolean" ||
+    typeof value.portalActive !== "boolean" ||
+    !isInteger(value.coins) ||
+    value.coins < 0 ||
+    !isFlags(value.flags) ||
+    !isInteger(value.seed) ||
+    !isQuestLog(value.quests, value.seed >>> 0) ||
+    !isDialogueState(value.dialogue) ||
+    !(
+      value.vendorOpen === null ||
+      (typeof value.vendorOpen === "string" && getVendorDefinition(value.vendorOpen) !== undefined)
+    ) ||
+    !isVendorSales(value.vendorSales) ||
     !(value.deathCause === null || typeof value.deathCause === "string") ||
     !Array.isArray(value.log) ||
     !value.log.every(isLogEntry)
@@ -463,6 +648,10 @@ function isGameState(value: unknown): value is GameState {
   }
 
   const knownAreas = new Set<string>(Object.keys(value.areas));
+
+  if (!isNpcs(value.npcs, value.areas)) {
+    return false;
+  }
 
   for (const areaId of value.visited as string[]) {
     if (!knownAreas.has(areaId)) {
@@ -675,6 +864,64 @@ function migrateToI8Game(game: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+function migrateToI9Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const seed = game.seed >>> 0;
+  const maps: Record<string, AreaMap> = {};
+  const occupied = new Map<string, Set<string>>();
+
+  for (const [areaId, area] of Object.entries(game.areas)) {
+    if (!isRecord(area) || !isAreaMap(area.map)) {
+      return null;
+    }
+
+    maps[areaId] = area.map;
+  }
+
+  if (isRecord(game.monsters)) {
+    for (const [areaId, monsters] of Object.entries(game.monsters)) {
+      if (!Array.isArray(monsters)) {
+        continue;
+      }
+
+      const occupiedInArea = occupied.get(areaId) ?? new Set<string>();
+
+      for (const monster of monsters) {
+        if (isRecord(monster) && isInteger(monster.x) && isInteger(monster.y)) {
+          occupiedInArea.add(`${monster.x},${monster.y}`);
+        }
+      }
+      occupied.set(areaId, occupiedInArea);
+    }
+  }
+
+  if (typeof game.currentArea === "string" && isPosition(game.player)) {
+    const occupiedInArea = occupied.get(game.currentArea) ?? new Set<string>();
+    occupiedInArea.add(`${game.player.x},${game.player.y}`);
+    occupied.set(game.currentArea, occupiedInArea);
+  }
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    portalActive: true,
+    coins: STARTING_COINS,
+    flags: {},
+    npcs: createNpcsForWorld(seed, maps, Object.fromEntries(occupied)),
+    quests: {
+      accepted: {},
+      completed: ["ring_in_the_yard", "first_crossing"],
+      tracked: null,
+    },
+    dialogue: null,
+    vendorOpen: null,
+    vendorSales: {},
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -708,6 +955,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== LEGACY_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I5_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I6_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I7_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
@@ -754,12 +1002,26 @@ export function parseSave(value: unknown): SaveParseResult {
       game = migrated;
     }
 
-    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+    if (value.schemaVersion <= I7_SAVE_SCHEMA_VERSION) {
       if (!isRecord(game)) {
         return reject("legacy save cannot be migrated");
       }
 
       const migrated = migrateToI8Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= PREVIOUS_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI9Game(game);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");

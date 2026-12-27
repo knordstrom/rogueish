@@ -1,4 +1,5 @@
 import { ADVANCEMENT, killXp } from "../content/advancement";
+import { KILL_COINS } from "../content/economy";
 import { getItemDefinition } from "../content/items";
 import type { ItemQuality } from "../content/items";
 import { abilityCheck, derivedStats, monsterChallenge, rollCheck } from "./abilities";
@@ -8,13 +9,15 @@ import type { GameState } from "./game";
 import type { LogTone } from "./character";
 import { appendLog, gainExperience } from "./character";
 import { encumbranceEvasionPenalty } from "./encumbrance";
-import { skillBonus } from "./skills";
+import { effectiveSkillCheckBonus } from "./classes";
 import type { SkillId } from "../content/skills";
 import { Rng, deriveSeed } from "./rng";
 import { isWalkable } from "./tiles";
 import type { Position } from "./tiles";
 import { removeOne } from "./items";
 import { awardAbilityPractice, awardCheckLuck, awardSkillPractice } from "./training";
+import { advanceQuests } from "./quests";
+import { npcAt } from "./npcs";
 
 export type RestBlocker = "dead" | "not-resting" | "hostile" | "rested";
 
@@ -75,14 +78,14 @@ export function playerDefense(state: GameState): number {
     evasion +
       (definition?.defense ?? 0) -
       encumbranceEvasionPenalty(state) +
-      skillBonus(state.character.skills.defense),
+      effectiveSkillCheckBonus(state.character, "defense"),
   );
 }
 
 export function playerAttackBonus(state: GameState, skill?: SkillId): number {
   return (
     derivedStats(state.character.abilities).accuracy +
-    (skill ? skillBonus(state.character.skills[skill]) : 0)
+    (skill ? effectiveSkillCheckBonus(state.character, skill) : 0)
   );
 }
 
@@ -193,7 +196,7 @@ export function attackMonster(state: GameState, targetId: string): GameState {
     const remaining = monsters.filter((monster) => monster.id !== target.id);
     next = replaceMonsters(next, remaining);
     next = addLog(next, `You kill the ${definition.name.toLowerCase()}.`, "combat", turn);
-    next = grantKillXp(next, definition.xpTier, definition.name, turn);
+    next = grantKillXp(next, definition.xpTier, definition.name, definition.id, turn);
   } else {
     const updated = monsters.slice();
     updated[index] = {
@@ -213,13 +216,16 @@ function grantKillXp(
   state: GameState,
   tier: "vermin" | "beast" | "brute" | "horror",
   monsterName: string,
+  species: string,
   turn: number,
 ): GameState {
   const amount = killXp(tier);
+  const coins = KILL_COINS[tier];
   const result = gainExperience({ ...state.character, kills: state.character.kills + 1 }, amount);
   let next = {
     ...state,
     character: result.character,
+    coins: state.coins + coins,
   };
 
   next = addLog(
@@ -228,6 +234,8 @@ function grantKillXp(
     "reward",
     turn,
   );
+  next = addLog(next, `You collect ${coins} coin${coins === 1 ? "" : "s"}.`, "reward", turn);
+  next = advanceQuests(next, { type: "kill", species, count: 1 });
 
   for (const message of result.messages) {
     next = addLog(next, message, "reward", turn);
@@ -321,7 +329,13 @@ export function throwInventoryItem(
       monsters.filter((monster) => monster.id !== target.id),
     );
     next = addLog(next, `You kill the ${monsterDefinition.name.toLowerCase()}.`, "combat", turn);
-    next = grantKillXp(next, monsterDefinition.xpTier, monsterDefinition.name, turn);
+    next = grantKillXp(
+      next,
+      monsterDefinition.xpTier,
+      monsterDefinition.name,
+      monsterDefinition.id,
+      turn,
+    );
   } else {
     const updated = monsters.slice();
     updated[targetIndex] = {
@@ -365,6 +379,7 @@ function monsterStep(
       !isWalkable(map.tiles[index]!) ||
       map.transitions[index] ||
       (x === state.player.x && y === state.player.y) ||
+      npcAt(state, { x, y }) ||
       occupied.has(`${x},${y}`)
     ) {
       continue;
@@ -491,7 +506,7 @@ export function runMonsterTurn(state: GameState, pursuit: PursuitContext = {}): 
           `combat:${next.currentArea}:${next.turns}:stealth:${monster.id}`,
           next.character.abilities.agility.value,
           monsterChallenge(definition),
-          skillBonus(next.character.skills.stealth),
+          effectiveSkillCheckBonus(next.character, "stealth"),
         );
         aware = !stealth.success;
       } else {

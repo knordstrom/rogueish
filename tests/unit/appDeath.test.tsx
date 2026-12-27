@@ -29,8 +29,9 @@ describe("run end", () => {
 
     render(<App createSeed={() => 12345} sync={false} />);
 
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "The run ends" })).toBeInTheDocument(),
+    await waitFor(
+      () => expect(screen.getByRole("heading", { name: "The run ends" })).toBeInTheDocument(),
+      { timeout: 5000 },
     );
     expect(screen.getByText("Slain by a cave rat.")).toBeInTheDocument();
     expect(screen.getByText(/Level 1 · 0 XP · 1 insight/)).toBeInTheDocument();

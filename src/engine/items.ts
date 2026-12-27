@@ -31,6 +31,7 @@ export function createStarterKit(): { inventory: ItemStack[]; equipment: Equipme
       { id: "field_ration", count: 2, quality: "plain" },
       { id: "candle", count: 2, quality: "plain" },
       { id: "throwing_stone", count: 4, quality: "plain" },
+      { id: "hand_drum", count: 1, quality: "plain" },
     ],
     equipment: {
       weapon: null,
@@ -58,6 +59,36 @@ export function addStack(inventory: ItemStack[], stack: ItemStack): ItemStack[] 
   }
 
   return [...inventory, { ...stack }];
+}
+
+export function removeItemCount(
+  inventory: ItemStack[],
+  itemId: string,
+  count: number,
+): ItemStack[] {
+  let next = inventory;
+  let remaining = Math.max(0, count);
+
+  while (remaining > 0) {
+    const index = next.findIndex((stack) => stack.id === itemId);
+
+    if (index < 0) {
+      return inventory;
+    }
+
+    const stack = next[index]!;
+
+    if (stack.count <= remaining) {
+      next = next.filter((_, stackIndex) => stackIndex !== index);
+      remaining -= stack.count;
+    } else {
+      next = next.slice();
+      next[index] = { ...stack, count: stack.count - remaining };
+      remaining = 0;
+    }
+  }
+
+  return next;
 }
 
 export function removeOne(inventory: ItemStack[], index: number): ItemStack[] {

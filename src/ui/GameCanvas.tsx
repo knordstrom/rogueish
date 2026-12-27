@@ -6,6 +6,8 @@ import { cameraTarget, CELL_SIZE, easeCamera } from "./camera";
 
 const FONT =
   'bold 11px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+const MARKER_FONT =
+  'bold 8px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 
 type GameCanvasProps = {
   state: GameState | null;
@@ -123,6 +125,17 @@ export function GameCanvas({ state }: GameCanvasProps) {
 
           context.globalAlpha = opacity.glyph;
           context.fillText(cell.glyph, cellX + CELL_SIZE / 2, cellY + CELL_SIZE / 2);
+
+          if (cell.marker) {
+            context.font = MARKER_FONT;
+            context.fillStyle = cell.marker === "available" ? "#ffd166" : "#8fe7ff";
+            context.fillText(
+              cell.marker === "available" ? "!" : "?",
+              cellX + CELL_SIZE - 3,
+              cellY + 3,
+            );
+            context.font = FONT;
+          }
         }
       }
 
