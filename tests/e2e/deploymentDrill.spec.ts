@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import https from "node:https";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ const repoRoot = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const serverEntry = join(repoRoot, "server/dist/index.js");
 const backupCli = join(repoRoot, "server/dist/cli/backup.js");
 const restoreCli = join(repoRoot, "server/dist/cli/restore.js");
+const certificateScript = join(repoRoot, "scripts/generate-dev-cert.mjs");
 const clientDirectory = join(repoRoot, "dist");
 const snapshotPath = join(repoRoot, "tests/e2e/act4-snapshot.json");
 
@@ -21,6 +23,8 @@ interface ProductionServer {
   child: ChildProcess;
   output: string;
 }
+
+test.use({ ignoreHTTPSErrors: true });
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
@@ -45,16 +49,46 @@ async function freePort(): Promise<number> {
   });
 }
 
-async function startProductionServer(port: number, dbPath: string): Promise<ProductionServer> {
+function healthOverHttps(port: number): Promise<boolean> {
+  return new Promise((resolveHealth) => {
+    const request = https.get(
+      { host: "127.0.0.1", port, path: "/health", rejectUnauthorized: false },
+      (response) => {
+        response.resume();
+        resolveHealth(response.statusCode === 200);
+      },
+    );
+    request.on("error", () => resolveHealth(false));
+    request.setTimeout(1_000, () => request.destroy());
+  });
+}
+
+async function startProductionServer(
+  port: number,
+  dbPath: string,
+  certPath: string,
+  keyPath: string,
+): Promise<ProductionServer> {
+  const baseUrl = `https://127.0.0.1:${port}`;
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOST: "127.0.0.1",
     PORT: String(port),
     ROGUEISH_DB_PATH: dbPath,
     ROGUEISH_STATIC_DIR: clientDirectory,
+    ROGUEISH_PRODUCTION: "true",
+    ROGUEISH_PUBLIC_ORIGIN: baseUrl,
+    ROGUEISH_TLS_CERT: certPath,
+    ROGUEISH_TLS_KEY: keyPath,
   };
-  delete env.ROGUEISH_TLS_CERT;
-  delete env.ROGUEISH_TLS_KEY;
+  delete env.ROGUEISH_TRUST_PROXY;
+  delete env.ROGUEISH_TRUSTED_ORIGINS;
+  delete env.ROGUEISH_SECURE_COOKIES;
+  delete env.ROGUEISH_HSTS;
+  delete env.ROGUEISH_RATE_LIMIT_IDENTITY_MAX;
+  delete env.ROGUEISH_RATE_LIMIT_SAVE_MAX;
+  delete env.ROGUEISH_RATE_LIMIT_WINDOW_MS;
+  delete env.ROGUEISH_RATE_LIMIT_MAX_ENTRIES;
 
   const child = spawn(process.execPath, [serverEntry], {
     cwd: repoRoot,
@@ -76,14 +110,8 @@ async function startProductionServer(port: number, dbPath: string): Promise<Prod
       throw new Error(`the production server exited during startup\n${server.output}`);
     }
 
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/health`);
-
-      if (response.status === 200) {
-        return server;
-      }
-    } catch {
-      // The listener is not ready yet.
+    if (await healthOverHttps(port)) {
+      return server;
     }
 
     await delay(50);
@@ -151,7 +179,9 @@ async function verifyRecoveryAtViewport(
   key: string,
   viewport: { width: number; height: number } | null,
 ): Promise<void> {
-  const context = await browser.newContext(viewport ? { viewport } : {});
+  const context = await browser.newContext(
+    viewport ? { viewport, ignoreHTTPSErrors: true } : { ignoreHTTPSErrors: true },
+  );
 
   try {
     const page = await context.newPage();
@@ -170,8 +200,11 @@ test("the production server serves the client, survives a restart, and restores 
   test.setTimeout(120_000);
 
   const port = await freePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
+  const baseUrl = `https://127.0.0.1:${port}`;
   const workspace = mkdtempSync(join(tmpdir(), "rogueish-e2e-drill-"));
+  const certificateDirectory = join(workspace, "certs");
+  const certPath = join(certificateDirectory, "localhost.crt");
+  const keyPath = join(certificateDirectory, "localhost.key");
   const dbPath = join(workspace, "rogueish.sqlite");
   const backupPath = join(workspace, "rogueish-backup.sqlite");
   const key = randomBytes(32).toString("base64url");
@@ -180,13 +213,20 @@ test("the production server serves the client, survives a restart, and restores 
   let server: ProductionServer | undefined;
 
   try {
-    server = await startProductionServer(port, dbPath);
+    const certificates = runNode(certificateScript, [certificateDirectory]);
+    expect(certificates.status, String(certificates.stderr)).toBe(0);
+
+    server = await startProductionServer(port, dbPath, certPath, keyPath);
 
     await page.goto(`${baseUrl}/some/client/route`);
     await expect(page.getByRole("button", { name: "New game" })).toBeEnabled();
     await expectNoHorizontalOverflow(page);
 
-    api = await playwrightRequest.newContext({ baseURL: baseUrl });
+    api = await playwrightRequest.newContext({
+      baseURL: baseUrl,
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { Origin: baseUrl },
+    });
     const registered = await api.post("/v1/players", { data: { key } });
     expect(registered.status()).toBe(200);
 
@@ -204,11 +244,14 @@ test("the production server serves the client, survives a restart, and restores 
     expect(backup.status, String(backup.stderr)).toBe(0);
 
     await stopProductionServer(server);
-    server = await startProductionServer(port, dbPath);
+    server = await startProductionServer(port, dbPath, certPath, keyPath);
     await verifyRecoveryAtViewport(browser, baseUrl, key, page.viewportSize());
 
     const deleted = await api.delete("/v1/player");
     expect(deleted.status()).toBe(200);
+    const recoveryAfterDelete = await api.post("/v1/sessions", { data: { key } });
+    expect(recoveryAfterDelete.status()).toBe(401);
+    expect(await recoveryAfterDelete.json()).toMatchObject({ code: "unknown_player" });
     await stopProductionServer(server);
     server = undefined;
 
@@ -219,7 +262,7 @@ test("the production server serves the client, survives a restart, and restores 
     const restored = runNode(restoreCli, ["--db", dbPath, "--backup", backupPath, "--yes"]);
     expect(restored.status, String(restored.stderr)).toBe(0);
 
-    server = await startProductionServer(port, dbPath);
+    server = await startProductionServer(port, dbPath, certPath, keyPath);
     await verifyRecoveryAtViewport(browser, baseUrl, key, page.viewportSize());
   } finally {
     if (server) {

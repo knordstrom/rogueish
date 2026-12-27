@@ -1,10 +1,5 @@
 import Fastify from "fastify";
-import type {
-  FastifyHttpsOptions,
-  FastifyInstance,
-  FastifyReply,
-  FastifyRequest,
-} from "fastify";
+import type { FastifyHttpsOptions, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Server as HttpsServer } from "node:https";
 import {
   APP_NAME,
@@ -113,7 +108,11 @@ function readCookie(header: string | undefined, name: string): string | null {
     const cookieName = part.slice(0, separator).trim();
 
     if (cookieName === name) {
-      return decodeURIComponent(part.slice(separator + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(separator + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
 
@@ -136,7 +135,13 @@ function clearSessionCookie(reply: FastifyReply, secure: boolean): void {
 
 function apiPath(url: string): string {
   const queryIndex = url.indexOf("?");
-  return queryIndex === -1 ? url : url.slice(0, queryIndex);
+  const pathname = queryIndex === -1 ? url : url.slice(0, queryIndex);
+
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
 }
 
 function isApiPath(path: string): boolean {

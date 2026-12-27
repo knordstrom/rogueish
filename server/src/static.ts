@@ -1,5 +1,5 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { extname, join, resolve, sep } from "node:path";
+import { extname, join, posix, resolve, sep } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 export interface StaticFile {
@@ -52,7 +52,20 @@ function rawPathname(rawUrl: string): string {
 }
 
 export function isApiPath(rawUrl: string): boolean {
-  const pathname = rawPathname(rawUrl);
+  const raw = rawPathname(rawUrl);
+  let decoded: string;
+
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return false;
+  }
+
+  if (!decoded.startsWith("/")) {
+    return false;
+  }
+
+  const pathname = posix.normalize(decoded);
 
   return (
     pathname === "/v1" ||
@@ -120,13 +133,27 @@ export class StaticSite {
     this.root = realpathSync(resolve(rootDirectory));
 
     const indexPath = join(this.root, "index.html");
-    const info = statSync(indexPath);
+    let realIndexPath: string;
 
-    if (!info.isFile()) {
+    try {
+      realIndexPath = realpathSync(indexPath);
+    } catch (error) {
+      throw new Error(`The static client directory must contain index.html: ${this.root}`, {
+        cause: error,
+      });
+    }
+
+    if (realIndexPath !== this.root && !realIndexPath.startsWith(this.root + sep)) {
+      throw new Error(
+        `The static client's index.html must stay inside the client directory: ${realIndexPath}`,
+      );
+    }
+
+    if (!statSync(realIndexPath).isFile()) {
       throw new Error(`The static client directory must contain index.html: ${this.root}`);
     }
 
-    this.indexBody = readFileSync(indexPath);
+    this.indexBody = readFileSync(realIndexPath);
   }
 
   lookup(rawUrl: string): StaticLookup {

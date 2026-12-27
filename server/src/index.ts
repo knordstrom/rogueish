@@ -1,6 +1,5 @@
 import { buildApp } from "./app.js";
-import { readSecurityEnv } from "./security.js";
-import { readServerConfig, readTlsCredentials } from "./config.js";
+import { readDeploymentConfig, readTlsCredentials } from "./config.js";
 import type { TlsCredentials } from "./config.js";
 
 let app: ReturnType<typeof buildApp> | undefined;
@@ -49,8 +48,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const config = readServerConfig();
-  const security = readSecurityEnv();
+  const { server: config, security } = readDeploymentConfig();
   const tls: TlsCredentials | undefined = config.tls ? readTlsCredentials(config.tls) : undefined;
   const maxSlots = optionalNumber("ROGUEISH_MAX_SLOTS");
   const maxSnapshotBytes = optionalNumber("ROGUEISH_MAX_SNAPSHOT_BYTES");
@@ -88,6 +86,11 @@ async function main(): Promise<void> {
     tls === undefined
       ? "[rogueish] tls disabled; set ROGUEISH_TLS_CERT and ROGUEISH_TLS_KEY for HTTPS"
       : `[rogueish] tls enabled with certificate ${config.tls?.certPath}`,
+  );
+  console.log(
+    security.production === true
+      ? "[rogueish] production security mode enabled"
+      : "[rogueish] development security mode (ROGUEISH_PRODUCTION is not true)",
   );
 }
 

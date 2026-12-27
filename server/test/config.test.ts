@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { readServerConfig } from "../src/config.js";
+import { readDeploymentConfig, readServerConfig } from "../src/config.js";
 
 const cleanups: Array<() => void> = [];
 
@@ -226,5 +226,129 @@ describe("server configuration", () => {
         defaultStaticDirectory: join(directory, "missing-dist"),
       }),
     ).toThrow("ROGUEISH_TLS_CERT must point to a file");
+  });
+});
+
+describe("deployment safety policy", () => {
+  it("allows plain HTTP on loopback in development mode", () => {
+    const directory = tempDirectory();
+    const config = readDeploymentConfig({
+      env: { ROGUEISH_PRODUCTION: "false" },
+      cwd: directory,
+      defaultStaticDirectory: join(directory, "missing-dist"),
+    });
+
+    expect(config.server.host).toBe("127.0.0.1");
+    expect(config.security.production).toBe(false);
+  });
+
+  it("refuses a non-loopback HTTP listener without production mode", () => {
+    const directory = tempDirectory();
+
+    expect(() =>
+      readDeploymentConfig({
+        env: { HOST: "0.0.0.0" },
+        cwd: directory,
+        defaultStaticDirectory: join(directory, "missing-dist"),
+      }),
+    ).toThrow("Refusing to bind HOST=0.0.0.0 without ROGUEISH_PRODUCTION=true");
+  });
+
+  it("requires production mode when a TLS listener is configured", () => {
+    const directory = tempDirectory();
+    const { certPath, keyPath } = tlsFiles();
+
+    expect(() =>
+      readDeploymentConfig({
+        env: { ROGUEISH_TLS_CERT: certPath, ROGUEISH_TLS_KEY: keyPath },
+        cwd: directory,
+        defaultStaticDirectory: join(directory, "missing-dist"),
+      }),
+    ).toThrow("TLS requires ROGUEISH_PRODUCTION=true");
+  });
+
+  it("allows a public production listener with TLS", () => {
+    const directory = tempDirectory();
+    const { certPath, keyPath } = tlsFiles();
+
+    const deployment = readDeploymentConfig({
+      env: {
+        HOST: "0.0.0.0",
+        ROGUEISH_PRODUCTION: "true",
+        ROGUEISH_PUBLIC_ORIGIN: "https://game.example",
+        ROGUEISH_TLS_CERT: certPath,
+        ROGUEISH_TLS_KEY: keyPath,
+      },
+      cwd: directory,
+      defaultStaticDirectory: join(directory, "missing-dist"),
+    });
+
+    expect(deployment.server.host).toBe("0.0.0.0");
+    expect(deployment.security.production).toBe(true);
+    expect(deployment.server.tls).toEqual({ certPath, keyPath });
+  });
+
+  it("allows production behind a trusted TLS proxy on loopback without its own TLS", () => {
+    const directory = tempDirectory();
+
+    const deployment = readDeploymentConfig({
+      env: {
+        ROGUEISH_PRODUCTION: "true",
+        ROGUEISH_PUBLIC_ORIGIN: "https://game.example",
+        ROGUEISH_TRUST_PROXY: "loopback",
+      },
+      cwd: directory,
+      defaultStaticDirectory: join(directory, "missing-dist"),
+    });
+
+    expect(deployment.security.trustProxy).toBe("loopback");
+  });
+
+  it("refuses production without TLS or a trusted TLS proxy", () => {
+    const directory = tempDirectory();
+
+    expect(() =>
+      readDeploymentConfig({
+        env: {
+          ROGUEISH_PRODUCTION: "true",
+          ROGUEISH_PUBLIC_ORIGIN: "https://game.example",
+        },
+        cwd: directory,
+        defaultStaticDirectory: join(directory, "missing-dist"),
+      }),
+    ).toThrow("Production mode requires HTTPS");
+  });
+
+  it("refuses a non-loopback production listener without its own TLS", () => {
+    const directory = tempDirectory();
+
+    expect(() =>
+      readDeploymentConfig({
+        env: {
+          HOST: "0.0.0.0",
+          ROGUEISH_PRODUCTION: "true",
+          ROGUEISH_PUBLIC_ORIGIN: "https://game.example",
+          ROGUEISH_TRUST_PROXY: "loopback",
+        },
+        cwd: directory,
+        defaultStaticDirectory: join(directory, "missing-dist"),
+      }),
+    ).toThrow("without its own TLS listener must bind a loopback HOST");
+  });
+
+  it("refuses trusting every proxy hop in production", () => {
+    const directory = tempDirectory();
+
+    expect(() =>
+      readDeploymentConfig({
+        env: {
+          ROGUEISH_PRODUCTION: "true",
+          ROGUEISH_PUBLIC_ORIGIN: "https://game.example",
+          ROGUEISH_TRUST_PROXY: "true",
+        },
+        cwd: directory,
+        defaultStaticDirectory: join(directory, "missing-dist"),
+      }),
+    ).toThrow("ROGUEISH_TRUST_PROXY=true is not allowed in production mode");
   });
 });

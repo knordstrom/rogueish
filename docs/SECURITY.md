@@ -2,8 +2,9 @@
 
 This document describes the save service's production security configuration: session cookies,
 trusted origins, rate limits, security headers, and proxy trust. TLS termination and static client
-serving are deployment work separate from these application settings; production mode assumes
-browser traffic reaches the server over HTTPS.
+serving are wired in the self-hosted deployment described in
+[`docs/DEPLOYMENT.md`](DEPLOYMENT.md); production mode assumes browser traffic reaches the server
+over HTTPS.
 
 ## Production mode
 
@@ -24,6 +25,9 @@ Production mode requires `ROGUEISH_PUBLIC_ORIGIN` and/or `ROGUEISH_TRUSTED_ORIGI
 if neither is set, or if an origin is not HTTPS. Origins are exact serialized origins
 (`scheme://host[:port]`): no paths, queries, fragments, credentials, wildcards, or subdomain
 patterns. Add every extra hostname explicitly.
+
+Production mode also rejects `ROGUEISH_TRUST_PROXY=true` at startup because trusting every
+forwarding hop lets a client spoof its address. List the exact proxy addresses or CIDRs instead.
 
 Example production environment:
 
@@ -52,7 +56,7 @@ require an `Origin`.
 | `ROGUEISH_TRUSTED_ORIGINS` | unset | Comma-separated additional exact origins accepted for browser mutations. |
 | `ROGUEISH_SECURE_COOKIES` | `true` in production, otherwise `false` | Add `Secure` to the session cookie and the clearing cookie. Production rejects `false`. |
 | `ROGUEISH_HSTS` | `true` in production, otherwise `false` | Send `Strict-Transport-Security: max-age=31536000; includeSubDomains`. |
-| `ROGUEISH_TRUST_PROXY` | `false` | Fastify `trustProxy` value used to derive `request.ip`: `true`/`1`, `false`/`0`, or a comma-separated list of proxy addresses or CIDRs such as `loopback` or `127.0.0.1,10.0.0.0/8`. |
+| `ROGUEISH_TRUST_PROXY` | `false` | Fastify `trustProxy` value used to derive `request.ip`: `true`/`1`, `false`/`0`, or a comma-separated list of proxy addresses or CIDRs such as `loopback` or `127.0.0.1,10.0.0.0/8`. `true`/`1` is rejected in production. |
 | `ROGUEISH_RATE_LIMIT_IDENTITY_MAX` | `300` | Identity requests allowed per client IP per window for `POST /v1/players` and `POST /v1/sessions`. |
 | `ROGUEISH_RATE_LIMIT_SAVE_MAX` | `600` | Requests allowed per player per window for the other `/v1` endpoints; unauthenticated requests are keyed by client IP. |
 | `ROGUEISH_RATE_LIMIT_WINDOW_MS` | `60000` | Fixed window length in milliseconds for both limiters. |
@@ -134,9 +138,9 @@ ROGUEISH_TRUST_PROXY=127.0.0.1,10.0.0.0/8
 
 The proxy must overwrite or sanitize incoming `X-Forwarded-For`, and the Node listener must not be
 reachable directly from untrusted clients. Otherwise a client can spoof the forwarded address and
-evade or skew rate limiting. Never set `ROGUEISH_TRUST_PROXY=true` on an internet-exposed listener:
-it trusts every hop. Hop-count values are rejected by this configuration because Fastify 5 fails
-closed for them; use explicit addresses or CIDRs.
+evade or skew rate limiting. Production mode rejects `ROGUEISH_TRUST_PROXY=true` (and `1`), which
+would trust every hop; use explicit addresses or CIDRs. Hop-count values are rejected by this
+configuration because Fastify 5 fails closed for them.
 
 `request.ip` is used for rate-limit keys only. Origin checking uses the configured trusted origins
 exactly and does not depend on forwarding headers.
@@ -170,5 +174,5 @@ not HTTPS-ready.
   authentication. There is no separate per-key lockout because player keys are high-entropy bearer
   credentials stored only as hashes.
 - This slice adds the baseline headers above and optional HSTS, but no Content-Security-Policy.
-- `ROGUEISH_TRUST_PROXY=true` trusts all forwarding hops and is unsafe unless a trusted edge
-  sanitizes forwarded headers.
+- `ROGUEISH_TRUST_PROXY=true` trusts all forwarding hops and is rejected in production mode. When
+  using a proxy, list only the addresses or CIDRs that may supply forwarded headers.

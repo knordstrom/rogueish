@@ -64,6 +64,3 @@ jobs:
 
       - name: Browser smoke
         run: pnpm test:e2e
-
-      - name: Production restart and restore drill
-        run: pnpm drill:restore

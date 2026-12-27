@@ -59,30 +59,35 @@ The browser tests need Chromium once: `pnpm exec playwright install chromium`.
 
 ## Production
 
-`pnpm build:all` produces the client in `dist/` and the server in `server/dist/`. After that, the
-server can serve both from one origin over plain HTTP for local checks or HTTPS with configured
-certificate files:
+`pnpm build:all` produces the client in `dist/` and the server in `server/dist/`. The server can
+serve both from one origin. Production deployments must enable the server's security mode and use
+HTTPS:
 
 ```bash
 pnpm build:all
-ROGUEISH_DB_PATH=/var/lib/rogueish/rogueish.sqlite pnpm server:start
-
-# Local HTTPS: generate an ignored self-signed pair, then point the server at it.
-pnpm cert:dev
-ROGUEISH_TLS_CERT="$PWD/.certs/localhost.crt" \
-ROGUEISH_TLS_KEY="$PWD/.certs/localhost.key" \
+ROGUEISH_PRODUCTION=true \
+ROGUEISH_PUBLIC_ORIGIN=https://game.example \
+ROGUEISH_TLS_CERT=/etc/rogueish/tls/fullchain.pem \
+ROGUEISH_TLS_KEY=/etc/rogueish/tls/privkey.pem \
+ROGUEISH_DB_PATH=/var/lib/rogueish/rogueish.sqlite \
+HOST=0.0.0.0 PORT=3000 \
 pnpm server:start
 ```
 
 The server serves the static client with SPA fallback and keeps `/v1` and `/health` as API routes.
-Set `ROGUEISH_TLS_CERT` and `ROGUEISH_TLS_KEY` for HTTPS; plain HTTP remains available for local
-tests. Private keys are ignored by git; keep production certificate material and the database
-outside the repository.
+`ROGUEISH_PRODUCTION=true` requires trusted HTTPS origins; it makes cookies `Secure`, enables HSTS,
+and rejects mutating requests without a matching `Origin`. Set `ROGUEISH_TRUST_PROXY` only for the
+exact proxy addresses in front of the process; production rejects `true`. Startup fails closed for
+ambiguous deployments: TLS without production mode, a non-loopback listener without production mode,
+and production without TLS unless a loopback listener names a trusted TLS proxy. See
+[`docs/SECURITY.md`](docs/SECURITY.md) for those settings.
 
-Back up a running database with `pnpm db:backup --out <file>`; restore it only after the server has
-stopped with `pnpm db:restore --backup <file> --yes`. `pnpm drill:restore` proves the restart and
-restore path end to end. See [Self-hosted deployment](docs/DEPLOYMENT.md) for the environment
-variables, systemd example, backup/restore safety rules, and limits.
+Local HTTPS checks can generate an ignored self-signed pair with `pnpm cert:dev`. Back up a running
+database with `pnpm db:backup --out <file>`; restore it only after the server has stopped with
+`pnpm db:restore --backup <file> --yes`. `pnpm drill:restore` proves the restart and restore path end
+to end, including an HTTPS pass when certificate variables are supplied. See
+[Self-hosted deployment](docs/DEPLOYMENT.md) for the environment variables, systemd example,
+backup/restore safety rules, and limits.
 
 Local development uses the non-production security defaults: plain HTTP, no `Secure` session cookie
 or HSTS, and a missing `Origin` allowed for non-browser test clients. Production mode requires an

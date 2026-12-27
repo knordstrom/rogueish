@@ -1,11 +1,26 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { SaveStore } from "../src/db/store.js";
-import { MaintenanceError, backupDatabase, restoreDatabase } from "../src/db/backup.js";
+import {
+  MaintenanceError,
+  backupDatabase,
+  publishBackupFile,
+  restoreDatabase,
+} from "../src/db/backup.js";
 
 const cleanups: Array<() => void> = [];
 
@@ -159,6 +174,37 @@ describe("online database backup", () => {
     expect(rowCounts(second).slots).toBe(2);
   });
 
+  it("creates backups with owner-only permissions", () => {
+    const directory = tempDirectory();
+    const source = join(directory, "live.sqlite");
+    const destination = join(directory, "backup.sqlite");
+    seedGame(source);
+
+    backupDatabase({ sourcePath: source, destinationPath: destination });
+
+    expect(statSync(destination).mode & 0o777).toBe(0o600);
+  });
+
+  it("publishes a finished backup atomically without replacing an existing destination", () => {
+    const directory = tempDirectory();
+    const temporary = join(directory, "pending.sqlite");
+    const destination = join(directory, "backup.sqlite");
+    writeFileSync(temporary, "new backup");
+
+    publishBackupFile(temporary, destination);
+
+    expect(existsSync(temporary)).toBe(false);
+    expect(readFileSync(destination, "utf8")).toBe("new backup");
+
+    const conflictingTemporary = join(directory, "pending-again.sqlite");
+    writeFileSync(conflictingTemporary, "newer backup");
+    const error = failure(() => publishBackupFile(conflictingTemporary, destination));
+
+    expect(error.code).toBe("BACKUP_DESTINATION_EXISTS");
+    expect(readFileSync(destination, "utf8")).toBe("new backup");
+    expect(existsSync(conflictingTemporary)).toBe(true);
+  });
+
   it("refuses to overwrite an existing destination and leaves it untouched", () => {
     const directory = tempDirectory();
     const source = join(directory, "live.sqlite");
@@ -260,6 +306,22 @@ describe("database restore", () => {
 
     expect(error.code).toBe("RESTORE_CONFIRMATION_REQUIRED");
     expect(sha256(live)).toBe(before);
+  });
+
+  it("gives new restored databases private permissions and preserves an existing target's mode", () => {
+    const directory = tempDirectory();
+    const live = join(directory, "live.sqlite");
+    const backup = join(directory, "backup.sqlite");
+    const newTarget = join(directory, "restored", "new.sqlite");
+    seedGame(live);
+    backupDatabase({ sourcePath: live, destinationPath: backup });
+
+    restoreDatabase({ backupPath: backup, databasePath: newTarget, confirm: true });
+    expect(statSync(newTarget).mode & 0o777).toBe(0o600);
+
+    chmodSync(live, 0o640);
+    restoreDatabase({ backupPath: backup, databasePath: live, confirm: true });
+    expect(statSync(live).mode & 0o777).toBe(0o640);
   });
 
   it("can restore into a new database file without a safety copy", () => {

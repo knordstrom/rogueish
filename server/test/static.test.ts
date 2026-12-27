@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { buildApp } from "../src/app.js";
-import { StaticSite, cacheControlFor, contentTypeFor } from "../src/static.js";
+import { StaticSite, cacheControlFor, contentTypeFor, isApiPath } from "../src/static.js";
 
 const parent = mkdtempSync(join(tmpdir(), "rogueish-static-"));
 const root = join(parent, "client");
@@ -173,6 +173,21 @@ describe("production static client", () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toBe(indexHtml);
   });
+
+  it("does not serve index.html for encoded API or health prefixes", async () => {
+    for (const url of [
+      "/%76%31/not-a-route",
+      "/v1/%6Eope",
+      "/%68ealth/not-a-route",
+      "/health/%6Eope",
+    ]) {
+      const response = await app.inject({ method: "GET", url });
+
+      expect(response.statusCode, url).toBe(404);
+      expect(response.headers["content-type"], url).toContain("application/json");
+      expect(response.body, url).not.toBe(indexHtml);
+    }
+  });
 });
 
 describe("static site helpers", () => {
@@ -194,9 +209,21 @@ describe("static site helpers", () => {
 
     expect(site.lookup("assets/app-abc123.js")).toEqual({ kind: "invalid" });
     expect(site.lookup("/%E0%A4%A")).toEqual({ kind: "invalid" });
+    expect(isApiPath("/%76%31/games")).toBe(true);
+    expect(isApiPath("/assets/%76%31.js")).toBe(false);
 
     const missing = join(parent, "empty");
     mkdirSync(missing);
     expect(() => new StaticSite(missing)).toThrow();
+  });
+
+  it("rejects an index.html symlink that leaves the client directory", () => {
+    const outside = join(parent, "outside-index.html");
+    writeFileSync(outside, "outside index");
+    const symlinked = join(parent, "symlinked-client");
+    mkdirSync(symlinked);
+    symlinkSync(outside, join(symlinked, "index.html"));
+
+    expect(() => new StaticSite(symlinked)).toThrow(/index\.html.*inside/);
   });
 });

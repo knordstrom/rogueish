@@ -2,6 +2,8 @@ import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createSecureContext } from "node:tls";
 import { fileURLToPath } from "node:url";
+import { readSecurityEnv, resolveSecurityOptions } from "./security.js";
+import type { ResolvedSecurity, SecurityOptions } from "./security.js";
 
 export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_PORT = 3000;
@@ -32,6 +34,13 @@ export interface TlsCredentials {
   cert: Buffer;
 }
 
+export interface DeploymentConfig {
+  server: ServerConfig;
+  security: SecurityOptions;
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
@@ -39,6 +48,55 @@ function nonEmpty(value: string | undefined): string | undefined {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return LOOPBACK_HOSTS.has(normalized) || /^127(?:\.\d{1,3}){3}$/.test(normalized);
+}
+
+/**
+ * Refuses public or ambiguous deployment configurations. Local HTTP stays loopback-only unless
+ * production mode is enabled, and production mode either serves TLS directly or sits behind an
+ * explicitly trusted TLS-terminating proxy on a loopback listener.
+ */
+export function assertSafeDeployment(
+  config: Pick<ServerConfig, "host" | "tls">,
+  security: Pick<ResolvedSecurity, "production" | "trustProxy">,
+): void {
+  const loopback = isLoopbackHost(config.host);
+
+  if (config.tls !== undefined && !security.production) {
+    throw new Error(
+      "TLS requires ROGUEISH_PRODUCTION=true. Set ROGUEISH_PRODUCTION=true and ROGUEISH_PUBLIC_ORIGIN (or ROGUEISH_TRUSTED_ORIGINS).",
+    );
+  }
+
+  if (!security.production) {
+    if (!loopback) {
+      throw new Error(
+        `Refusing to bind HOST=${config.host} without ROGUEISH_PRODUCTION=true. Use a loopback address for local development or enable production mode.`,
+      );
+    }
+
+    return;
+  }
+
+  if (config.tls !== undefined) {
+    return;
+  }
+
+  if (security.trustProxy === false || security.trustProxy === undefined) {
+    throw new Error(
+      "Production mode requires HTTPS. Set ROGUEISH_TLS_CERT and ROGUEISH_TLS_KEY, or place the server behind a TLS-terminating proxy and set ROGUEISH_TRUST_PROXY to the proxy address or CIDR.",
+    );
+  }
+
+  if (!loopback) {
+    throw new Error(
+      `A production server without its own TLS listener must bind a loopback HOST and sit behind a trusted TLS-terminating proxy; got HOST=${config.host}.`,
+    );
+  }
 }
 
 function readPort(value: string | undefined): number {
@@ -146,6 +204,18 @@ export function readServerConfig(options: ServerConfigOptions = {}): ServerConfi
     staticDir: readStaticDirectory(env, cwd, defaultStaticDirectory),
     tls: readTlsPaths(env, cwd),
   };
+}
+
+/**
+ * Reads the deployment configuration and applies the fail-closed deployment policy. The returned
+ * security options are passed to buildApp by the entrypoint.
+ */
+export function readDeploymentConfig(options: ServerConfigOptions = {}): DeploymentConfig {
+  const env = options.env ?? process.env;
+  const server = readServerConfig({ ...options, env });
+  const security = readSecurityEnv(env);
+  assertSafeDeployment(server, resolveSecurityOptions(security));
+  return { server, security };
 }
 
 /**

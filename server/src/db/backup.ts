@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import {
+  chmodSync,
   closeSync,
   copyFileSync,
   fsyncSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -215,6 +217,51 @@ function fsyncFile(path: string): void {
   }
 }
 
+function fsyncDirectory(directory: string): void {
+  let descriptor: number;
+
+  try {
+    descriptor = openSync(directory, "r");
+  } catch {
+    // Some platforms do not support opening a directory; the file itself is already synced.
+    return;
+  }
+
+  try {
+    fsyncSync(descriptor);
+  } catch {
+    // Directory fsync is best-effort and is not supported on every platform/file system.
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+/**
+ * Publishes a completed backup without replacing an existing file. A hard link is atomic and
+ * fails with EEXIST when the destination appeared after the early existence check, closing the
+ * check-then-rename race.
+ */
+export function publishBackupFile(temporaryPath: string, destinationPath: string): void {
+  try {
+    linkSync(temporaryPath, destinationPath);
+  } catch (error) {
+    if (errorCode(error) === "EEXIST") {
+      throw new MaintenanceError(
+        "BACKUP_DESTINATION_EXISTS",
+        `The backup destination already exists and will not be overwritten: ${destinationPath}`,
+      );
+    }
+
+    throw new MaintenanceError(
+      "BACKUP_FAILED",
+      `Could not publish the backup atomically at ${destinationPath}: ${errorMessage(error)}`,
+    );
+  }
+
+  rmSync(temporaryPath, { force: true });
+  fsyncDirectory(dirname(destinationPath));
+}
+
 function assertNoSidecars(databasePath: string): void {
   for (const suffix of ["-wal", "-shm", "-journal"]) {
     const sidecar = `${databasePath}${suffix}`;
@@ -301,18 +348,10 @@ export function backupDatabase(options: BackupOptions): BackupResult {
     }
 
     verifyIntegrity(temporaryPath, "BACKUP_FAILED", "The new backup");
-
+    chmodSync(temporaryPath, 0o600);
     const bytes = statSync(temporaryPath).size;
     fsyncFile(temporaryPath);
-
-    if (pathExists(destinationPath)) {
-      throw new MaintenanceError(
-        "BACKUP_DESTINATION_EXISTS",
-        `The backup destination already exists and will not be overwritten: ${destinationPath}`,
-      );
-    }
-
-    renameSync(temporaryPath, destinationPath);
+    publishBackupFile(temporaryPath, destinationPath);
     return {
       sourcePath,
       destinationPath,
@@ -352,6 +391,7 @@ export function restoreDatabase(options: RestoreOptions): RestoreResult {
   verifyRestorableDatabase(backupPath, "RESTORE_BACKUP_INVALID", "The backup");
 
   const targetExists = pathExists(databasePath);
+  const targetMode = targetExists ? statSync(databasePath).mode & 0o777 : 0o600;
   mkdirSync(dirname(databasePath), { recursive: true });
 
   let safetyCopyPath: string | null = null;
@@ -374,6 +414,7 @@ export function restoreDatabase(options: RestoreOptions): RestoreResult {
   try {
     try {
       copyFileSync(backupPath, temporaryPath);
+      chmodSync(temporaryPath, targetMode);
       fsyncFile(temporaryPath);
     } catch (error) {
       throw new MaintenanceError(
@@ -387,6 +428,7 @@ export function restoreDatabase(options: RestoreOptions): RestoreResult {
 
     try {
       renameSync(temporaryPath, databasePath);
+      fsyncDirectory(dirname(databasePath));
     } catch (error) {
       throw new MaintenanceError(
         "RESTORE_FAILED",

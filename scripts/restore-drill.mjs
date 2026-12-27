@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { once } from "node:events";
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,12 +31,32 @@ function sha256(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+async function freePort() {
+  return new Promise((resolvePort, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      server.close((error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        resolvePort(port);
+      });
+    });
+  });
+}
+
 function request(baseUrl, method, path, options = {}) {
   return new Promise((resolveRequest, reject) => {
     const url = new URL(path, baseUrl);
     const transport = url.protocol === "https:" ? https : http;
     const payload = options.body === undefined ? undefined : JSON.stringify(options.body);
     const headers = {
+      ...(method === "GET" || method === "HEAD" ? {} : { origin: baseUrl }),
       ...(payload === undefined
         ? {}
         : {
@@ -103,15 +124,31 @@ async function waitForHealth(baseUrl, timeoutMs = 15_000) {
   throw new Error(`server did not answer /health: ${lastError?.message ?? "timeout"}`);
 }
 
-function startServer(dbPath) {
+function startServer(dbPath, port, baseUrl, production) {
   return new Promise((resolveStart, reject) => {
     const env = {
       ...process.env,
       HOST: "127.0.0.1",
-      PORT: "0",
+      PORT: String(port),
       ROGUEISH_DB_PATH: dbPath,
       ROGUEISH_STATIC_DIR: clientDirectory,
     };
+    delete env.ROGUEISH_TRUST_PROXY;
+    delete env.ROGUEISH_TRUSTED_ORIGINS;
+    delete env.ROGUEISH_SECURE_COOKIES;
+    delete env.ROGUEISH_HSTS;
+    delete env.ROGUEISH_RATE_LIMIT_IDENTITY_MAX;
+    delete env.ROGUEISH_RATE_LIMIT_SAVE_MAX;
+    delete env.ROGUEISH_RATE_LIMIT_WINDOW_MS;
+    delete env.ROGUEISH_RATE_LIMIT_MAX_ENTRIES;
+
+    if (production) {
+      env.ROGUEISH_PRODUCTION = "true";
+      env.ROGUEISH_PUBLIC_ORIGIN = baseUrl;
+    } else {
+      env.ROGUEISH_PRODUCTION = "false";
+      delete env.ROGUEISH_PUBLIC_ORIGIN;
+    }
     const child = spawn(process.execPath, [serverEntry], {
       cwd: root,
       env,
@@ -207,15 +244,18 @@ async function main() {
   const key = randomBytes(32).toString("base64url");
   const clientInstanceId = "drill-client-0001";
   const snapshot = JSON.parse(readFileSync(snapshotPath, "utf8"));
+  const tlsEnabled = Boolean(process.env.ROGUEISH_TLS_CERT || process.env.ROGUEISH_TLS_KEY);
+  const port = await freePort();
+  const baseUrl = `${tlsEnabled ? "https" : "http"}://127.0.0.1:${port}`;
   let server;
   let failed = false;
 
   try {
     console.log(`[drill] workspace ${workspace}`);
+    console.log(`[drill] mode ${tlsEnabled ? "production HTTPS" : "development HTTP"}`);
 
-    server = await startServer(dbPath);
+    server = await startServer(dbPath, port, baseUrl, tlsEnabled);
     printServerLog(server);
-    const baseUrl = server.url;
 
     const home = await request(baseUrl, "GET", "/");
     assert.equal(home.status, 200);
@@ -284,7 +324,7 @@ async function main() {
     console.log("[drill] backup failure edge refused to overwrite the existing backup");
 
     await stopServer(server);
-    server = await startServer(dbPath);
+    server = await startServer(dbPath, port, baseUrl, tlsEnabled);
     console.log("[drill] restart after clean shutdown passed");
 
     const restartedSession = await request(server.url, "POST", "/v1/sessions", {
@@ -318,7 +358,7 @@ async function main() {
     const unsafe = runCli("restore.js", ["--db", dbPath, "--backup", backupPath]);
     assert.notEqual(unsafe.status, 0);
     assert.match(unsafe.stderr, /--yes/);
-    server = await startServer(dbPath);
+    server = await startServer(dbPath, port, baseUrl, tlsEnabled);
     const stillDeleted = await request(server.url, "POST", "/v1/sessions", {
       body: { key },
     });
@@ -333,7 +373,7 @@ async function main() {
     assert.ok(restoreResult.safetyCopyPath, "restore did not create a safety copy");
     assert.ok(existsSync(restoreResult.safetyCopyPath));
 
-    server = await startServer(dbPath);
+    server = await startServer(dbPath, port, baseUrl, tlsEnabled);
     const restoredSession = await request(server.url, "POST", "/v1/sessions", {
       body: { key },
     });
