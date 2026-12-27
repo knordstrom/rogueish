@@ -9,6 +9,7 @@ import { DialogueOverlay } from "./components/DialogueOverlay";
 import { JournalPanel } from "./components/JournalPanel";
 import { MapLegend } from "./components/MapLegend";
 import { GamesScreen } from "./components/GamesScreen";
+import { HelpDialog } from "./components/HelpDialog";
 import { LogPanel } from "./components/LogPanel";
 import { MapPane } from "./components/MapPane";
 import { NewGameWizard } from "./components/NewGameWizard";
@@ -47,11 +48,25 @@ type AppProps = {
 
 const AUTOSAVE_DELAY_MS = 300;
 
+function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return (
+    target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  );
+}
+
 export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}) {
   const remote = useRemoteSave(sync, createSeed, api);
   const [localGame, setLocalGame] = useState<GameState | null>(null);
   const [localRunSummary, setLocalRunSummary] = useState<RunSummary | null>(null);
   const [overmapOpen, setOvermapOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -76,13 +91,24 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const runSummary = sync ? remoteState.runSummary : localRunSummary;
   const dialogueOpen = Boolean(game?.dialogue);
   const vendorOpen = Boolean(game?.vendorOpen);
+  const modalOpen =
+    overmapOpen ||
+    wizardOpen ||
+    skillTreeSkill !== null ||
+    dialogueOpen ||
+    vendorOpen ||
+    helpOpen ||
+    runSummary !== null ||
+    remotePaused ||
+    (sync && (remoteState.gamesOpen || remoteState.tail !== null));
   const blocked =
     (sync ? remoteBlocked : localRunSummary !== null) ||
     wizardOpen ||
     skillTreeSkill !== null ||
     dialogueOpen ||
     vendorOpen ||
-    legendOpen;
+    legendOpen ||
+    helpOpen;
   const runCommand = useCallback(
     (command: Command) => {
       if (sync) {
@@ -93,6 +119,11 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     },
     [controller, sync],
   );
+  const openHelp = useCallback(() => {
+    setLegendOpen(false);
+    setActionsOpen(false);
+    setHelpOpen(true);
+  }, []);
 
   useEffect(() => {
     if (sync) {
@@ -150,6 +181,24 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           return;
         }
 
+        return;
+      }
+
+      if (event.key === "?") {
+        if (
+          event.defaultPrevented ||
+          event.isComposing ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          modalOpen ||
+          isTextEntryTarget(event.target)
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+        openHelp();
         return;
       }
 
@@ -246,7 +295,17 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [actionsOpen, blocked, controller, legendOpen, overmapOpen, runCommand, sync]);
+  }, [
+    actionsOpen,
+    blocked,
+    controller,
+    legendOpen,
+    modalOpen,
+    openHelp,
+    overmapOpen,
+    runCommand,
+    sync,
+  ]);
 
   useEffect(() => {
     if (!game) {
@@ -309,6 +368,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         version={APP_VERSION}
         game={game}
         onNewGame={openNewGame}
+        onOpenHelp={openHelp}
         onOpenOvermap={() => {
           setLegendOpen(false);
           setActionsOpen(false);
@@ -446,6 +506,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           }
         />
       </main>
+      {helpOpen ? <HelpDialog onClose={() => setHelpOpen(false)} /> : null}
       {overmapOpen && game && !remoteState.gamesOpen && remoteState.tail === null ? (
         <Overmap game={game} onClose={() => setOvermapOpen(false)} />
       ) : null}

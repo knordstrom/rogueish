@@ -1,0 +1,174 @@
+import { useDialogFocus } from "../ui/useDialogFocus";
+
+type HelpDialogProps = {
+  onClose: () => void;
+};
+
+export function HelpDialog({ onClose }: HelpDialogProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>({ onEscape: onClose });
+
+  return (
+    <div
+      ref={dialogRef}
+      className="overlay help-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="help-title"
+      aria-describedby="help-description"
+      tabIndex={-1}
+      data-testid="help-dialog"
+    >
+      <div className="overlay-panel help-panel">
+        <header className="overlay-header">
+          <div>
+            <p className="overlay-kicker">Onboarding</p>
+            <h2 id="help-title">Help &amp; Controls</h2>
+            <p id="help-description" className="overlay-copy">
+              How to start, move, and manage your run. Press ? or choose Help to reopen this screen;
+              Escape or Close returns to the previous screen.
+            </p>
+          </div>
+          <button type="button" className="overlay-close" onClick={onClose}>
+            Close
+          </button>
+        </header>
+
+        <div className="help-grid">
+          <section className="help-section" aria-labelledby="help-first-steps">
+            <h3 id="help-first-steps">First steps</h3>
+            <p>
+              Choose New game, pick a calling, spend your creation points, then choose Start run.
+              You begin in Millbrook.
+            </p>
+            <p>
+              Search Your home for grandmother&apos;s notes, carry them to the ring in the backyard,
+              and step onto the ring to open the Under. The Journal tab lists active quests,
+              objectives, and hints.
+            </p>
+          </section>
+
+          <section className="help-section" aria-labelledby="help-movement">
+            <h3 id="help-movement">Move and fight</h3>
+            <dl className="help-keys">
+              <div className="help-key-row">
+                <dt>Move</dt>
+                <dd>Arrow keys, WASD, vi h j k l, or numpad 2 4 6 8.</dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Move diagonally</dt>
+                <dd>vi y u b n or numpad 7 9 1 3.</dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Melee attack</dt>
+                <dd>Move into a monster.</dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Sprint</dt>
+                <dd>
+                  Shift + a movement key. Sprinting cancels sneaking, and your next move is spent
+                  catching your breath.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Sneak</dt>
+                <dd>Z toggles sneaking.</dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Throw</dt>
+                <dd>
+                  T throws the highest-damage carried thrown item at the nearest visible hostile.
+                  Choose a specific item with Throw in Pack.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Fire</dt>
+                <dd>
+                  F fires your equipped ranged weapon at the nearest visible hostile, spending one
+                  matching ammo.
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="help-section" aria-labelledby="help-explore">
+            <h3 id="help-explore">Interact and rest</h3>
+            <dl className="help-keys">
+              <div className="help-key-row">
+                <dt>Interact</dt>
+                <dd>
+                  E interacts with what is available: talk to a person, study, reflect, groom at a
+                  mirror, force a door, lift furniture, mine or forage, or climb. Walking into a
+                  fence, ledge, or rubble also attempts a climb. Actions names what is available.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Pick up</dt>
+                <dd>G picks up everything on your tile.</dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Rest</dt>
+                <dd>
+                  R rests at a bed or campfire. It costs 20 satiety, skips to the next day, and
+                  restores HP unless starving; a hostile in sight blocks rest. Rest is locked again
+                  until you fight, craft, or move to a new area.
+                </dd>
+              </div>
+              <div className="help-key-row">
+                <dt>Close or cancel</dt>
+                <dd>
+                  Escape closes most dialogs and panels. Games ignores Escape while busy, and the
+                  unsaved-tail recovery dialog has no close action.
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="help-section" aria-labelledby="help-pack">
+            <h3 id="help-pack">Pack and equipment</h3>
+            <p>
+              Open the Pack tab to manage equipment and carried stacks. The four equipment slots are
+              Weapon, Body, Light, and Charm.
+            </p>
+            <p>
+              Carried stacks show only their available actions: Eat, Drink, or Perform for food,
+              tonics, and instruments; Use / Equip to equip gear or trigger an effect; Throw; and
+              Drop. Using a charm or wand spends one charge. A light in the Light slot sets how far
+              you see in the Under. Throw throws one item from the stack. Drop leaves one item from
+              the stack on your tile.
+            </p>
+          </section>
+
+          <section className="help-section" aria-labelledby="help-map">
+            <h3 id="help-map">Map panels</h3>
+            <p>
+              Legend lists the glyphs, colors, labels, and counts currently on screen. Actions lists
+              what you can do right now, including the current interaction. Opening Legend closes
+              Actions, and opening Actions closes Legend.
+            </p>
+            <p>
+              The Here line under the map names your tile, area, site, and items underfoot. Overmap
+              lists discovered areas and the connections you have walked.
+            </p>
+          </section>
+
+          <section className="help-section" aria-labelledby="help-saving">
+            <h3 id="help-saving">Saving and slots</h3>
+            <p>
+              Progress autosaves to the active slot. Save now confirms a save immediately, and the
+              top bar shows Saved, Saving, Paused, Offline, or Connecting.
+            </p>
+            <p>
+              Games manages every slot: Play, Park, Delete, take over a slot playing elsewhere, or
+              copy and use a recovery code. Only one slot per player can be played at a time.
+            </p>
+            <p>
+              Abandon deletes the active slot; death ends the run and clears the active slot. Other
+              slots are untouched. If the save service cannot answer, play pauses and Help is
+              disabled until Retry save or Save now succeeds.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

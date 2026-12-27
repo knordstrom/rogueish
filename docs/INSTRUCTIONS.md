@@ -87,7 +87,7 @@ recipes away from a station. See [Crafting](#crafting).
 
 | Area | What it shows |
 |---|---|
-| **Top bar** | Current area, turn, seed, and save status. Buttons for **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
+| **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
 | **Map** | Your character, visible people, creatures, items, and terrain. Remembered terrain is dimmed. |
 | **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. |
 | **Status panel** | HP, level, XP, insight, hunger stage and satiety, day, kills, coins, the **Rest** control and hint, and active effects. |
@@ -120,10 +120,11 @@ the shortcuts for available actions. Opening the Legend closes the Actions panel
 | Sneak | **Z** | Toggles sneaking. |
 | Interact | **E** | Uses the first applicable interaction; see [Interact with E](#interact-with-e). |
 | Pick up | **G** | Picks up everything on your tile. |
-| Throw | **T** | Throws the best carried thrown item at the nearest visible hostile. |
+| Throw | **T** | Throws the highest-damage carried thrown item at the nearest visible hostile. |
 | Fire | **F** | Fires the equipped ranged weapon at the nearest visible hostile, spending one matching ammo. |
 | Rest | **R** | Works at a bed or campfire; see [Resting](#resting). |
-| Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. |
+| Help and controls | **?** or the top bar's **Help** button | Opens the in-game help dialog before a run starts or during a run. Unavailable while play is paused. |
+| Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. **Games** ignores Escape while busy; the unsaved-tail recovery dialog has no close action. |
 | Use a button | Click | Sidebar tabs, dialogs, and map panels are clickable. |
 
 ### Interact with E
@@ -233,8 +234,8 @@ Open the **Pack** tab to manage items. **G** picks up every item on your tile.
 | **Carried** | Shows each stack's count, quality, and charges, with the actions that item supports. |
 | **Eat** / **Drink** / **Perform** | Consumes a food, tonic, or instrument action. |
 | **Use** / **Equip** | Equips an item or triggers its use. For a charm or wand, **Use** invokes its effect and spends one charge. |
-| **Throw** | Throws that stack at the nearest visible hostile; disabled when there is no visible target. |
-| **Drop** | Leaves the stack on your tile. |
+| **Throw** | Throws one item from that stack at the nearest visible hostile; disabled when there is no visible target. |
+| **Drop** | Leaves one item from the stack on your tile. |
 
 The equipment slots are:
 
@@ -254,8 +255,8 @@ Charged gear:
   charges.
 - **Use** spends one charge, applies the item's effect, and can backlash for health loss.
 - A **field repair kit** restores the charges of your other charged gear.
-- Throwable items include stones, scrap, and other items with thrown damage. **T** chooses the
-  strongest carried throw; use **Throw** in **Pack** for a particular item.
+- Throwable items include stones, scrap, and other items with thrown damage. **T** throws the
+  highest-damage carried thrown item; use **Throw** in **Pack** for a particular item.
 
 ## Characters and progression
 
