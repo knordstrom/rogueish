@@ -9,17 +9,17 @@ function labels(state: ReturnType<typeof createGame>): string[] {
 }
 
 describe("available actions", () => {
-  it("lists a performance and sneak at the start of a run", () => {
-    expect(labels(newHeroGame())).toEqual(["Perform with the hand drum", "Sneak"]);
+  it("lists a performance, sneak, and look at the start of a run", () => {
+    expect(labels(newHeroGame())).toEqual(["Perform with the hand drum", "Sneak", "Look"]);
   });
 
   it("offers the current context action and hides perform when there is no audience", () => {
     let state = newHeroGame();
     state = moveMany(state, 0, -1, 4);
-    expect(labels(state)).toEqual(["Pick up Grandmother's notes", "Sneak"]);
+    expect(labels(state)).toEqual(["Pick up Grandmother's notes", "Sneak", "Look"]);
 
     state = pickupItems(state);
-    expect(labels(state)).toEqual(["Sneak"]);
+    expect(labels(state)).toEqual(["Sneak", "Look"]);
   });
 
   it("offers talk, study, reflection, grooming, forcing, lifting, and climbing by context", () => {
@@ -31,6 +31,7 @@ describe("available actions", () => {
       `Talk to ${npc.name}`,
       "Perform with the hand drum",
       "Sneak",
+      "Look",
     ]);
 
     expect(labels(makeArena({ tiles: [{ x: 5, y: 4, tile: "books" }] }))).toContain(
@@ -61,7 +62,7 @@ describe("available actions", () => {
       inventory: [{ id: "throwing_stone", count: 2, quality: "plain" }],
     });
     expect(labels(combat)).toEqual(
-      expect.arrayContaining(["Throw at the nearest visible hostile", "Sneak"]),
+      expect.arrayContaining(["Throw at the nearest visible hostile", "Sneak", "Look"]),
     );
 
     const dark = makeArena({
@@ -121,6 +122,22 @@ describe("available actions", () => {
     const pickup = availableActions(state).find((action) => action.id === "pickup")!;
     state = dispatch(state, pickup.command);
     expect(state.inventory.some((stack) => stack.id === "grandmothers_notes")).toBe(true);
+  });
+
+  it("always offers an identity Look action in live states, even without context", () => {
+    let state = newHeroGame();
+    state = moveMany(state, 0, -1, 4);
+    state = pickupItems(state);
+
+    expect(availableActions(state).map((action) => action.id)).toEqual(["sneak", "look"]);
+    const look = availableActions(state).find((action) => action.id === "look");
+    expect(look).toEqual({
+      id: "look",
+      label: "Look",
+      shortcut: "X",
+      command: { type: "look" },
+    });
+    expect(dispatch(state, look!.command)).toBe(state);
   });
 
   it("labels sneak as a toggle and returns no actions when dead", () => {
