@@ -6,6 +6,7 @@ import { ActionsPanel } from "../../src/components/ActionsPanel";
 import type { Command } from "../../src/engine/commands";
 import { createGame } from "../../src/engine/game";
 import type { GameState } from "../../src/engine/game";
+import { makeArena } from "./combatUtils";
 
 function ActionsHarness({
   game,
@@ -49,6 +50,22 @@ describe("ActionsPanel", () => {
     await user.click(toggle);
     expect(screen.queryByRole("region", { name: "Available actions" })).not.toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("always renders Look and routes it even without another contextual action", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(<ActionsPanel game={makeArena()} open onToggle={() => undefined} onAction={onAction} />);
+
+    const panel = screen.getByRole("region", { name: "Available actions" });
+    const look = within(panel).getByRole("button", { name: "Look" });
+    expect(look).toBeEnabled();
+    expect(within(look).getByText("X")).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Perform with the hand drum" })).toBeNull();
+
+    await user.click(look);
+
+    expect(onAction).toHaveBeenCalledWith({ type: "look" });
   });
 
   it("shows the empty state when nothing can be done", () => {

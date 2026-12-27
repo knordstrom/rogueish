@@ -40,6 +40,7 @@ type TabbedSidebarProps = {
   logPanel?: ReactNode;
   journalPanel?: ReactNode;
   craftPanel?: ReactNode;
+  onPanelChange?: (panel: string) => void;
 };
 
 export function TabbedSidebar({
@@ -49,6 +50,7 @@ export function TabbedSidebar({
   logPanel,
   journalPanel,
   craftPanel,
+  onPanelChange,
 }: TabbedSidebarProps) {
   const [active, setActive] = useState<PanelId>("character");
   const panel = PANELS[active];
@@ -66,7 +68,10 @@ export function TabbedSidebar({
             className="tab"
             aria-selected={active === id}
             aria-controls={`panel-${id}`}
-            onClick={() => setActive(id)}
+            onClick={() => {
+              setActive(id);
+              onPanelChange?.(id);
+            }}
           >
             {PANELS[id].label}
           </button>

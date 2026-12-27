@@ -307,6 +307,40 @@ test("opens the actions panel and performs available context actions", async ({ 
   await expect(panel).toBeHidden();
 });
 
+test("look inspects adjacent and distance-two squares without taking a turn", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  await page.getByRole("button", { name: "Actions" }).click();
+  const panel = page.getByRole("region", { name: "Available actions" });
+  await expect(panel).toBeVisible();
+
+  await panel.getByRole("button", { name: "Look" }).click();
+  const message = page.getByTestId("site-message");
+  await expect(message).toContainText("Look");
+  await expect(message).toContainText("Choose a direction to look.");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(message).toContainText("East, 1 square away:");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(message).toContainText("East, 2 squares away:");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+
+  await page.keyboard.press("ArrowDown");
+  await expect(message).toContainText("South, 1 square away:");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+
+  await page.keyboard.press("Escape");
+  await expect(message).toContainText("You stand on the");
+  await expect(panel).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
+});
+
 test("a new run completes Act 1, crosses the portal, and returns", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);

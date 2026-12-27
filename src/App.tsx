@@ -39,6 +39,8 @@ import { useRemoteSave } from "./platform/useRemoteSave";
 import { useDisplayPreferences } from "./ui/useDisplayPreferences";
 import { GameCanvas } from "./ui/GameCanvas";
 import { applyKey, directionForKey } from "./ui/keyboard";
+import { lookToward, toggleLookMode } from "./ui/look";
+import type { LookMode } from "./ui/look";
 import { randomSeed } from "./ui/seed";
 import "./styles.css";
 
@@ -75,6 +77,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [lookMode, setLookMode] = useState<LookMode>(null);
   const [mapView, setMapView] = useState<View | null>(null);
   const actionsToggleRef = useRef<HTMLButtonElement>(null);
   const userAction = useRef(false);
@@ -118,6 +121,13 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     displayOpen;
   const runCommand = useCallback(
     (command: Command) => {
+      if (command.type === "look") {
+        setLookMode((current) => toggleLookMode(current));
+        return;
+      }
+
+      setLookMode(null);
+
       if (sync) {
         controller.applyGame((current) => dispatch(current, command));
       } else {
@@ -129,12 +139,18 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const openHelp = useCallback(() => {
     setLegendOpen(false);
     setActionsOpen(false);
+    setLookMode(null);
     setHelpOpen(true);
   }, []);
   const openDisplay = useCallback(() => {
     setLegendOpen(false);
     setActionsOpen(false);
+    setLookMode(null);
     setDisplayOpen(true);
+  }, []);
+  const openSkillTree = useCallback((skillId: SkillId) => {
+    setLookMode(null);
+    setSkillTreeSkill(skillId);
   }, []);
 
   useEffect(() => {
@@ -179,7 +195,16 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
       if (event.key === "Escape") {
+        if (lookMode !== null) {
+          setLookMode(null);
+          return;
+        }
+
         // Dialogs own their Escape handling through useDialogFocus. These are the non-modal
         // panels that still use the app-level shortcut.
         if (legendOpen) {
@@ -200,9 +225,6 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         if (
           event.defaultPrevented ||
           event.isComposing ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.altKey ||
           modalOpen ||
           isTextEntryTarget(event.target)
         ) {
@@ -222,57 +244,41 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      if (event.metaKey || event.ctrlKey || event.altKey) {
+      if (event.key.toLowerCase() === "x") {
+        event.preventDefault();
+        setLookMode((current) => toggleLookMode(current));
+        return;
+      }
+
+      const direction = directionForKey(event.key);
+
+      if (lookMode !== null && direction) {
+        event.preventDefault();
+        setLookMode(lookToward(lookMode, direction[0], direction[1]));
         return;
       }
 
       if (event.key.toLowerCase() === "g") {
         event.preventDefault();
-
-        if (sync) {
-          controller.applyGame((current) => dispatch(current, { type: "pickup" }));
-        } else {
-          setLocalGame((current) => (current ? dispatch(current, { type: "pickup" }) : current));
-        }
-
+        runCommand({ type: "pickup" });
         return;
       }
 
       if (event.key.toLowerCase() === "r") {
         event.preventDefault();
-
-        if (sync) {
-          controller.applyGame((current) => dispatch(current, { type: "rest" }));
-        } else {
-          setLocalGame((current) => (current ? dispatch(current, { type: "rest" }) : current));
-        }
-
+        runCommand({ type: "rest" });
         return;
       }
 
       if (event.key.toLowerCase() === "t") {
         event.preventDefault();
-
-        if (sync) {
-          controller.applyGame((current) => dispatch(current, { type: "throwNearest" }));
-        } else {
-          setLocalGame((current) =>
-            current ? dispatch(current, { type: "throwNearest" }) : current,
-          );
-        }
-
+        runCommand({ type: "throwNearest" });
         return;
       }
 
       if (event.key.toLowerCase() === "f") {
         event.preventDefault();
-
-        if (sync) {
-          controller.applyGame((current) => dispatch(current, { type: "fire" }));
-        } else {
-          setLocalGame((current) => (current ? dispatch(current, { type: "fire" }) : current));
-        }
-
+        runCommand({ type: "fire" });
         return;
       }
 
@@ -287,8 +293,6 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         runCommand({ type: "toggleSneak" });
         return;
       }
-
-      const direction = directionForKey(event.key);
 
       if (!direction) {
         return;
@@ -312,6 +316,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     blocked,
     controller,
     legendOpen,
+    lookMode,
     modalOpen,
     openHelp,
     overmapOpen,
@@ -323,12 +328,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     if (!game) {
       setLegendOpen(false);
       setActionsOpen(false);
+      setLookMode(null);
     }
   }, [game]);
 
   const openNewGame = () => {
     setLegendOpen(false);
     setActionsOpen(false);
+    setLookMode(null);
     setOvermapOpen(false);
     setSkillTreeSkill(null);
     setWizardOpen(true);
@@ -350,6 +357,8 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   };
 
   const abandonGame = () => {
+    setLookMode(null);
+
     if (sync) {
       void controller.abandonCurrent();
       return;
@@ -385,6 +394,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         onOpenOvermap={() => {
           setLegendOpen(false);
           setActionsOpen(false);
+          setLookMode(null);
           setOvermapOpen(true);
         }}
         onAbandon={abandonGame}
@@ -394,11 +404,19 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
                 setLegendOpen(false);
                 setActionsOpen(false);
                 setOvermapOpen(false);
+                setLookMode(null);
                 controller.openGames();
               }
             : undefined
         }
-        onSaveNow={sync ? () => void controller.saveNow() : undefined}
+        onSaveNow={
+          sync
+            ? () => {
+                setLookMode(null);
+                void controller.saveNow();
+              }
+            : undefined
+        }
         syncStatus={syncStatus}
         paused={remotePaused}
         busy={sync && (remoteState.busy || remoteState.status === "connecting")}
@@ -419,13 +437,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           onOpenGames={() => {
             setLegendOpen(false);
             setActionsOpen(false);
+            setLookMode(null);
             controller.openGames();
           }}
         />
       ) : null}
       <main className="workspace">
-        <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={setSkillTreeSkill} />
-        <MapPane footer={game ? <SiteMessage game={game} /> : undefined}>
+        <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={openSkillTree} />
+        <MapPane footer={game ? <SiteMessage game={game} lookMode={lookMode} /> : undefined}>
           <GameCanvas
             state={game}
             reducedMotion={display.reducedMotion}
@@ -437,6 +456,9 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
               view={mapView}
               open={legendOpen}
               onToggle={() => {
+                if (!legendOpen) {
+                  setLookMode(null);
+                }
                 setLegendOpen((value) => !value);
                 setActionsOpen(false);
               }}
@@ -447,6 +469,9 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
               game={game}
               open={actionsOpen}
               onToggle={() => {
+                if (!actionsOpen) {
+                  setLookMode(null);
+                }
                 setActionsOpen((value) => !value);
                 setLegendOpen(false);
               }}
@@ -477,13 +502,10 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           )}
         </MapPane>
         <TabbedSidebar
+          onPanelChange={() => setLookMode(null)}
           characterPanel={
             game ? (
-              <CharacterSheet
-                game={game}
-                onCommand={runCommand}
-                onOpenSkillTree={setSkillTreeSkill}
-              />
+              <CharacterSheet game={game} onCommand={runCommand} onOpenSkillTree={openSkillTree} />
             ) : undefined
           }
           statusPanel={
