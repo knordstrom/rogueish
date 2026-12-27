@@ -26,6 +26,12 @@ When a prompt about a feature or bug uses the words "should" or "must", it alway
 written to prove that condition. Add or update a test that asserts the condition and run it with the
 change.
 
+## Every request implies a pull request and merge
+
+Every request made in a user prompt implies the pull request and merge process, even when the prompt
+does not mention it. Carry the change through a feature branch, a pull request, and review, then merge
+it once approved; do not stop at a local edit or commit.
+
 ## Atomic work
 
 All work is atomic. Every pull request is independent and contains exactly one idea. Never include
