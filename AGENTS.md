@@ -20,6 +20,12 @@ run it and confirm it fails for the expected reason, then change production code
 passes. The failing test and the fix ship together in the same pull request; do not make the fix
 before the test exists.
 
+## Should and must imply a test
+
+When a prompt about a feature or bug uses the words "should" or "must", it always implies a test is
+written to prove that condition. Add or update a test that asserts the condition and run it with the
+change.
+
 ## Atomic work
 
 All work is atomic. Every pull request is independent and contains exactly one idea. Never include
