@@ -203,7 +203,9 @@ test("a new run enters the home, shows the overmap, and exits", async ({ page })
   await expect(page.getByTestId("turn-label")).toHaveText("Turn 5");
 });
 
-test("shows the standing-site message and toggles the on-screen legend", async ({ page }) => {
+test("shows the standing-site message and keeps input live while the on-screen legend is open", async ({
+  page,
+}) => {
   await page.goto("/");
   await startNewRun(page);
 
@@ -223,23 +225,33 @@ test("shows the standing-site message and toggles the on-screen legend", async (
   await expect(legend).toContainText("You (Run 1)");
   await expect(legend).toContainText("Path");
   await expect(legend).toContainText("Grass");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expectNoHorizontalOverflow(page);
 
   await page.keyboard.press("ArrowUp");
-  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
-
-  await toggle.click();
-  await expect(legend).toBeHidden();
-
-  await toggle.click();
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
   await expect(legend).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  await toggle.click();
   await expect(legend).toBeHidden();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-  for (let step = 0; step < 4; step += 1) {
+  await toggle.click();
+  await expect(legend).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  for (let step = 0; step < 3; step += 1) {
     await page.keyboard.press("ArrowUp");
   }
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 4");
+  await expect(legend).toBeVisible();
+  await expect(legend).toContainText("Floor");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  await page.keyboard.press("Escape");
+  await expect(legend).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
   await expect(page.getByTestId("site-message")).toContainText(
     "You stand on the floor in Your home. Underfoot: Grandmother's notes.",
