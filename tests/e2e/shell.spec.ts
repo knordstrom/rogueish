@@ -148,6 +148,55 @@ test("shows the standing-site message and toggles the on-screen legend", async (
   );
 });
 
+test("opens the actions panel and performs available context actions", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  const mapBox = await page.getByTestId("map-surface").boundingBox();
+  expect(mapBox?.height).toBeGreaterThanOrEqual(24 * 12);
+
+  await page.getByRole("button", { name: "Actions" }).click();
+  const panel = page.getByRole("region", { name: "Available actions" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Perform with the hand drum");
+  await expect(panel).toContainText("Sneak");
+  await expectNoHorizontalOverflow(page);
+
+  const panelBox = await panel.boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(panelBox!.x).toBeGreaterThan(mapBox!.x + mapBox!.width / 2);
+  expect(panelBox!.y).toBeGreaterThan(mapBox!.y + mapBox!.height / 2);
+  expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(mapBox!.x + mapBox!.width);
+  expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(mapBox!.y + mapBox!.height);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+
+  await panel.getByRole("button", { name: "Sneak" }).click();
+  await expect(panel.getByRole("button", { name: "Stop sneaking" })).toBeVisible();
+  await panel.getByRole("button", { name: "Stop sneaking" }).click();
+  await expect(panel.getByRole("button", { name: "Sneak" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
+
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press("ArrowUp");
+  }
+
+  await page.getByRole("button", { name: "Actions" }).click();
+  await panel.getByRole("button", { name: "Pick up Grandmother's notes" }).click();
+  await expect(page.getByTestId("site-message")).toContainText(
+    "You stand on the floor in Your home.",
+  );
+  await expect(panel.getByRole("button", { name: "Pick up Grandmother's notes" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});
+
 test("a new run completes Act 1, crosses the portal, and returns", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);

@@ -1,4 +1,4 @@
-import { getItemDefinition } from "../content/items";
+import { QUALITY_NAMES, getItemDefinition } from "../content/items";
 import type { EquipSlot, ItemQuality } from "../content/items";
 import { LOOT_TABLES } from "../content/loot";
 import type { LootEntry, LootTable } from "../content/loot";
@@ -20,6 +20,14 @@ export interface GroundItem {
   x: number;
   y: number;
   stack: ItemStack;
+}
+
+export function itemStackLabel(stack: ItemStack): string {
+  const definition = getItemDefinition(stack.id);
+  const name = definition?.name ?? stack.id;
+  const quality = stack.quality === "plain" ? "" : `${QUALITY_NAMES[stack.quality]} `;
+  const count = stack.count > 1 ? ` ×${stack.count}` : "";
+  return `${quality}${name}${count}`;
 }
 
 export function createStarterKit(): { inventory: ItemStack[]; equipment: Equipment } {

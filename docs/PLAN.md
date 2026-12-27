@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v8, 2026-12-26
+**Status:** v9, 2026-12-26
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -708,6 +708,7 @@ schedule:
 | Initial screens (name, calling, ability points), five-rank/five-stage class progression with class XP, advancement config extension, skill/tree framework, content for the actions that exist | I8 |
 | NPCs, dialogue, vendors, quests, Act 1, the four social and field callings' content, social/musical training | I9 |
 | Standing-site message and toggleable on-screen map legend | I9.5 |
+| Toggleable context-aware available-actions panel | I9.6 |
 | Cooking and Weaponsmithing (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hearth Cook and Garage Smith content | I10 |
 | Alchemy and Projectile Crafting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Hobby Alchemist and Basement Fletcher content | I11 |
 | Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I12 |
@@ -935,6 +936,18 @@ under the site-message bar at 1024×768.
 *Evidence:* tile-name coverage, standing-site message tests, viewport-legend tests, keyboard/Escape
 tests, component tests, and Playwright coverage of the message and legend toggle.
 
+**I9.6 — Available actions panel.**
+*Ships:* a bottom-right **Actions** toggle that lists the actions the player can take right now —
+context interaction (talk, study, reflect, groom, force, lift, or climb), pickup, rest, performance,
+throw, and the sneak toggle — as rule-checked, keyboard-labelled buttons; movement and pack hints; and
+live updates while the player continues to move.
+*Done when:* the actions panel opens and closes from the map, shows only actions currently available,
+executes each through the existing command path, updates after actions and movement, closes with
+Escape back to its toggle, and never overlaps the legend panel or shrinks the supported map below its
+minimum.
+*Evidence:* engine action-list tests, component tests, keyboard/Escape tests, and Playwright coverage
+of opening the panel, toggling sneak, and picking up an item through it.
+
 **I10 — Cooking and weaponsmithing (Act 2 begins).**
 *Ships:* the crafting framework (recipes, tag inputs, stations/tools, skill + ability check,
 difficulty, turns, plain/fine/masterwork quality, failures and mishaps, practice), stations in both
@@ -1136,7 +1149,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I9.5 — Site message and map legend** are delivered; the next step is **I10 — Cooking and weaponsmithing**.
+- **I0 — Foundation** through **I9.6 — Available actions panel** are delivered; the next step is **I10 — Cooking and weaponsmithing**.
 
 ## 10. Revision history
 
@@ -1150,3 +1163,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v6 | 2026-12-26 | Add the I8.5 full-color map requirement: deliberate colors for every tile, item, person, and creature, with grass green, streets gray, varied brown people, and species-specific creature colors, without relying on color alone. |
 | v7 | 2026-12-26 | Deliver I9: the quest framework, dialogue, town and cave NPCs, vendors, coins, Act 1 and the ring gate, side-quest templates, instruments and mirrors, social/musical training, and the four social and field callings' specialization signatures. |
 | v8 | 2026-12-26 | Add I9.5: a standing-site message under the map and a toggleable legend for the characters currently visible on screen. |
+| v9 | 2026-12-26 | Add I9.6: a bottom-right toggleable panel listing the actions available now and letting the player take them. |

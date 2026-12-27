@@ -3,6 +3,7 @@ import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { CharacterStatus } from "./components/CharacterStatus";
+import { ActionsPanel } from "./components/ActionsPanel";
 import { DialogueOverlay } from "./components/DialogueOverlay";
 import { JournalPanel } from "./components/JournalPanel";
 import { MapLegend } from "./components/MapLegend";
@@ -53,7 +54,9 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   const [wizardOpen, setWizardOpen] = useState(false);
   const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [mapView, setMapView] = useState<View | null>(null);
+  const actionsToggleRef = useRef<HTMLButtonElement>(null);
   const userAction = useRef(false);
 
   const remoteState = remote.state;
@@ -158,6 +161,12 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           return;
         }
 
+        if (actionsOpen) {
+          actionsToggleRef.current?.focus();
+          setActionsOpen(false);
+          return;
+        }
+
         if (overmapOpen) {
           setOvermapOpen(false);
           return;
@@ -255,6 +264,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     controller,
     dialogueOpen,
     legendOpen,
+    actionsOpen,
     overmapOpen,
     remoteState.busy,
     remoteState.gamesOpen,
@@ -268,11 +278,13 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
   useEffect(() => {
     if (!game) {
       setLegendOpen(false);
+      setActionsOpen(false);
     }
   }, [game]);
 
   const openNewGame = () => {
     setLegendOpen(false);
+    setActionsOpen(false);
     setOvermapOpen(false);
     setSkillTreeSkill(null);
     setWizardOpen(true);
@@ -326,6 +338,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         onNewGame={openNewGame}
         onOpenOvermap={() => {
           setLegendOpen(false);
+          setActionsOpen(false);
           setOvermapOpen(true);
         }}
         onAbandon={abandonGame}
@@ -333,6 +346,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           sync
             ? () => {
                 setLegendOpen(false);
+                setActionsOpen(false);
                 setOvermapOpen(false);
                 controller.openGames();
               }
@@ -357,7 +371,11 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
           reason={remoteState.pauseReason ?? "The save service is unavailable."}
           busy={remoteState.busy}
           onRetry={() => void controller.resume()}
-          onOpenGames={() => controller.openGames()}
+          onOpenGames={() => {
+            setLegendOpen(false);
+            setActionsOpen(false);
+            controller.openGames();
+          }}
         />
       ) : null}
       <main className="workspace" inert={dialogueOpen || vendorOpen ? true : undefined}>
@@ -369,7 +387,22 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
               game={game}
               view={mapView}
               open={legendOpen}
-              onToggle={() => setLegendOpen((value) => !value)}
+              onToggle={() => {
+                setLegendOpen((value) => !value);
+                setActionsOpen(false);
+              }}
+            />
+          ) : null}
+          {game ? (
+            <ActionsPanel
+              game={game}
+              open={actionsOpen}
+              onToggle={() => {
+                setActionsOpen((value) => !value);
+                setLegendOpen(false);
+              }}
+              onAction={runCommand}
+              toggleRef={actionsToggleRef}
             />
           ) : null}
           {game ? null : (

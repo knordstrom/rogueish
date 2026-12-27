@@ -1,5 +1,6 @@
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
 import { getItemDefinition } from "../content/items";
+import { tileName } from "../content/tileNames";
 import { STARTING_COINS } from "../content/economy";
 import { CALLINGS } from "../content/callings";
 import type { CharacterCreationInput } from "./creation";
@@ -12,7 +13,14 @@ import { generateCaveLevel } from "./cave";
 import type { CavePlan } from "./cave";
 import type { AreaId, Position, Tile } from "./tiles";
 import type { AreaMap, Transition } from "./world";
-import { addStack, createGroundItems, createStarterKit, lightRadiusOf, removeOne } from "./items";
+import {
+  addStack,
+  createGroundItems,
+  createStarterKit,
+  itemStackLabel,
+  lightRadiusOf,
+  removeOne,
+} from "./items";
 import type { Equipment, GroundItem, ItemStack } from "./items";
 import { advanceClock, appendLog, createCharacter, createClock, nextDayClock } from "./character";
 import type { CharacterState, ClockState, LogEntry, LogTone } from "./character";
@@ -20,6 +28,7 @@ import {
   attackMonster,
   hostileInSight,
   monsterAt,
+  nearestVisibleMonster,
   runMonsterTurn,
   throwInventoryItem as throwItem,
 } from "./combat";
@@ -41,6 +50,7 @@ import {
   openDialogue as openDialogueState,
 } from "./dialogue";
 import { buyVendorItem, buyVendorService, sellInventoryItem } from "./vendors";
+import type { Command } from "./commands";
 
 export interface AreaState {
   map: AreaMap;
@@ -399,12 +409,7 @@ function climbChallenge(tile: Tile): number {
   return baseChallenge(0);
 }
 
-function climbAttempt(
-  state: GameState,
-  target: Position,
-  dx: number,
-  dy: number,
-): GameState | null {
+function climbLanding(state: GameState, target: Position, dx: number, dy: number): Position | null {
   const area = state.areas[state.currentArea]!;
   const landing = { x: target.x + dx, y: target.y + dy };
 
@@ -420,6 +425,53 @@ function climbAttempt(
   }
 
   if (monsterAt(state, landing) || npcAt(state, landing)) {
+    return null;
+  }
+
+  return landing;
+}
+
+const CLIMB_DIRECTIONS = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+] as const;
+
+function climbableSpot(state: GameState): { tile: Tile; dx: number; dy: number } | null {
+  const area = state.areas[state.currentArea]!;
+
+  for (const [dx, dy] of CLIMB_DIRECTIONS) {
+    const target = { x: state.player.x + dx, y: state.player.y + dy };
+
+    if (target.x < 0 || target.y < 0 || target.x >= area.map.width || target.y >= area.map.height) {
+      continue;
+    }
+
+    const tile = tileAt(area, target.x, target.y);
+
+    if (isClimbable(tile) && climbLanding(state, target, dx, dy)) {
+      return { tile, dx, dy };
+    }
+  }
+
+  return null;
+}
+
+function climbAttempt(
+  state: GameState,
+  target: Position,
+  dx: number,
+  dy: number,
+): GameState | null {
+  const area = state.areas[state.currentArea]!;
+  const landing = climbLanding(state, target, dx, dy);
+
+  if (!landing) {
     return null;
   }
 
@@ -1434,4 +1486,159 @@ export function restGame(state: GameState): GameState {
   };
 
   return endPlayerTurn(rested, { rest: true, skipMonsters: true });
+}
+
+export interface AvailableAction {
+  id: string;
+  label: string;
+  shortcut?: string;
+  command: Command;
+}
+
+function visibleAudience(state: GameState): boolean {
+  const area = state.areas[state.currentArea]!;
+
+  return (state.npcs[state.currentArea] ?? []).some(
+    (npc) => state.visible[npc.y * area.map.width + npc.x] === true,
+  );
+}
+
+/**
+ * Actions the player can meaningfully take right now. This is the source for
+ * the map's Actions panel, so it follows the same priority order as interact.
+ */
+export function availableActions(state: GameState): AvailableAction[] {
+  if (!isPlayerAlive(state) || state.deathCause !== null || state.dialogue || state.vendorOpen) {
+    return [];
+  }
+
+  const area = state.areas[state.currentArea]!;
+  const actions: AvailableAction[] = [];
+  const npc = adjacentNpc(state);
+  const study = npc ? null : findAdjacentTile(state, isStudyTile);
+  const climb = npc || study || state.sprintRecovery ? null : climbableSpot(state);
+
+  if (npc) {
+    actions.push({
+      id: "talk",
+      label: `Talk to ${npc.name}`,
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (tileAt(area, state.player.x, state.player.y) === "reflect") {
+    actions.push({
+      id: "reflect",
+      label: "Reflect",
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (study) {
+    actions.push({
+      id: "study",
+      label: `Study the ${tileName(study.tile).toLowerCase()}`,
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (reflectSpot(state)) {
+    actions.push({
+      id: "reflect",
+      label: "Reflect",
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (mirrorSpot(state)) {
+    actions.push({
+      id: "groom",
+      label: "Groom at the mirror",
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (findAdjacentTile(state, (tile) => tile === "forceDoor")) {
+    actions.push({
+      id: "force",
+      label: "Force the door",
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (findAdjacentTile(state, (tile) => tile === "furniture")) {
+    actions.push({
+      id: "lift",
+      label: "Lift the furniture",
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  } else if (climb) {
+    actions.push({
+      id: "climb",
+      label: `Climb the ${tileName(climb.tile).toLowerCase()}`,
+      shortcut: "E",
+      command: { type: "interact" },
+    });
+  }
+
+  const here = (state.groundItems[state.currentArea] ?? []).filter(
+    (item) => item.x === state.player.x && item.y === state.player.y,
+  );
+
+  if (here.length === 1) {
+    actions.push({
+      id: "pickup",
+      label: `Pick up ${itemStackLabel(here[0]!.stack)}`,
+      shortcut: "G",
+      command: { type: "pickup" },
+    });
+  } else if (here.length > 1) {
+    actions.push({
+      id: "pickup",
+      label: `Pick up ${here.length} items`,
+      shortcut: "G",
+      command: { type: "pickup" },
+    });
+  }
+
+  const restSpot = restSpotNear(state);
+
+  if (restSpot && restBlockReason(state) === null) {
+    actions.push({
+      id: "rest",
+      label: restSpot === "bed" ? "Rest in the bed" : "Rest at the campfire",
+      shortcut: "R",
+      command: { type: "rest" },
+    });
+  }
+
+  const instrumentIndex = state.inventory.findIndex(
+    (stack) => getItemDefinition(stack.id)?.use === "perform",
+  );
+
+  if (instrumentIndex >= 0 && visibleAudience(state)) {
+    const name = getItemDefinition(state.inventory[instrumentIndex]!.id)?.name ?? "instrument";
+    actions.push({
+      id: "perform",
+      label: `Perform with the ${name.toLowerCase()}`,
+      command: { type: "use", index: instrumentIndex },
+    });
+  }
+
+  const throwable = state.inventory.some(
+    (stack) => getItemDefinition(stack.id)?.thrownDamage !== undefined,
+  );
+
+  if (nearestVisibleMonster(state) && throwable) {
+    actions.push({
+      id: "throw",
+      label: "Throw at the nearest visible hostile",
+      shortcut: "T",
+      command: { type: "throwNearest" },
+    });
+  }
+
+  actions.push({
+    id: "sneak",
+    label: state.sneaking ? "Stop sneaking" : "Sneak",
+    shortcut: "Z",
+    command: { type: "toggleSneak" },
+  });
+
+  return actions;
 }
