@@ -17,6 +17,7 @@ import {
 } from "../engine/encumbrance";
 import type { GameState } from "../engine/game";
 import { bindingLabelForAction } from "../ui/keymap";
+import { useKeymap } from "../ui/keymapContext";
 
 type CharacterSheetProps = {
   game: GameState;
@@ -29,6 +30,7 @@ function signed(value: number): string {
 }
 
 export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSheetProps) {
+  const { keymap } = useKeymap();
   const stats = derivedStats(game.character.abilities);
   const weight = carriedWeight(game);
   const capacity = carryCapacity(game);
@@ -38,6 +40,12 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
   const sneak = movementAllowanceFor(game, "sneak");
   const calling = CALLINGS[game.character.calling];
   const nextClassCost = nextStageCost(game.character);
+  const interactKey = bindingLabelForAction("interact", keymap);
+  const sneakKey = bindingLabelForAction("sneak", keymap);
+  const interactLabel = interactKey ? `Interact (${interactKey})` : "Interact";
+  const sneakLabel = `${game.sneaking ? "Sneak: on" : "Sneak: off"}${
+    sneakKey ? ` (${sneakKey})` : ""
+  }`;
 
   return (
     <div className="character-sheet" data-testid="character-sheet">
@@ -255,7 +263,7 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
             className="pack-button pack-button--small"
             onClick={() => onCommand({ type: "interact" })}
           >
-            Interact ({bindingLabelForAction("interact")})
+            {interactLabel}
           </button>
           <button
             type="button"
@@ -263,14 +271,15 @@ export function CharacterSheet({ game, onCommand, onOpenSkillTree }: CharacterSh
             aria-pressed={game.sneaking}
             onClick={() => onCommand({ type: "toggleSneak" })}
           >
-            {game.sneaking ? "Sneak: on" : "Sneak: off"} ({bindingLabelForAction("sneak")})
+            {sneakLabel}
           </button>
         </div>
         <p className="ability-hint">
-          Shift + move to sprint; the next move action catches your breath. Move into a fence,
-          ledge, or rubble to climb or vault. Interact studies, reflects, grooms, lifts, forces, or
-          climbs what is next to you. Talk to people with Interact, and use an instrument from the
-          Pack to perform for a visible audience.
+          Shift + move to sprint unless that shifted key is bound to another action; the next move
+          action catches your breath. Move into a fence, ledge, or rubble to climb or vault.
+          Interact studies, reflects, grooms, lifts, forces, or climbs what is next to you. Talk to
+          people with Interact, and use an instrument from the Pack to perform for a visible
+          audience.
         </p>
       </section>
     </div>

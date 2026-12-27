@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
+import { AdminDialog } from "./components/AdminDialog";
 import { CharacterPane } from "./components/CharacterPane";
 import { CraftPanel } from "./components/CraftPanel";
 import { CharacterSheet } from "./components/CharacterSheet";
@@ -41,12 +42,14 @@ import { useDisplayPreferences } from "./ui/useDisplayPreferences";
 import { GameCanvas } from "./ui/GameCanvas";
 import {
   ACTIONS,
-  movementForKey,
+  bindingLabelForAction,
+  keyLabelsForAction,
   movementVectorForAction,
   resolveKey,
   type ActionId,
   type Direction,
 } from "./ui/keymap";
+import { KeymapContext, useKeymapState } from "./ui/keymapContext";
 import { lookToward, toggleLookMode } from "./ui/look";
 import type { LookMode } from "./ui/look";
 import { randomSeed } from "./ui/seed";
@@ -111,10 +114,13 @@ function isTextEntryTarget(target: EventTarget | null): boolean {
 export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}) {
   const remote = useRemoteSave(sync, createSeed, api);
   const display = useDisplayPreferences();
+  const keymapState = useKeymapState();
+  const { keymap } = keymapState;
   const [localGame, setLocalGame] = useState<GameState | null>(null);
   const [localRunSummary, setLocalRunSummary] = useState<RunSummary | null>(null);
   const [overmapOpen, setOvermapOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [skillTreeSkill, setSkillTreeSkill] = useState<SkillId | null>(null);
@@ -150,6 +156,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     dialogueOpen ||
     vendorOpen ||
     helpOpen ||
+    adminOpen ||
     displayOpen ||
     runSummary !== null ||
     remotePaused ||
@@ -162,6 +169,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     dialogueOpen ||
     vendorOpen ||
     helpOpen ||
+    adminOpen ||
     displayOpen;
   const runCommand = useCallback(
     (command: Command) => {
@@ -185,6 +193,12 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
     setActionsOpen(false);
     setLookMode(null);
     setHelpOpen(true);
+  }, []);
+  const openAdmin = useCallback(() => {
+    setLegendOpen(false);
+    setActionsOpen(false);
+    setLookMode(null);
+    setAdminOpen(true);
   }, []);
   const openDisplay = useCallback(() => {
     setLegendOpen(false);
@@ -291,7 +305,7 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      const resolved = resolveKey(event.key, { shift: event.shiftKey });
+      const resolved = resolveKey(event.key, { shift: event.shiftKey, keymap });
       const textEntry = isTextEntryTarget(event.target);
 
       if (resolved?.action === "help") {
@@ -316,14 +330,10 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
         return;
       }
 
-      if (lookMode !== null) {
-        const movement = movementForKey(event.key);
-
-        if (movement?.direction) {
-          event.preventDefault();
-          setLookMode(lookToward(lookMode, movement.direction[0], movement.direction[1]));
-          return;
-        }
+      if (lookMode !== null && resolved.direction) {
+        event.preventDefault();
+        setLookMode(lookToward(lookMode, resolved.direction[0], resolved.direction[1]));
+        return;
       }
 
       event.preventDefault();
@@ -332,7 +342,17 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [actionsOpen, blocked, legendOpen, lookMode, modalOpen, openHelp, overmapOpen, runKeyAction]);
+  }, [
+    actionsOpen,
+    blocked,
+    keymap,
+    legendOpen,
+    lookMode,
+    modalOpen,
+    openHelp,
+    overmapOpen,
+    runKeyAction,
+  ]);
 
   useEffect(() => {
     if (!game) {
@@ -392,258 +412,277 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
             ? "Saving"
             : "Saved";
 
+  const helpHint = bindingLabelForAction("help", keymap);
+  const moveHint = (["moveUp", "moveDown", "moveLeft", "moveRight"] as const)
+    .map((action) => keyLabelsForAction(action, keymap).join("/") || "unbound")
+    .join(" ");
+  const diagonalHint = (["moveUpLeft", "moveUpRight", "moveDownLeft", "moveDownRight"] as const)
+    .map((action) => keyLabelsForAction(action, keymap).join("/") || "unbound")
+    .join(" ");
+
   return (
-    <div className="app-shell">
-      <Topbar
-        name={APP_NAME}
-        version={APP_VERSION}
-        game={game}
-        onNewGame={openNewGame}
-        onOpenHelp={openHelp}
-        onOpenDisplay={openDisplay}
-        onOpenOvermap={() => {
-          setLegendOpen(false);
-          setActionsOpen(false);
-          setLookMode(null);
-          setOvermapOpen(true);
-        }}
-        onAbandon={abandonGame}
-        onOpenGames={
-          sync
-            ? () => {
-                setLegendOpen(false);
-                setActionsOpen(false);
-                setOvermapOpen(false);
-                setLookMode(null);
-                controller.openGames();
-              }
-            : undefined
-        }
-        onSaveNow={
-          sync
-            ? () => {
-                setLookMode(null);
-                void controller.saveNow();
-              }
-            : undefined
-        }
-        syncStatus={syncStatus}
-        paused={remotePaused}
-        busy={sync && (remoteState.busy || remoteState.status === "connecting")}
-        newGameDisabled={
-          sync &&
-          (!remoteState.connected ||
-            remoteState.busy ||
-            remoteState.status === "paused" ||
-            remoteState.status === "connecting" ||
-            remoteState.status === "offline")
-        }
-      />
-      {remotePaused && game ? (
-        <SavePaused
-          reason={remoteState.pauseReason ?? "The save service is unavailable."}
-          busy={remoteState.busy}
-          onRetry={() => void controller.resume()}
-          onOpenGames={() => {
+    <KeymapContext.Provider value={keymapState}>
+      <div className="app-shell">
+        <Topbar
+          name={APP_NAME}
+          version={APP_VERSION}
+          game={game}
+          onNewGame={openNewGame}
+          onOpenHelp={openHelp}
+          onOpenAdmin={openAdmin}
+          onOpenDisplay={openDisplay}
+          onOpenOvermap={() => {
             setLegendOpen(false);
             setActionsOpen(false);
             setLookMode(null);
-            controller.openGames();
+            setOvermapOpen(true);
           }}
+          onAbandon={abandonGame}
+          onOpenGames={
+            sync
+              ? () => {
+                  setLegendOpen(false);
+                  setActionsOpen(false);
+                  setOvermapOpen(false);
+                  setLookMode(null);
+                  controller.openGames();
+                }
+              : undefined
+          }
+          onSaveNow={
+            sync
+              ? () => {
+                  setLookMode(null);
+                  void controller.saveNow();
+                }
+              : undefined
+          }
+          syncStatus={syncStatus}
+          paused={remotePaused}
+          busy={sync && (remoteState.busy || remoteState.status === "connecting")}
+          newGameDisabled={
+            sync &&
+            (!remoteState.connected ||
+              remoteState.busy ||
+              remoteState.status === "paused" ||
+              remoteState.status === "connecting" ||
+              remoteState.status === "offline")
+          }
         />
-      ) : null}
-      <main className="workspace">
-        <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={openSkillTree} />
-        <MapPane footer={game ? <SiteMessage game={game} lookMode={lookMode} /> : undefined}>
-          <GameCanvas
-            state={game}
-            reducedMotion={display.reducedMotion}
-            onViewChange={setMapView}
+        {remotePaused && game ? (
+          <SavePaused
+            reason={remoteState.pauseReason ?? "The save service is unavailable."}
+            busy={remoteState.busy}
+            onRetry={() => void controller.resume()}
+            onOpenGames={() => {
+              setLegendOpen(false);
+              setActionsOpen(false);
+              setLookMode(null);
+              controller.openGames();
+            }}
           />
-          {game ? (
-            <MapLegend
-              game={game}
-              view={mapView}
-              open={legendOpen}
-              onToggle={() => {
-                if (!legendOpen) {
-                  setLookMode(null);
-                }
-                setLegendOpen((value) => !value);
-                setActionsOpen(false);
-              }}
+        ) : null}
+        <main className="workspace">
+          <CharacterPane game={game} onCommand={runCommand} onOpenSkillTree={openSkillTree} />
+          <MapPane footer={game ? <SiteMessage game={game} lookMode={lookMode} /> : undefined}>
+            <GameCanvas
+              state={game}
+              reducedMotion={display.reducedMotion}
+              onViewChange={setMapView}
             />
-          ) : null}
-          {game ? (
-            <ActionsPanel
-              game={game}
-              open={actionsOpen}
-              onToggle={() => {
-                if (!actionsOpen) {
-                  setLookMode(null);
-                }
-                setActionsOpen((value) => !value);
-                setLegendOpen(false);
-              }}
-              onAction={runCommand}
-              toggleRef={actionsToggleRef}
-            />
-          ) : null}
-          {game ? null : (
-            <div className="map-empty" data-testid="map-empty">
-              <p className="map-empty-title">No run yet.</p>
-              {sync ? (
-                <p>
-                  {remoteState.status === "connecting"
-                    ? "Connecting to the save service..."
-                    : remoteState.status === "offline"
-                      ? "The save service is unreachable. Open Games to reconnect."
-                      : remoteState.gamesOpen
-                        ? "Choose a saved run or start a new game."
-                        : "Choose New game to create a server-backed slot, or open Games to pick one."}
-                </p>
-              ) : (
-                <p>
-                  Choose <strong>New game</strong>, then move with the arrow keys or numpad (8 2 4
-                  6, diagonals 7 9 1 3). Press ? for all controls.
-                </p>
-              )}
-            </div>
-          )}
-        </MapPane>
-        <TabbedSidebar
-          activePanel={activePanel}
-          onPanelChange={openPanel}
-          characterPanel={
-            game ? (
-              <CharacterSheet game={game} onCommand={runCommand} onOpenSkillTree={openSkillTree} />
-            ) : undefined
-          }
-          statusPanel={
-            game ? (
-              <CharacterStatus game={game} onRest={() => runCommand({ type: "rest" })} />
-            ) : undefined
-          }
-          journalPanel={
-            game ? (
-              <JournalPanel
+            {game ? (
+              <MapLegend
                 game={game}
-                onTrack={(questId) => runCommand({ type: "trackQuest", questId })}
+                view={mapView}
+                open={legendOpen}
+                onToggle={() => {
+                  if (!legendOpen) {
+                    setLookMode(null);
+                  }
+                  setLegendOpen((value) => !value);
+                  setActionsOpen(false);
+                }}
               />
-            ) : undefined
-          }
-          logPanel={game ? <LogPanel game={game} /> : undefined}
-          craftPanel={
-            game ? (
-              <CraftPanel
+            ) : null}
+            {game ? (
+              <ActionsPanel
                 game={game}
-                onCraft={(recipeId) => runCommand({ type: "craft", recipeId })}
+                open={actionsOpen}
+                onToggle={() => {
+                  if (!actionsOpen) {
+                    setLookMode(null);
+                  }
+                  setActionsOpen((value) => !value);
+                  setLegendOpen(false);
+                }}
+                onAction={runCommand}
+                toggleRef={actionsToggleRef}
               />
-            ) : undefined
-          }
-          packPanel={
-            game ? (
-              <PackPanel
-                game={game}
-                onPickup={() => runCommand({ type: "pickup" })}
-                onDrop={(index) => runCommand({ type: "drop", index })}
-                onEquip={(index) => runCommand({ type: "equip", index })}
-                onUse={(index) => runCommand({ type: "use", index })}
-                onThrow={(index) => runCommand({ type: "throw", index })}
-                onUnequip={(slot) => runCommand({ type: "unequip", slot })}
-              />
-            ) : undefined
-          }
-        />
-      </main>
-      {helpOpen ? <HelpDialog onClose={() => setHelpOpen(false)} /> : null}
-      {displayOpen ? (
-        <DisplayDialog
-          preferences={display.preferences}
-          reducedMotion={display.reducedMotion}
-          systemPrefersReducedMotion={display.systemPrefersReducedMotion}
-          onChangeTextSize={display.setTextSize}
-          onChangeMotion={display.setMotion}
-          onClose={() => setDisplayOpen(false)}
-        />
-      ) : null}
-      {overmapOpen && game && !remoteState.gamesOpen && remoteState.tail === null ? (
-        <Overmap game={game} onClose={() => setOvermapOpen(false)} />
-      ) : null}
-      {sync && remoteState.gamesOpen && remoteState.tail === null ? (
-        <GamesScreen
-          slots={remoteState.slots}
-          lease={remoteState.lease}
-          limits={remoteState.limits}
-          activeSlotId={remoteState.activeSlotId}
-          currentClientInstanceId={remoteState.clientInstanceId}
-          playerKey={remoteState.playerKey}
-          status={remoteState.status}
-          busy={remoteState.busy}
-          error={remoteState.error}
-          legacyImportAvailable={remoteState.legacyImportAvailable}
-          playerDeletion={remoteState.playerDeletion}
-          onClose={() => controller.closeGames()}
-          onNewGame={openNewGame}
-          onPlay={(slotId, takeover) => void controller.playSlot(slotId, takeover)}
-          onPark={() => void controller.park()}
-          onDelete={(slotId) => void controller.deleteSlot(slotId)}
-          onDeletePlayer={() => void controller.deletePlayer()}
-          onContinueAfterDeletion={() => void controller.continueWithFreshIdentity()}
-          onResolvePlayerDeletion={() => void controller.resolvePlayerDeletion()}
-          onUseRecoveryCode={(code) => void controller.useRecoveryCode(code)}
-          onImportLocalSave={() => void controller.importLegacySave()}
-          onReconnect={() => controller.reconnect()}
-        />
-      ) : null}
-      {runSummary ? (
-        <RunEndSummary
-          summary={runSummary}
-          error={sync ? remoteState.error : null}
-          onClose={() => {
-            if (sync) {
-              controller.dismissRunSummary();
-            } else {
-              setLocalRunSummary(null);
+            ) : null}
+            {game ? null : (
+              <div className="map-empty" data-testid="map-empty">
+                <p className="map-empty-title">No run yet.</p>
+                {sync ? (
+                  <p>
+                    {remoteState.status === "connecting"
+                      ? "Connecting to the save service..."
+                      : remoteState.status === "offline"
+                        ? "The save service is unreachable. Open Games to reconnect."
+                        : remoteState.gamesOpen
+                          ? "Choose a saved run or start a new game."
+                          : "Choose New game to create a server-backed slot, or open Games to pick one."}
+                  </p>
+                ) : (
+                  <p>
+                    Choose <strong>New game</strong>, then move with {moveHint} or diagonals{" "}
+                    {diagonalHint}.{" "}
+                    {helpHint
+                      ? `Press ${helpHint} for all controls.`
+                      : "Open Help for all controls."}
+                  </p>
+                )}
+              </div>
+            )}
+          </MapPane>
+          <TabbedSidebar
+            activePanel={activePanel}
+            onPanelChange={openPanel}
+            characterPanel={
+              game ? (
+                <CharacterSheet
+                  game={game}
+                  onCommand={runCommand}
+                  onOpenSkillTree={openSkillTree}
+                />
+              ) : undefined
             }
-          }}
-        />
-      ) : null}
-      {sync && remoteState.tail ? (
-        <TailRecovery
-          tail={remoteState.tail}
-          busy={remoteState.busy}
-          error={remoteState.error}
-          onSaveAsNewSlot={() => void controller.saveTailAsNewSlot()}
-          onDiscard={() => void controller.discardTail()}
-        />
-      ) : null}
-      {skillTreeSkill && game && !wizardOpen ? (
-        <SkillTreeOverlay
-          game={game}
-          skillId={skillTreeSkill}
-          onCommand={runCommand}
-          onClose={() => setSkillTreeSkill(null)}
-        />
-      ) : null}
-      {game?.dialogue && !wizardOpen ? (
-        <DialogueOverlay
-          game={game}
-          onCommand={runCommand}
-          onClose={() => runCommand({ type: "closeDialogue" })}
-        />
-      ) : null}
-      {game?.vendorOpen && !wizardOpen ? (
-        <VendorOverlay
-          game={game}
-          vendorId={game.vendorOpen}
-          onCommand={runCommand}
-          onClose={() => runCommand({ type: "closeVendor" })}
-        />
-      ) : null}
-      {wizardOpen ? (
-        <NewGameWizard onCreate={createFromWizard} onCancel={() => setWizardOpen(false)} />
-      ) : null}
-    </div>
+            statusPanel={
+              game ? (
+                <CharacterStatus game={game} onRest={() => runCommand({ type: "rest" })} />
+              ) : undefined
+            }
+            journalPanel={
+              game ? (
+                <JournalPanel
+                  game={game}
+                  onTrack={(questId) => runCommand({ type: "trackQuest", questId })}
+                />
+              ) : undefined
+            }
+            logPanel={game ? <LogPanel game={game} /> : undefined}
+            craftPanel={
+              game ? (
+                <CraftPanel
+                  game={game}
+                  onCraft={(recipeId) => runCommand({ type: "craft", recipeId })}
+                />
+              ) : undefined
+            }
+            packPanel={
+              game ? (
+                <PackPanel
+                  game={game}
+                  onPickup={() => runCommand({ type: "pickup" })}
+                  onDrop={(index) => runCommand({ type: "drop", index })}
+                  onEquip={(index) => runCommand({ type: "equip", index })}
+                  onUse={(index) => runCommand({ type: "use", index })}
+                  onThrow={(index) => runCommand({ type: "throw", index })}
+                  onUnequip={(slot) => runCommand({ type: "unequip", slot })}
+                />
+              ) : undefined
+            }
+          />
+        </main>
+        {helpOpen ? <HelpDialog onClose={() => setHelpOpen(false)} /> : null}
+        {adminOpen ? <AdminDialog onClose={() => setAdminOpen(false)} /> : null}
+        {displayOpen ? (
+          <DisplayDialog
+            preferences={display.preferences}
+            reducedMotion={display.reducedMotion}
+            systemPrefersReducedMotion={display.systemPrefersReducedMotion}
+            onChangeTextSize={display.setTextSize}
+            onChangeMotion={display.setMotion}
+            onClose={() => setDisplayOpen(false)}
+          />
+        ) : null}
+        {overmapOpen && game && !remoteState.gamesOpen && remoteState.tail === null ? (
+          <Overmap game={game} onClose={() => setOvermapOpen(false)} />
+        ) : null}
+        {sync && remoteState.gamesOpen && remoteState.tail === null ? (
+          <GamesScreen
+            slots={remoteState.slots}
+            lease={remoteState.lease}
+            limits={remoteState.limits}
+            activeSlotId={remoteState.activeSlotId}
+            currentClientInstanceId={remoteState.clientInstanceId}
+            playerKey={remoteState.playerKey}
+            status={remoteState.status}
+            busy={remoteState.busy}
+            error={remoteState.error}
+            legacyImportAvailable={remoteState.legacyImportAvailable}
+            playerDeletion={remoteState.playerDeletion}
+            onClose={() => controller.closeGames()}
+            onNewGame={openNewGame}
+            onPlay={(slotId, takeover) => void controller.playSlot(slotId, takeover)}
+            onPark={() => void controller.park()}
+            onDelete={(slotId) => void controller.deleteSlot(slotId)}
+            onDeletePlayer={() => void controller.deletePlayer()}
+            onContinueAfterDeletion={() => void controller.continueWithFreshIdentity()}
+            onResolvePlayerDeletion={() => void controller.resolvePlayerDeletion()}
+            onUseRecoveryCode={(code) => void controller.useRecoveryCode(code)}
+            onImportLocalSave={() => void controller.importLegacySave()}
+            onReconnect={() => controller.reconnect()}
+          />
+        ) : null}
+        {runSummary ? (
+          <RunEndSummary
+            summary={runSummary}
+            error={sync ? remoteState.error : null}
+            onClose={() => {
+              if (sync) {
+                controller.dismissRunSummary();
+              } else {
+                setLocalRunSummary(null);
+              }
+            }}
+          />
+        ) : null}
+        {sync && remoteState.tail ? (
+          <TailRecovery
+            tail={remoteState.tail}
+            busy={remoteState.busy}
+            error={remoteState.error}
+            onSaveAsNewSlot={() => void controller.saveTailAsNewSlot()}
+            onDiscard={() => void controller.discardTail()}
+          />
+        ) : null}
+        {skillTreeSkill && game && !wizardOpen ? (
+          <SkillTreeOverlay
+            game={game}
+            skillId={skillTreeSkill}
+            onCommand={runCommand}
+            onClose={() => setSkillTreeSkill(null)}
+          />
+        ) : null}
+        {game?.dialogue && !wizardOpen ? (
+          <DialogueOverlay
+            game={game}
+            onCommand={runCommand}
+            onClose={() => runCommand({ type: "closeDialogue" })}
+          />
+        ) : null}
+        {game?.vendorOpen && !wizardOpen ? (
+          <VendorOverlay
+            game={game}
+            vendorId={game.vendorOpen}
+            onCommand={runCommand}
+            onClose={() => runCommand({ type: "closeVendor" })}
+          />
+        ) : null}
+        {wizardOpen ? (
+          <NewGameWizard onCreate={createFromWizard} onCancel={() => setWizardOpen(false)} />
+        ) : null}
+      </div>
+    </KeymapContext.Provider>
   );
 }

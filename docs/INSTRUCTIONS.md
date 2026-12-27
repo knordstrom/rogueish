@@ -9,6 +9,7 @@ and engineering process, see the [README](../README.md).
 - [Start a run](#start-a-run)
 - [Reading the screen](#reading-the-screen)
 - [Controls](#controls)
+- [Admin and key bindings](#admin-and-key-bindings)
 - [Exploring the world](#exploring-the-world)
 - [Combat, health, and hunger](#combat-health-and-hunger)
 - [Pack and equipment](#pack-and-equipment)
@@ -94,7 +95,7 @@ recipes away from a station. See [Crafting](#crafting).
 
 | Area | What it shows |
 |---|---|
-| **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Display**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
+| **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Admin**, **Display**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
 | **Map** | Your character, visible people, creatures, items, and terrain. Remembered terrain is dimmed. |
 | **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. The line becomes the Look message while look mode is active. |
 | **Status panel** | HP, level, XP, insight, hunger stage and satiety, day, kills, coins, the **Rest** control and hint, and active effects. |
@@ -154,9 +155,13 @@ page only and the game still works. The dialog keeps keyboard focus inside it, *
 | Rest | **r** | Works at a bed or campfire; see [Resting](#resting). |
 | Recipes | **R** | Opens the Craft tab. |
 | Help and controls | **?** or the top bar's **Help** button | Opens the in-game help dialog before a run starts or during a run. Unavailable while play is paused. |
+| Admin and key bindings | The top bar's **Admin** button | Opens the Admin modal before a run starts or during a run; see [Admin and key bindings](#admin-and-key-bindings). |
 | Display settings | The top bar's **Display** button | Opens text size and reduced motion settings before a run or during one. Choices apply immediately. |
 | Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. **Games** ignores Escape while busy; the unsaved-tail recovery dialog has no close action. |
 | Use a button | Click | Sidebar tabs, dialogs, and map panels are clickable. |
+
+The bindings in this table are the ADOM defaults. Choose **Admin** in the top bar to change them;
+see [Admin and key bindings](#admin-and-key-bindings).
 
 ### Looking around
 
@@ -175,11 +180,11 @@ advancing the turn. Look mode is transient interface state, not part of the run 
   look before closing an already-open **Legend** or **Actions** panel. Any other game shortcut
   (for example **,**, **r**, **t**, **f**, **a**, or **z**) leaves look mode and runs its normal
   command.
-- **Panels:** opening **Legend**, **Actions**, **Help**, **Display**, **Overmap**, **Games**, a skill
-  tree, or a sidebar tab, or choosing **Save now**, leaves look mode. Look remains available from an
-  already-open **Actions** panel, and entering look does not immediately exit it. **l** is ignored
-  while a dialog or other modal blocks play, and the **Actions** panel always includes **Look**, even
-  when no contextual action is available.
+- **Panels:** opening **Legend**, **Actions**, **Help**, **Admin**, **Display**, **Overmap**, **Games**,
+  a skill tree, or a sidebar tab, or choosing **Save now**, leaves look mode. Look remains available
+  from an already-open **Actions** panel, and entering look does not immediately exit it. **l** is
+  ignored while a dialog or other modal blocks play, and the **Actions** panel always includes
+  **Look**, even when no contextual action is available.
 
 ### Interact with A
 
@@ -202,6 +207,36 @@ Walking into a fence, ledge, or rubble also attempts to climb or vault it. The *
 the current interaction and makes it available as a button, so you do not need to remember the order.
 Mining yields iron ore and foraging yields wild herbs; each node yields at most once per day, and a
 failed attempt can be retried.
+
+## Admin and key bindings
+
+Choose **Admin** in the top bar to open the Admin modal before a run starts or during a run. The
+modal lists every action that can take a key, grouped into **Movement**, **Actions**, **Panels**, and
+**System**. The bindings in [Controls](#controls) are the ADOM defaults; the key names used in the
+rest of this guide are those defaults unless you rebind an action.
+
+- **Browser-local.** Changes apply immediately and are stored in this browser only; they do not
+  become part of your character, run, saves, or server data. **Reset to ADOM defaults** restores the
+  original bindings.
+- **Case-sensitive, with multiple keys.** **r** and **R** are different keys, and an action can have
+  more than one key. Select **Add key**, then press the key you want; select **Remove** to remove
+  one binding.
+- **Sprint stays Shift + movement.** Sprint has no single-key binding and cannot be edited in Admin.
+  Shift + a movement binding sprints unless another action is bound to the exact shifted key; an
+  exact binding wins over that fallback. A movement binding that itself uses a shifted key is
+  sprint-only. For example, with Move up on **j** and Wait on **J**, Shift + **j** waits; with Move
+  up on **J**, that key only sprints.
+- **Capturing a key.** Admin captures the next bindable key instead of letting it trigger a game
+  shortcut. Escape cancels capture without closing Admin. Modifier-only keys, Tab, and Escape cannot
+  be bound. A duplicate or conflicting key is rejected with an error naming the action that uses
+  it; a conflicting key is never taken from another action, and capture stays open for another try.
+- **Unbound actions.** Removing every key leaves an action **Unbound**, and it cannot be triggered
+  from the keyboard until you bind a key again. Some actions remain available as buttons or sidebar
+  tabs.
+- **Labels follow your bindings.** Shortcut labels in Help, the Actions panel, the character sheet,
+  the status panel, and the top bar, and the look-mode prompts, update immediately.
+
+When you are not capturing a key, **Escape** or **Close** closes Admin.
 
 ## Exploring the world
 
