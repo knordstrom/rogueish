@@ -10,6 +10,7 @@ import {
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
   I7_SAVE_SCHEMA_VERSION,
+  I13_SAVE_SCHEMA_VERSION,
   IDEMPOTENCY_HEADER,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -131,6 +132,7 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
     vendorSales: {},
     deathCause: null,
     log: [],
+    playLog: [],
   };
 
   if (padding > 0) {
@@ -255,6 +257,20 @@ function legacyI8Snapshot(): Record<string, unknown> {
     schemaVersion: PREVIOUS_SAVE_SCHEMA_VERSION,
     generatorVersion: 6,
     contentVersion: 7,
+    savedAt: "2026-12-26T00:00:00.000Z",
+    game,
+  };
+}
+
+function legacyI13Snapshot(): Record<string, unknown> {
+  const current = snapshot().game as Record<string, unknown>;
+  const game = { ...current };
+  delete game.playLog;
+
+  return {
+    schemaVersion: I13_SAVE_SCHEMA_VERSION,
+    generatorVersion: 11,
+    contentVersion: 12,
     savedAt: "2026-12-26T00:00:00.000Z",
     game,
   };
@@ -632,6 +648,71 @@ describe("slots and quota", () => {
     });
     expect(freed.statusCode).toBe(200);
     await createSlot(byteLimited.app, limitedClient, { label: "Replacement", snapshot: first });
+  });
+
+  it("requires a valid play log on current create and save requests", async () => {
+    const { app } = testApp();
+    const client = await register(app);
+    const missing = snapshot();
+    delete (missing.game as Record<string, unknown>).playLog;
+    const malformed = snapshot();
+    (malformed.game as Record<string, unknown>).playLog = [{ turn: 0 }];
+    const slot = await createSlot(app, client);
+    const instance = randomUUID();
+    const lease = await acquire(app, client, slot.id, instance);
+    const token = (lease.body.lease as { fencingToken: number }).fencingToken;
+
+    for (const candidate of [missing, malformed]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/games",
+        headers: auth(client, randomUUID()),
+        payload: { label: "Bad play log", snapshot: candidate },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ code: string }>().code).toBe("invalid_snapshot");
+
+      const saved = await save(app, client, slot.id, instance, token, 1, { snapshot: candidate });
+      expect(saved.statusCode).toBe(400);
+      expect(saved.body.code).toBe("invalid_snapshot");
+    }
+  });
+
+  it("stores and returns play log entries in snapshots", async () => {
+    const { app } = testApp();
+    const client = await register(app);
+    const created = snapshot();
+    (created.game as Record<string, unknown>).playLog = [
+      { turn: 1, message: "Move north" },
+      { turn: 2, message: "Attack Cave rat (east)" },
+    ];
+    const slot = await createSlot(app, client, { snapshot: created });
+
+    const loaded = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+    expect(loaded.statusCode).toBe(200);
+    expect(loaded.json<{ snapshot: SaveEnvelope }>().snapshot.game).toEqual(created.game);
+
+    const instance = randomUUID();
+    const lease = await acquire(app, client, slot.id, instance);
+    const token = (lease.body.lease as { fencingToken: number }).fencingToken;
+    const updated = snapshot();
+    (updated.game as Record<string, unknown>).playLog = [{ turn: 3, message: "Wait" }];
+    const saved = await save(app, client, slot.id, instance, token, 1, { snapshot: updated });
+    expect(saved.statusCode).toBe(200);
+
+    const reloaded = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+    expect(reloaded.statusCode).toBe(200);
+    expect(
+      (reloaded.json<{ snapshot: SaveEnvelope }>().snapshot.game as { playLog: unknown }).playLog,
+    ).toEqual([{ turn: 3, message: "Wait" }]);
   });
 
   it("rejects oversized request bodies at the transport boundary", async () => {
@@ -1377,6 +1458,27 @@ describe("storage and restart", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
       PREVIOUS_SAVE_SCHEMA_VERSION,
+    );
+  });
+  it("accepts an I13 snapshot on load so the client can migrate it", async () => {
+    const { app, dbPath } = testApp();
+    const client = await register(app);
+    const slot = await createSlot(app, client);
+    const database = new DatabaseSync(dbPath);
+    database
+      .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
+      .run(JSON.stringify(legacyI13Snapshot()), slot.id);
+    database.close();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
+      I13_SAVE_SCHEMA_VERSION,
     );
   });
 });

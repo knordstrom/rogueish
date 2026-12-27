@@ -25,7 +25,7 @@ import {
 } from "./items";
 import type { Equipment, GroundItem, ItemStack } from "./items";
 import { advanceClock, appendLog, createCharacter, createClock, nextDayClock } from "./character";
-import type { CharacterState, ClockState, LogEntry, LogTone } from "./character";
+import type { CharacterState, ClockState, LogEntry, LogTone, PlayLogEntry } from "./character";
 import {
   attackMonster,
   hostileInSight,
@@ -60,6 +60,9 @@ import { consumeRecipeInputs, craftQuality, recipeStatus } from "./crafting";
 import type { Command } from "./commands";
 import { Rng, deriveSeed } from "./rng";
 
+export type { PlayLogEntry };
+export { appendPlayLog } from "./character";
+
 export interface AreaState {
   map: AreaMap;
   remembered: boolean[];
@@ -84,6 +87,7 @@ export interface GameState {
   restLocked: boolean;
   deathCause: string | null;
   log: LogEntry[];
+  playLog: PlayLogEntry[];
   sneaking: boolean;
   sprintRecovery: boolean;
   portalActive: boolean;
@@ -229,6 +233,7 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
         tone: "info",
       },
     ],
+    playLog: [],
     sneaking: false,
     sprintRecovery: false,
     portalActive,

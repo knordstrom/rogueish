@@ -169,6 +169,24 @@ test("the shell fits the viewport and switches panels", async ({ page }) => {
   await expect(page.getByRole("tabpanel")).toContainText("Quests and story notes");
 });
 
+test("the Log tab shows player actions and world events in distinct sections", async ({ page }) => {
+  await page.goto("/");
+  await startNewRun(page);
+
+  await page.keyboard.press("5");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 1");
+  await page.getByRole("tab", { name: "Log" }).click();
+
+  const playLog = page.getByTestId("play-log");
+  await expect(playLog.getByRole("heading", { name: "Play log" })).toBeVisible();
+  await expect(playLog).toContainText("T1");
+  await expect(playLog).toContainText("Wait");
+
+  const events = page.getByTestId("event-log");
+  await expect(events.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(events).toContainText("You stand in the backyard.");
+});
+
 test("a new run enters the home, shows the overmap, and exits", async ({ page }) => {
   await page.goto("/");
   await startNewRun(page);

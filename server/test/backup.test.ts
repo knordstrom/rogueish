@@ -70,7 +70,7 @@ function seedGame(path: string): { playerId: string; slotId: string; key: string
     turn: 3,
     area: "Millbrook",
     snapshot: JSON.stringify({ game: { turns: 3, marker: "original" } }),
-    schemaVersion: 10,
+    schemaVersion: 11,
     generatorVersion: 11,
     contentVersion: 12,
   });
@@ -164,7 +164,7 @@ describe("online database backup", () => {
       turn: 4,
       area: "Millbrook",
       snapshot: "{}",
-      schemaVersion: 10,
+      schemaVersion: 11,
       generatorVersion: 11,
       contentVersion: 12,
     });

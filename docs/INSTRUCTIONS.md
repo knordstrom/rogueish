@@ -110,12 +110,29 @@ The sidebar tabs are:
 | **Character** | Calling; class rank, stage, and class XP; insight; class specialization; abilities with practice; all 15 skills with levels, practice, and **Tree** buttons; derived stats. |
 | **Pack** | Weight, items on the ground here, equipment, and carried items with their actions. |
 | **Journal** | Active quests with objective progress and hints, **Track**, and completed quests. |
-| **Log** | Turn-stamped combat, XP, rest, travel, and training events (the most recent 200). |
+| **Log** | **Play log** of attempted actions that change the run, and **Events** for turn-stamped combat, XP, rest, travel, and training events. Both sections list their full retained logs, newest first. |
 | **Craft** | Known recipes grouped by craft line, with inputs, output, station status, check, and **Craft**. |
 
 The **Legend** lists the player, people, creatures, items, remembered terrain, and quest markers that
 are currently on screen. The **Actions** panel also carries the movement and pack hints and includes
 the shortcuts for available actions. Opening the Legend closes the Actions panel, and vice versa.
+
+### Play log and events
+
+The **Log** tab has two sections, **Play log** and **Events**. Both display their full retained logs,
+newest first; the engine retains up to 500 Play log entries and 200 event entries.
+
+**Play log** lists your attempted player actions that change the run, with their turns. It records
+moving and sprinting (including attacks), waiting, picking up, equipping and unequipping, using,
+dropping, throwing, firing, quick-eating, resting, interacting, studying, reflecting, lifting,
+forcing, toggling sneak, crafting, choosing skill nodes or specializations, dialogue choices, and
+vendor purchases, sales, or services. A failed skill check that consumes a turn is recorded. Failed
+or no-op commands that change nothing, and interface-only actions such as looking, closing a
+dialogue or vendor, and tracking a quest, are not recorded.
+
+**Events** holds the turn-stamped combat, XP, rest, travel, and training events. The Play log is
+part of the saved run and is stored with the server save, so it survives reloads and slot switches;
+it is not a separate audit log.
 
 ### Display and motion
 
@@ -273,7 +290,8 @@ figures on the map.
 - Monsters wander, chase, attack, and flee when badly hurt. Better gear and training improve your
   attacks and defense.
 
-Movement, attacks, and most item actions take a turn. The **Log** tab records what happened.
+Movement, attacks, and most item actions take a turn. The **Log** tab shows your actions in the
+**Play log** and world events in **Events**.
 
 ### Resting
 

@@ -39,6 +39,7 @@ describe("overmap", () => {
       restLocked: false,
       deathCause: null,
       log: [],
+      playLog: [],
       sneaking: false,
       sprintRecovery: false,
       portalActive: true,

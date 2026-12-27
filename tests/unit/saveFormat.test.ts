@@ -9,6 +9,7 @@ import {
   I10_SAVE_SCHEMA_VERSION,
   I11_SAVE_SCHEMA_VERSION,
   I12_SAVE_SCHEMA_VERSION,
+  I13_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -444,6 +445,43 @@ describe("save format", () => {
     if (result.ok) {
       expect(result.save.game.ending).toBeNull();
       expect(result.save.game.act).toBe(4);
+    }
+  });
+
+  it("migrates an I13 save, adding an empty play log", () => {
+    let game = createGame(12345);
+    game = moveGame(game, 0, 1);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    delete legacyGame.playLog;
+
+    const result = parseSave({
+      schemaVersion: I13_SAVE_SCHEMA_VERSION,
+      generatorVersion: GENERATOR_VERSION,
+      contentVersion: CONTENT_VERSION,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+      expect(result.save.game.playLog).toEqual([]);
+    }
+  });
+
+  it("round-trips play log entries", () => {
+    const game = {
+      ...createGame(12345),
+      playLog: [
+        { turn: 1, message: "Move north" },
+        { turn: 2, message: "Attack Cave rat (east)" },
+      ],
+    };
+    const result = parseSave(clone(createSave(game)));
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.playLog).toEqual(game.playLog);
     }
   });
 
@@ -1020,6 +1058,30 @@ describe("I9 save-state validation", () => {
           };
         },
       ],
+    ];
+
+    for (const [label, mutate] of cases) {
+      expect(parseMutated(mutate).ok, label).toBe(false);
+    }
+  });
+});
+
+describe("play log save-state validation", () => {
+  it("requires a valid play log on current saves", () => {
+    const cases: Array<[string, (game: Record<string, unknown>) => void]> = [
+      [
+        "missing",
+        (game) => {
+          delete game.playLog;
+        },
+      ],
+      ["not array", (game) => (game.playLog = "bad")],
+      ["null entry", (game) => (game.playLog = [null])],
+      ["entry record", (game) => (game.playLog = [[]])],
+      ["negative turn", (game) => (game.playLog = [{ turn: -1, message: "x" }])],
+      ["turn type", (game) => (game.playLog = [{ turn: "0", message: "x" }])],
+      ["message type", (game) => (game.playLog = [{ turn: 0, message: 1 }])],
+      ["missing message", (game) => (game.playLog = [{ turn: 0 }])],
     ];
 
     for (const [label, mutate] of cases) {

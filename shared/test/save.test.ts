@@ -9,6 +9,7 @@ import {
   I10_SAVE_SCHEMA_VERSION,
   I11_SAVE_SCHEMA_VERSION,
   I12_SAVE_SCHEMA_VERSION,
+  I13_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -103,6 +104,7 @@ function validSave() {
       vendorSales: {},
       deathCause: null,
       log: [{ turn: 0, message: "Ready.", tone: "info" }],
+      playLog: [{ turn: 0, message: "Ready." }],
     },
   };
 }
@@ -218,6 +220,18 @@ describe("save envelope validation", () => {
     };
     expect(validateSaveEnvelope(i12).ok).toBe(false);
     expect(validateSaveEnvelope(i12, { allowLegacy: true }).ok).toBe(true);
+
+    const gameWithoutPlayLog: Record<string, unknown> = { ...current.game };
+    delete gameWithoutPlayLog.playLog;
+    const i13 = {
+      ...current,
+      schemaVersion: I13_SAVE_SCHEMA_VERSION,
+      generatorVersion: 11,
+      contentVersion: 12,
+      game: gameWithoutPlayLog,
+    };
+    expect(validateSaveEnvelope(i13).ok).toBe(false);
+    expect(validateSaveEnvelope(i13, { allowLegacy: true }).ok).toBe(true);
   });
 
   it("rejects malformed game state field by field", () => {
@@ -286,6 +300,13 @@ describe("save envelope validation", () => {
       { ...valid.game, deathCause: 3 },
       { ...valid.game, log: "bad" },
       { ...valid.game, log: [{ turn: 0, message: "x" }] },
+      { ...valid.game, playLog: undefined },
+      { ...valid.game, playLog: "bad" },
+      { ...valid.game, playLog: [null] },
+      { ...valid.game, playLog: [{ turn: -1, message: "x" }] },
+      { ...valid.game, playLog: [{ turn: "0", message: "x" }] },
+      { ...valid.game, playLog: [{ turn: 0 }] },
+      { ...valid.game, playLog: [{ message: "x" }] },
     ];
 
     for (const game of invalidGames) {
