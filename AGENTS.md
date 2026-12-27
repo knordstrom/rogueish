@@ -32,6 +32,11 @@ Every request made in a user prompt implies the pull request and merge process, 
 does not mention it. Carry the change through a feature branch, a pull request, and review, then merge
 it once approved; do not stop at a local edit or commit.
 
+## Isolate work in its own pull request
+
+Always isolate work in its own pull request, never add it to an existing one. Each request starts a
+new feature branch and a new pull request, even when an existing pull request touches the same files.
+
 ## Atomic work
 
 All work is atomic. Every pull request is independent and contains exactly one idea. Never include
