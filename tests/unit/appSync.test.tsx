@@ -219,6 +219,10 @@ describe("App save service", () => {
     fireEvent.keyDown(window, { key: "ArrowRight" });
     await waitFor(() => expect(screen.getByTestId("save-paused")).toBeInTheDocument());
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
+    expect(screen.getByTestId("help-button")).toBeDisabled();
+
+    fireEvent.keyDown(window, { key: "?" });
+    expect(screen.queryByRole("dialog", { name: "Help & Controls" })).not.toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
@@ -227,6 +231,7 @@ describe("App save service", () => {
     await user.click(screen.getByRole("button", { name: "Retry save" }));
     await waitFor(() => expect(screen.queryByTestId("save-paused")).not.toBeInTheDocument());
     await waitForSaved();
+    expect(screen.getByTestId("help-button")).toBeEnabled();
     expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1");
   });
 
@@ -325,6 +330,40 @@ describe("App save service", () => {
 
     await user.click(screen.getByTestId("games-button"));
     await waitFor(() => expect(screen.getByText(/No saved runs yet/)).toBeInTheDocument());
+  });
+
+  it("offers help before a run and ignores the shortcut while Games or its text input has focus", async () => {
+    const user = userEvent.setup();
+    const { api } = setupServer();
+
+    await renderConnected(api);
+
+    const helpButton = screen.getByTestId("help-button");
+    expect(helpButton).toBeEnabled();
+    fireEvent.keyDown(window, { key: "?" });
+    expect(screen.getByRole("dialog", { name: "Help & Controls" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Help & Controls" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("games-button"));
+    const games = await screen.findByRole("dialog", { name: "Games" });
+    const recoveryCode = within(games).getByLabelText("Use a recovery code");
+
+    await user.type(recoveryCode, "?");
+    expect(recoveryCode).toHaveValue("?");
+    expect(screen.queryByRole("dialog", { name: "Help & Controls" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "?" });
+    expect(screen.queryByRole("dialog", { name: "Help & Controls" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Games" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument(),
+    );
+
+    fireEvent.keyDown(window, { key: "?" });
+    expect(screen.getByRole("dialog", { name: "Help & Controls" })).toBeInTheDocument();
   });
 
   it("shows connecting and offline states, then reconnects from Games", async () => {

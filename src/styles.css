@@ -601,6 +601,73 @@ button {
   outline-offset: 2px;
 }
 
+.help-overlay {
+  padding: clamp(14px, 3vw, 32px);
+}
+
+.help-panel {
+  gap: 18px;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.help-section {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.help-section h3 {
+  margin: 0 0 8px;
+  color: #f1dfb8;
+  font-size: 0.9rem;
+}
+
+.help-section p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.help-section p + p {
+  margin-top: 8px;
+}
+
+.help-keys {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.help-key-row {
+  display: grid;
+  grid-template-columns: minmax(86px, 0.7fr) minmax(0, 2fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.help-key-row dt {
+  color: #f5e9cf;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.help-key-row dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .site-list {
   list-style: none;
   margin: 0;

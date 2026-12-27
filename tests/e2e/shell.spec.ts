@@ -800,3 +800,108 @@ test("the map canvas renders the world in color rather than monochrome", async (
   expect(scan.green).toBeGreaterThan(250);
   expect(scan.brownOrOrange).toBeGreaterThan(250);
 });
+
+test("Help opens before and during a run, blocks input, and keeps its content keyboard-scrollable", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+
+  const helpButton = page.getByRole("button", { name: "Help (?)" });
+  const help = page.getByRole("dialog", { name: "Help & Controls" });
+  const close = help.getByRole("button", { name: "Close" });
+
+  await expect(helpButton).toBeEnabled();
+  await helpButton.click();
+  await expect(help).toBeVisible();
+  await expect(close).toBeFocused();
+  await expect(page.locator(".topbar")).toHaveAttribute("inert", "");
+  await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
+  await expectNoHorizontalOverflow(page);
+
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(helpButton).toBeFocused();
+
+  await page.keyboard.press("?");
+  await expect(help).toBeVisible();
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(helpButton).toBeFocused();
+
+  await page.getByRole("button", { name: "New game" }).click();
+  const wizard = page.getByRole("dialog", { name: "New game" });
+  const wizardName = wizard.getByRole("textbox", { name: "Character name" });
+  await expect(wizardName).toBeFocused();
+  await page.keyboard.type("?");
+  await expect(wizardName).toHaveValue("?");
+  await expect(help).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(wizard).toBeHidden();
+
+  await startNewRun(page);
+
+  await helpButton.click();
+  await expect(help).toBeVisible();
+  await expect(close).toBeFocused();
+  await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
+  await expectNoHorizontalOverflow(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("z");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 0");
+  await expect(page.getByTestId("status-effects")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(helpButton).toBeFocused();
+
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+
+  await page.keyboard.press("?");
+  await expect(help).toBeVisible();
+  await expect(close).toBeFocused();
+  await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("g");
+  await page.keyboard.press("z");
+  await page.keyboard.press("e");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 2");
+  await expect(page.getByTestId("status-effects")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /Talk to/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(helpButton).toBeFocused();
+
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByTestId("area-label")).toHaveText("Your home");
+  await expect(page.getByTestId("site-message")).toContainText("Underfoot: Grandmother's notes.");
+
+  await helpButton.click();
+  await expect(help).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("z");
+  await expect(page.getByTestId("turn-label")).toHaveText("Turn 6");
+  await expect(page.getByTestId("site-message")).toContainText("Underfoot: Grandmother's notes.");
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(page.getByTestId("area-label")).toHaveText("Your home");
+  await expect(helpButton).toBeFocused();
+
+  if (testInfo.project.name === "1024x768") {
+    await helpButton.click();
+    await expect(help).toBeVisible();
+    await expect(close).toBeFocused();
+    expect(await help.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      true,
+    );
+    await page.keyboard.press("End");
+    await expect.poll(() => help.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(help.getByRole("heading", { name: "Saving and slots" })).toBeInViewport();
+    await page.keyboard.press("Escape");
+  }
+});
