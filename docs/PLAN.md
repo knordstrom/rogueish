@@ -1141,7 +1141,13 @@ validation remains open.
   pointer-opened dialog focus return, because WebKit does not focus a button on a pointer click, so
   the automated smoke exercises the keyboard path), Windows browsers, and the production deployment
   drill outside Chromium. Evidence: Playwright release-smoke matrix; manual browser matrix.
-- [ ] UI contrast audit. Evidence: accessibility checks.
+- [x] UI contrast audit. Evidence: [ACCESSIBILITY.md](ACCESSIBILITY.md) records scope, method,
+  thresholds, results, and limitations; `tests/e2e/contrastAudit.spec.ts` audits the rendered UI at
+  1024×768 and 1440×900 with positive probe/selector coverage and self-tests, and
+  `tests/unit/uiContrast.test.ts` covers static tokens, pairs, and text-entry boundaries. The audit
+  fixed the top-bar status separator, input placeholder colours, the completed-quest state border,
+  and resting text-input borders without changing thresholds. State borders are checked per side
+  against a resting baseline; map-overlay approximation limits remain documented.
 - [ ] Final clean CI and no-critical-bugs sign-off. Evidence: final CI.
 
 ## 8. v1 targets and content floor
@@ -1294,3 +1300,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v15 | 2026-12-27 | Deliver I15: the encounter-bot baseline and balance report, the full new-game-to-ending critical-path regression for every calling and both endings, and the Act 4 class target revised to Master on I15 evidence; no advancement-config or content values changed. With no full-act timing or human playtest measurement in I15, Act time, natural recipe-tier progression, and full-act class-XP targets are not claimed measured and are verified during I16 release validation. |
 | v16 | 2026-12-27 | Record I16 feature work in main and I16 release validation still open. I16 feature work: accessibility/focus/dialogs, Help/controls/seed entry, display preferences, data deletion/recovery, production HTTPS deployment/security, and backup/restore with drills. Post-I15 additions: ADOM-style default controls, Admin keymapping, server-persisted player action log, and run-end reason with last-10 Play log summary. Release validation remains open for the full new-game-to-ending browser run, performance and full-act timing/recipe/class-XP measurements, manual/cross-browser matrix beyond Chromium at 1024×768 and 1440×900, UI contrast audit, and final clean-CI/no-critical-bugs sign-off. |
 | v17 | 2026-12-27 | Add the automated cross-browser release smoke: Firefox and WebKit run the focused `tests/e2e/releaseSmoke.spec.ts` at 1024×768 and 1440×900 while Chromium keeps the full e2e suite. I16 release validation remains open for the manual matrix (real Safari on macOS/iOS, Windows browsers), the production deployment drill outside Chromium, performance and full-act timing/recipe/class-XP measurements, the UI contrast audit, and final clean-CI/no-critical-bugs sign-off. |
+| v18 | 2026-12-27 | Complete the automated UI contrast audit: computed-style checks at 1024×768 and 1440×900 cover the pre-run, run, sidebars, map overlays, dialogs, Games, run-end, error, focus, and selected/pressed states, text-entry boundaries, and per-side state borders against resting baselines, with positive probe/selector coverage, self-tests, and static token checks; fix the status separator, input placeholders, completed-quest state border, and resting text-input borders; record scope, method, thresholds, results, and limitations in `docs/ACCESSIBILITY.md`. I16 release validation remains open for the remaining checklist items. |
