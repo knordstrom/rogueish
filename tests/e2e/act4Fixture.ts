@@ -7,7 +7,7 @@ import { startAutoQuests } from "../../src/engine/quests";
 import { createSave } from "../../src/platform/saveFormat";
 import { createAreaMap } from "../../src/engine/world";
 import type { SaveEnvelope } from "@rogueish/shared";
-import type { GameState } from "../../src/engine/game";
+import type { GameState, PlayLogEntry } from "../../src/engine/game";
 
 const PRIOR_QUESTS = [
   "ring_in_the_yard",
@@ -18,6 +18,21 @@ const PRIOR_QUESTS = [
   "current_falters",
   "hold_the_line",
 ];
+
+const RECENT_ACTIONS = [
+  { turn: 1, message: "Move north" },
+  { turn: 2, message: "Pick up Field ration" },
+  { turn: 3, message: "Study the desk" },
+  { turn: 4, message: "Move east" },
+  { turn: 5, message: "Wait" },
+  { turn: 6, message: "Rest" },
+  { turn: 7, message: "Craft Spark core" },
+  { turn: 8, message: "Equip Rune ward" },
+  { turn: 9, message: "Quick-eat Field ration" },
+  { turn: 10, message: "Move south" },
+  { turn: 11, message: "Move west" },
+  { turn: 12, message: "Dialogue: I will find it." },
+] satisfies PlayLogEntry[];
 
 export function actFourSnapshot(): SaveEnvelope {
   const base = createGame(54321);
@@ -36,6 +51,8 @@ export function actFourSnapshot(): SaveEnvelope {
     },
     currentArea: spec.id,
     player,
+    turns: 12,
+    playLog: RECENT_ACTIONS.map((entry) => ({ ...entry })),
     visible: computeFov(map, player, 11),
     visited: [spec.id],
     npcs: { [spec.id]: npcs },

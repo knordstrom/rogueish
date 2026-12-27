@@ -142,6 +142,9 @@ describe("log and run summary", () => {
       />,
     );
 
+    expect(screen.getByRole("heading", { name: "Why it ended" })).toBeInTheDocument();
+    expect(screen.getByText("Slain by a cave rat.")).toBeInTheDocument();
+    expect(screen.getByText("No player actions were recorded.")).toBeInTheDocument();
     expect(screen.getByText("The save service is unreachable.")).toBeInTheDocument();
     expect(screen.getByText(/could not confirm/)).toBeInTheDocument();
     screen.getByRole("button", { name: "Close" }).click();
