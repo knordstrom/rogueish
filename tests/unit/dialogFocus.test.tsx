@@ -291,6 +291,26 @@ describe("useDialogFocus", () => {
     await waitFor(() => expect(inside).toHaveFocus());
   });
 
+  it("waits a tick before reclaiming a blur so a click can finish moving focus", async () => {
+    const user = userEvent.setup();
+    const Harness = createDialogHarness((close) => (
+      <TestDialog label="Deferred recovery dialog" onEscape={close}>
+        <button type="button">Inside</button>
+        <button type="button">Other</button>
+      </TestDialog>
+    ));
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Open dialog" }));
+
+    const inside = screen.getByRole("button", { name: "Inside" });
+    expect(inside).toHaveFocus();
+    inside.blur();
+    await Promise.resolve();
+
+    expect(inside).not.toHaveFocus();
+    await waitFor(() => expect(inside).toHaveFocus());
+  });
+
   it("scrolls wrapped and reclaimed controls into view", async () => {
     const user = userEvent.setup();
     const scrollIntoView = vi.fn();

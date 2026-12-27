@@ -36,7 +36,7 @@ const dialogs: DialogRegistration[] = [];
 const isolated = new Map<HTMLElement, AttributeSnapshot>();
 let observedDialog: HTMLElement | null = null;
 let mutationObserver: MutationObserver | null = null;
-let focusRecoveryQueued = false;
+let focusRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
 
 function isFocusable(element: HTMLElement): boolean {
   if (element.tabIndex < 0) {
@@ -192,15 +192,17 @@ function recoverTopDialog(scroll = true): void {
 }
 
 function queueFocusRecovery(): void {
-  if (focusRecoveryQueued) {
+  if (focusRecoveryTimer !== null) {
     return;
   }
 
-  focusRecoveryQueued = true;
-  queueMicrotask(() => {
-    focusRecoveryQueued = false;
+  // Let the browser finish its own focus move first. A microtask here would
+  // reclaim focus (and scroll the initial control back into view) between the
+  // mousedown and mouseup of a click on a control farther down a long dialog.
+  focusRecoveryTimer = setTimeout(() => {
+    focusRecoveryTimer = null;
     recoverTopDialog();
-  });
+  }, 0);
 }
 
 function observeTopDialog(): void {
