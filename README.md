@@ -53,9 +53,11 @@ For controls, character creation, and every game system, see the
 | `pnpm test` | Unit tests for the client, shared package, and save service |
 | `pnpm test:coverage` | Unit tests with the branch-coverage gate (above 85%) |
 | `pnpm build:all` | Build the shared package, client, and server |
-| `pnpm test:e2e` | Build, run the browser smokes at 1024×768 and 1440×900, and run the production one-origin deployment drill |
+| `pnpm test:e2e` | Build, run the full Chromium browser suite and the Firefox/WebKit release smoke at 1024×768 and 1440×900, and run the production one-origin deployment drill |
 
-The browser tests need Chromium once: `pnpm exec playwright install chromium`.
+The browser tests need Chromium, Firefox, and WebKit once:
+`pnpm exec playwright install chromium firefox webkit`. Chromium runs the full e2e suite; Firefox
+and WebKit run `tests/e2e/releaseSmoke.spec.ts` at both release viewports.
 
 ## Production
 

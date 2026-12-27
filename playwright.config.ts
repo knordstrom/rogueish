@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Chromium runs the full e2e suite; Firefox and WebKit run only the focused
+// cross-browser release smoke at both release viewports.
+const releaseSmoke = /releaseSmoke\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
@@ -18,6 +22,26 @@ export default defineConfig({
     {
       name: "1440x900",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "firefox-1024x768",
+      testMatch: releaseSmoke,
+      use: { ...devices["Desktop Firefox"], viewport: { width: 1024, height: 768 } },
+    },
+    {
+      name: "firefox-1440x900",
+      testMatch: releaseSmoke,
+      use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "webkit-1024x768",
+      testMatch: releaseSmoke,
+      use: { ...devices["Desktop Safari"], viewport: { width: 1024, height: 768 } },
+    },
+    {
+      name: "webkit-1440x900",
+      testMatch: releaseSmoke,
+      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
     },
   ],
   webServer: [

@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v16, 2026-12-27
+**Status:** v17, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1133,8 +1133,14 @@ validation remains open.
 - [ ] Performance budgets and full-act timing, natural recipe-tier progression, and class-XP
   measurements. Evidence: Section 6.7 measurements, bot soak, playtests, and recorded values
   against Section 8.1.
-- [ ] Manual/cross-browser matrix; automated coverage is currently Chromium at 1024×768 and
-  1440×900. Evidence: manual browser matrix.
+- [ ] Cross-browser and manual matrix. Automated coverage: Chromium runs the full e2e suite at
+  1024×768 and 1440×900; Firefox and WebKit run `tests/e2e/releaseSmoke.spec.ts` at 1024×768 and
+  1440×900. The release smoke covers app load without horizontal overflow, seeded new-game creation,
+  keyboard movement, Help/Display/Admin dialogs, a save/reload round trip, and the Act 4 Bind ending
+  with the run-end summary. Remaining manual checks: real Safari on macOS and iOS (including
+  pointer-opened dialog focus return, because WebKit does not focus a button on a pointer click, so
+  the automated smoke exercises the keyboard path), Windows browsers, and the production deployment
+  drill outside Chromium. Evidence: Playwright release-smoke matrix; manual browser matrix.
 - [ ] UI contrast audit. Evidence: accessibility checks.
 - [ ] Final clean CI and no-critical-bugs sign-off. Evidence: final CI.
 
@@ -1287,3 +1293,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v14 | 2026-12-26 | Deliver I14: content breadth to the v1 floor — 25 monsters, 100 items, 12 main quests (9 chain plus 3 optional exploration quests), 12 side-quest templates, 15 skills with five tiers and two nodes per tier, 10 callings, 20 specializations, at least eight recipes per craft line, and 5 special sites. |
 | v15 | 2026-12-27 | Deliver I15: the encounter-bot baseline and balance report, the full new-game-to-ending critical-path regression for every calling and both endings, and the Act 4 class target revised to Master on I15 evidence; no advancement-config or content values changed. With no full-act timing or human playtest measurement in I15, Act time, natural recipe-tier progression, and full-act class-XP targets are not claimed measured and are verified during I16 release validation. |
 | v16 | 2026-12-27 | Record I16 feature work in main and I16 release validation still open. I16 feature work: accessibility/focus/dialogs, Help/controls/seed entry, display preferences, data deletion/recovery, production HTTPS deployment/security, and backup/restore with drills. Post-I15 additions: ADOM-style default controls, Admin keymapping, server-persisted player action log, and run-end reason with last-10 Play log summary. Release validation remains open for the full new-game-to-ending browser run, performance and full-act timing/recipe/class-XP measurements, manual/cross-browser matrix beyond Chromium at 1024×768 and 1440×900, UI contrast audit, and final clean-CI/no-critical-bugs sign-off. |
+| v17 | 2026-12-27 | Add the automated cross-browser release smoke: Firefox and WebKit run the focused `tests/e2e/releaseSmoke.spec.ts` at 1024×768 and 1440×900 while Chromium keeps the full e2e suite. I16 release validation remains open for the manual matrix (real Safari on macOS/iOS, Windows browsers), the production deployment drill outside Chromium, performance and full-act timing/recipe/class-XP measurements, the UI contrast audit, and final clean-CI/no-critical-bugs sign-off. |
