@@ -4,14 +4,17 @@ import {
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
   I7_SAVE_SCHEMA_VERSION,
+  I9_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
 import type { SaveEnvelope as SharedSaveEnvelope } from "@rogueish/shared";
 import { ADVANCEMENT, ADVANCEMENT_VERSION } from "../content/advancement";
+import { STARTING_RECIPE_IDS, getRecipeDefinition } from "../content/recipes";
 import { ABILITY_IDS } from "../content/abilities";
 import { getSkillInfo, getSkillNode, SKILL_IDS } from "../content/skills";
+import { startAutoQuests } from "../engine/quests";
 import { STARTING_COINS } from "../content/economy";
 import { getDialogueTree } from "../content/dialogue";
 import { getNpcTemplate } from "../content/npcs";
@@ -628,6 +631,20 @@ function isGameState(value: unknown): value is GameState {
     typeof value.restLocked !== "boolean" ||
     typeof value.sneaking !== "boolean" ||
     typeof value.sprintRecovery !== "boolean" ||
+    !isInteger(value.satiety) ||
+    value.satiety < 0 ||
+    value.satiety > ADVANCEMENT.hunger.maxSatiety ||
+    !isInteger(value.wellFedTurns) ||
+    value.wellFedTurns < 0 ||
+    !Array.isArray(value.knownRecipes) ||
+    !value.knownRecipes.every(
+      (recipeId) =>
+        (typeof recipeId === "string" &&
+          (STARTING_RECIPE_IDS as readonly string[]).includes(recipeId)) ||
+        (typeof recipeId === "string" && getRecipeDefinition(recipeId) !== undefined),
+    ) ||
+    !isRecord(value.nodeHarvests) ||
+    !Object.values(value.nodeHarvests).every((day) => isInteger(day) && day >= 0) ||
     typeof value.portalActive !== "boolean" ||
     !isInteger(value.coins) ||
     value.coins < 0 ||
@@ -922,6 +939,56 @@ function migrateToI9Game(game: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+function migrateToI10Game(game: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed)) {
+    return null;
+  }
+
+  const known = new Set<string>(STARTING_RECIPE_IDS);
+
+  if (Array.isArray(game.knownRecipes)) {
+    for (const recipeId of game.knownRecipes) {
+      if (typeof recipeId === "string" && getRecipeDefinition(recipeId)) {
+        known.add(recipeId);
+      }
+    }
+  }
+
+  if (isRecord(game.character) && isRecord(game.character.skills)) {
+    for (const skill of Object.values(game.character.skills)) {
+      if (!isRecord(skill) || !isRecord(skill.picks)) {
+        continue;
+      }
+
+      const picked = [
+        ...(isRecord(skill.picks.regular) ? Object.values(skill.picks.regular) : []),
+        ...(Array.isArray(skill.picks.insight) ? skill.picks.insight : []),
+      ];
+
+      for (const nodeId of picked) {
+        if (typeof nodeId !== "string") {
+          continue;
+        }
+
+        for (const recipeId of getSkillNode(nodeId)?.recipes ?? []) {
+          known.add(recipeId);
+        }
+      }
+    }
+  }
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    satiety: isInteger(game.satiety)
+      ? Math.max(0, Math.min(ADVANCEMENT.hunger.maxSatiety, game.satiety))
+      : ADVANCEMENT.hunger.startingSatiety,
+    wellFedTurns: isInteger(game.wellFedTurns) ? Math.max(0, game.wellFedTurns) : 0,
+    knownRecipes: [...known],
+    nodeHarvests: isRecord(game.nodeHarvests) ? game.nodeHarvests : {},
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -957,6 +1024,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== I6_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I7_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== PREVIOUS_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I9_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
       return reject("unsupported save schema version");
@@ -1030,6 +1098,20 @@ export function parseSave(value: unknown): SaveParseResult {
       game = migrated;
     }
 
+    if (value.schemaVersion <= I9_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToI10Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
     const migratedEnvelope = {
       ...value,
       schemaVersion: SAVE_SCHEMA_VERSION,
@@ -1042,7 +1124,14 @@ export function parseSave(value: unknown): SaveParseResult {
       return reject("save game data failed validation");
     }
 
-    return { ok: true, save: migratedEnvelope as CurrentSave };
+    const reconciledGame = startAutoQuests(migratedEnvelope.game);
+    const reconciledEnvelope = { ...migratedEnvelope, game: reconciledGame };
+
+    if (!isGameState(reconciledEnvelope.game)) {
+      return reject("save game data failed validation");
+    }
+
+    return { ok: true, save: reconciledEnvelope as CurrentSave };
   } catch (error) {
     return reject(error instanceof Error ? error.message : "save could not be parsed");
   }

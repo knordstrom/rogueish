@@ -5,6 +5,7 @@ import {
   I5_SAVE_SCHEMA_VERSION,
   I6_SAVE_SCHEMA_VERSION,
   I7_SAVE_SCHEMA_VERSION,
+  I9_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -178,7 +179,7 @@ describe("save format", () => {
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.clock.day).toBe(1);
       expect(result.save.game.monsters.town).toEqual([]);
-      expect(result.save.game.advancementVersion).toBe(4);
+      expect(result.save.game.advancementVersion).toBe(5);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.abilities.strength.value).toBe(10);
@@ -198,11 +199,15 @@ describe("save format", () => {
       expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(result.save.generatorVersion).toBe(GENERATOR_VERSION);
       expect(result.save.contentVersion).toBe(CONTENT_VERSION);
-      expect(result.save.game.advancementVersion).toBe(4);
+      expect(result.save.game.advancementVersion).toBe(5);
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.monsters["cave-1"]?.length).toBeGreaterThan(0);
       expect(result.save.game.monsters.town).toEqual([]);
-      expect(result.save.game.log).toEqual([]);
+      expect(result.save.game.log).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ message: "Quest started: The Emberfall Table." }),
+        ]),
+      );
       expect(result.save.game.character.abilities.strength.value).toBe(10);
     }
   });
@@ -257,7 +262,7 @@ describe("save format", () => {
         value: 10,
         practice: 0,
       });
-      expect(result.save.game.advancementVersion).toBe(4);
+      expect(result.save.game.advancementVersion).toBe(5);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.name).toBe("Wanderer");
@@ -319,7 +324,7 @@ describe("save format", () => {
         practice: 0,
         picks: { regular: {}, insight: [] },
       });
-      expect(result.save.game.advancementVersion).toBe(4);
+      expect(result.save.game.advancementVersion).toBe(5);
     }
   });
 
@@ -339,6 +344,57 @@ describe("save format", () => {
       expect(parsed.save.game.npcs.town?.length).toBe(2);
       expect(parsed.save.game.coins).toBe(game.coins);
       expect(parsed.save.game.dialogue).toBeNull();
+    }
+  });
+
+  it("migrates an I9 save, adding satiety, known recipes, and node harvests", () => {
+    let game = createGame(12345);
+    game = moveGame(game, 0, 1);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    delete legacyGame.satiety;
+    delete legacyGame.knownRecipes;
+    delete legacyGame.nodeHarvests;
+    legacyGame.advancementVersion = 4;
+    legacyGame.quests = {
+      accepted: {},
+      completed: ["ring_in_the_yard", "first_crossing"],
+      tracked: null,
+    };
+    const legacyCharacter = legacyGame.character as typeof game.character;
+    legacyGame.character = {
+      ...legacyCharacter,
+      skills: {
+        ...legacyCharacter.skills,
+        cooking: {
+          ...legacyCharacter.skills.cooking,
+          level: 4,
+          picks: { regular: { "1": "cooking-t1a", "2": "cooking-t2a" }, insight: [] },
+        },
+      },
+    };
+
+    const result = parseSave({
+      schemaVersion: I9_SAVE_SCHEMA_VERSION,
+      generatorVersion: 7,
+      contentVersion: 8,
+      savedAt: "2026-12-26T00:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.satiety).toBe(100);
+      expect(result.save.game.knownRecipes).toEqual([
+        "warm_ration",
+        "mushroom_skillet",
+        "ash_club",
+        "iron_knife",
+        "hearth_feast",
+        "herbal_tea",
+      ]);
+      expect(result.save.game.nodeHarvests).toEqual({});
+      expect(result.save.game.quests.accepted["emberfall"]).toBeDefined();
     }
   });
 
@@ -370,7 +426,7 @@ describe("save format", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.save.game.advancementVersion).toBe(4);
+      expect(result.save.game.advancementVersion).toBe(5);
       expect(result.save.game.portalActive).toBe(true);
       expect(result.save.game.coins).toBeGreaterThan(0);
       expect(result.save.game.npcs.town?.length).toBeGreaterThan(0);
@@ -378,6 +434,36 @@ describe("save format", () => {
       expect(result.save.game.dialogue).toBeNull();
       expect(result.save.game.vendorOpen).toBeNull();
       expect(result.save.game.character.name).toBe("Wanderer");
+    }
+  });
+
+  it("round-trips and validates I10 satiety, recipes, and node harvests", () => {
+    let game = createGame(12345);
+    game = {
+      ...game,
+      satiety: 42,
+      wellFedTurns: 4,
+      knownRecipes: [...game.knownRecipes, "hearth_feast"],
+      nodeHarvests: { "town:20,46": 2 },
+    };
+    const parsed = parseSave(clone(createSave(game)));
+
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.save.game.satiety).toBe(42);
+      expect(parsed.save.game.wellFedTurns).toBe(4);
+      expect(parsed.save.game.knownRecipes).toContain("hearth_feast");
+      expect(parsed.save.game.nodeHarvests).toEqual({ "town:20,46": 2 });
+    }
+
+    for (const patch of [
+      { satiety: -1 },
+      { satiety: 101 },
+      { wellFedTurns: -1 },
+      { knownRecipes: ["not-a-recipe"] },
+      { nodeHarvests: { "town:20,46": -1 } },
+    ]) {
+      expect(parseSave(clone(createSave({ ...game, ...patch }))).ok).toBe(false);
     }
   });
 

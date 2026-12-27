@@ -22,6 +22,11 @@ const PANELS = {
     title: "Log",
     body: "Combat and world events will appear here.",
   },
+  craft: {
+    label: "Craft",
+    title: "Craft",
+    body: "Known recipes will appear here.",
+  },
 } as const;
 
 type PanelId = keyof typeof PANELS;
@@ -34,6 +39,7 @@ type TabbedSidebarProps = {
   statusPanel?: ReactNode;
   logPanel?: ReactNode;
   journalPanel?: ReactNode;
+  craftPanel?: ReactNode;
 };
 
 export function TabbedSidebar({
@@ -42,6 +48,7 @@ export function TabbedSidebar({
   statusPanel,
   logPanel,
   journalPanel,
+  craftPanel,
 }: TabbedSidebarProps) {
   const [active, setActive] = useState<PanelId>("character");
   const panel = PANELS[active];
@@ -79,6 +86,8 @@ export function TabbedSidebar({
           journalPanel
         ) : active === "log" && logPanel ? (
           logPanel
+        ) : active === "craft" && craftPanel ? (
+          craftPanel
         ) : (
           <>
             <h2>{panel.title}</h2>

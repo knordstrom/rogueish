@@ -28,6 +28,7 @@ export interface SkillNode {
   description: string;
   prerequisites: string[];
   effect: "skillCheck";
+  recipes?: string[];
 }
 
 export interface SkillInfo {
@@ -90,12 +91,27 @@ const ACTION_NODE_TITLES: Partial<Record<SkillId, ReadonlyArray<readonly [string
     ["Deep Reading", "Synthesis"],
     ["Master Scholar", "Epiphany"],
   ],
+  cooking: [
+    ["Campfire", "Skillet"],
+    ["Simmering", "Preserving"],
+    ["Hearth", "Trail"],
+    ["Feast", "Provision"],
+    ["Grandmother's Table", "Signature"],
+  ],
+  weaponsmithing: [
+    ["Hammer", "Tongs"],
+    ["Tempering", "Banding"],
+    ["Blade", "Weight"],
+    ["Rune", "Balance"],
+    ["Masterwork", "Signature"],
+  ],
 };
 
 function makeTree(
   skill: SkillId,
   name: string,
   titles: ReadonlyArray<readonly [string, string]> = NODE_TITLES,
+  recipesByTier: Readonly<Record<number, readonly string[]>> = {},
 ): SkillNode[] {
   const nodes: SkillNode[] = [];
 
@@ -113,6 +129,7 @@ function makeTree(
         description: `A practiced approach to ${name.toLowerCase()} that sharpens its checks.`,
         prerequisites: previous === null ? [] : [previous],
         effect: "skillCheck",
+        ...(recipesByTier[tier] ? { recipes: [...recipesByTier[tier]!] } : {}),
       });
     }
   }
@@ -126,19 +143,32 @@ function skill(
   category: SkillCategory,
   hint: string,
   nodeTitles?: ReadonlyArray<readonly [string, string]>,
+  recipesByTier?: Readonly<Record<number, readonly string[]>>,
 ): SkillInfo {
   return {
     id,
     name,
     category,
     hint,
-    tree: makeTree(id, name, nodeTitles ?? ACTION_NODE_TITLES[id] ?? NODE_TITLES),
+    tree: makeTree(id, name, nodeTitles ?? ACTION_NODE_TITLES[id] ?? NODE_TITLES, recipesByTier),
     exclusiveTiers: [3, 5],
   };
 }
 
 export const SKILLS: Record<SkillId, SkillInfo> = {
-  cooking: skill("cooking", "Cooking", "crafting", "Cooking actions arrive in I10."),
+  cooking: skill(
+    "cooking",
+    "Cooking",
+    "crafting",
+    "Cook meals at kitchens and campfires. Higher tiers unlock new recipes.",
+    undefined,
+    {
+      2: ["hearth_feast", "herbal_tea"],
+      3: ["cave_stew", "smoked_ration"],
+      4: ["preserved_feast"],
+      5: ["grandmothers_pie"],
+    },
+  ),
   alchemy: skill("alchemy", "Alchemy", "crafting", "Alchemy actions arrive in I11."),
   electronics: skill(
     "electronics",
@@ -151,7 +181,14 @@ export const SKILLS: Record<SkillId, SkillInfo> = {
     "weaponsmithing",
     "Weaponsmithing",
     "crafting",
-    "Weaponsmithing actions arrive in I10.",
+    "Forge weapons at garages and forges. Higher tiers unlock new recipes.",
+    undefined,
+    {
+      2: ["tempered_ingot", "iron_sword"],
+      3: ["banded_club", "copper_maul"],
+      4: ["rune_blade"],
+      5: ["master_maul"],
+    },
   ),
   projectile_crafting: skill(
     "projectile_crafting",

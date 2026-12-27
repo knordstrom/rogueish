@@ -101,17 +101,31 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
     [
       { itemId: "field_ration", count: 1 },
       { itemId: "empty_bottle", count: 1 },
+      { itemId: "wild_herbs", count: 2 },
+      { itemId: "cook_kit", count: 1 },
     ],
     [
       {
         id: "hearth_cook_hearty_cook",
         name: "Hearty Cook",
         description: "Makes meals that nourish and restore.",
+        signature: {
+          id: "hearty_cook_hearth_hand",
+          name: "Hearth Hand",
+          description: "Cooking checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "cooking" },
+        },
       },
       {
         id: "hearth_cook_trail_cook",
         name: "Trail Cook",
         description: "Makes travel food that keeps well on the road.",
+        signature: {
+          id: "trail_cook_road_kitchen",
+          name: "Road Kitchen",
+          description: "Cooking checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "cooking" },
+        },
       },
     ],
   ),
@@ -167,17 +181,30 @@ export const CALLINGS: Record<CallingId, CallingInfo> = {
     [
       { itemId: "scrap_metal", count: 2 },
       { itemId: "iron_ore", count: 2 },
+      { itemId: "forge_kit", count: 1 },
     ],
     [
       {
         id: "garage_smith_bladesmith",
         name: "Bladesmith",
         description: "Makes keen, balanced weapons.",
+        signature: {
+          id: "bladesmith_keen_edge",
+          name: "Keen Edge",
+          description: "Weaponsmithing checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "weaponsmithing" },
+        },
       },
       {
         id: "garage_smith_hammerhand",
         name: "Hammerhand",
         description: "Makes heavy tools and crushing weapons.",
+        signature: {
+          id: "hammerhand_true_weight",
+          name: "True Weight",
+          description: "Weaponsmithing checks gain a signature edge.",
+          effect: { type: "skillCheck", skill: "weaponsmithing" },
+        },
       },
     ],
   ),

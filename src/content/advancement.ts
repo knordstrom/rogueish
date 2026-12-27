@@ -59,6 +59,29 @@ export interface AbilityDerivedConfig {
   loot: { ability: AbilityId };
 }
 
+export interface HungerConfig {
+  maxSatiety: number;
+  startingSatiety: number;
+  turnBurn: number;
+  restBurn: number;
+  satedThreshold: number;
+  normalThreshold: number;
+  hungryThreshold: number;
+  famishedThreshold: number;
+  naturalHealEveryTurns: number;
+  starvingDamageEveryTurns: number;
+  mealBuffTurns: number;
+  mealBuffBonus: number;
+  famishedMovementPenalty: number;
+  starvingMovementPenalty: number;
+}
+
+export interface CraftingConfig {
+  fineMargin: number;
+  masterworkMargin: number;
+  mishapDamage: number;
+}
+
 export interface EncumbranceConfig {
   challengeOffset: number;
   movementPenalty: number;
@@ -140,6 +163,8 @@ export interface AdvancementConfig {
     quests: Record<QuestXpBand, number>;
   };
   social: SocialConfig;
+  hunger: HungerConfig;
+  crafting: CraftingConfig;
   combat: {
     baseAttackBonus: number;
     baseDefense: number;
@@ -682,6 +707,80 @@ function validateClasses(value: unknown, errors: string[], creationCap: number |
   }
 }
 
+function validateHunger(config: HungerConfig | undefined, errors: string[]): void {
+  if (!config) {
+    errors.push("hunger config is required");
+    return;
+  }
+
+  const positive = [
+    ["maxSatiety", config.maxSatiety],
+    ["turnBurn", config.turnBurn],
+    ["restBurn", config.restBurn],
+    ["naturalHealEveryTurns", config.naturalHealEveryTurns],
+    ["starvingDamageEveryTurns", config.starvingDamageEveryTurns],
+    ["mealBuffTurns", config.mealBuffTurns],
+  ] as const;
+
+  for (const [key, value] of positive) {
+    if (!Number.isFinite(value) || value <= 0) {
+      errors.push(`hunger.${key} must be positive`);
+    }
+  }
+
+  const thresholds = [
+    ["satedThreshold", config.satedThreshold],
+    ["normalThreshold", config.normalThreshold],
+    ["hungryThreshold", config.hungryThreshold],
+    ["famishedThreshold", config.famishedThreshold],
+  ] as const;
+
+  let previous = config.maxSatiety + 1;
+
+  for (const [key, value] of thresholds) {
+    if (!Number.isFinite(value) || value < 0 || value >= previous) {
+      errors.push(`hunger.${key} must descend below the previous threshold and be non-negative`);
+    }
+    previous = value;
+  }
+
+  if (config.startingSatiety < 0 || config.startingSatiety > config.maxSatiety) {
+    errors.push("hunger.startingSatiety must be within the satiety range");
+  }
+
+  if (!Number.isFinite(config.mealBuffBonus) || config.mealBuffBonus < 0) {
+    errors.push("hunger.mealBuffBonus must be non-negative");
+  }
+
+  for (const [key, value] of [
+    ["famishedMovementPenalty", config.famishedMovementPenalty],
+    ["starvingMovementPenalty", config.starvingMovementPenalty],
+  ] as const) {
+    if (!Number.isFinite(value) || value < 0) {
+      errors.push(`hunger.${key} must be non-negative`);
+    }
+  }
+}
+
+function validateCrafting(config: CraftingConfig | undefined, errors: string[]): void {
+  if (!config) {
+    errors.push("crafting config is required");
+    return;
+  }
+
+  if (!Number.isFinite(config.fineMargin) || config.fineMargin < 0) {
+    errors.push("crafting.fineMargin must be non-negative");
+  }
+
+  if (!Number.isFinite(config.masterworkMargin) || config.masterworkMargin < config.fineMargin) {
+    errors.push("crafting.masterworkMargin must be at least fineMargin");
+  }
+
+  if (!Number.isFinite(config.mishapDamage) || config.mishapDamage < 0) {
+    errors.push("crafting.mishapDamage must be non-negative");
+  }
+}
+
 export function validateAdvancementConfig(value: unknown): string[] {
   const errors: string[] = [];
 
@@ -820,6 +919,8 @@ export function validateAdvancementConfig(value: unknown): string[] {
   validateAbilities(config.abilities, errors);
   validateSkills(config.skills, errors);
   validateClasses(config.classes, errors, creationCap);
+  validateHunger(config.hunger, errors);
+  validateCrafting(config.crafting, errors);
 
   return errors;
 }

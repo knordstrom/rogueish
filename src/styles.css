@@ -2081,3 +2081,122 @@ button {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.craft-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.craft-panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.craft-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.craft-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.craft-group h3 {
+  margin: 2px 0 0;
+  color: #f1dfb8;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recipe-card {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(17, 30, 43, 0.55);
+}
+
+.recipe-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recipe-header h3 {
+  margin: 0;
+  color: #e9f0f7;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.recipe-tier {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.recipe-check,
+.recipe-station,
+.recipe-output,
+.recipe-reasons {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.69rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.recipe-station-status {
+  color: #8dc59a;
+}
+
+.recipe-station-status:only-child {
+  color: inherit;
+}
+
+.recipe-inputs {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: #c8d6e2;
+  font-size: 0.69rem;
+}
+
+.recipe-input-missing {
+  color: #e18c8c;
+}
+
+.recipe-output {
+  color: #e6cf9b;
+}
+
+.recipe-craft {
+  margin-top: 8px;
+}
+
+.recipe-reasons {
+  color: #bca9a0;
+}
+
+.recipe-craft:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

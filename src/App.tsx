@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME, APP_VERSION } from "@rogueish/shared";
 import { CharacterPane } from "./components/CharacterPane";
+import { CraftPanel } from "./components/CraftPanel";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { CharacterStatus } from "./components/CharacterStatus";
 import { ActionsPanel } from "./components/ActionsPanel";
@@ -451,6 +452,14 @@ export function App({ createSeed = randomSeed, sync = true, api }: AppProps = {}
             ) : undefined
           }
           logPanel={game ? <LogPanel game={game} /> : undefined}
+          craftPanel={
+            game ? (
+              <CraftPanel
+                game={game}
+                onCraft={(recipeId) => runCommand({ type: "craft", recipeId })}
+              />
+            ) : undefined
+          }
           packPanel={
             game ? (
               <PackPanel

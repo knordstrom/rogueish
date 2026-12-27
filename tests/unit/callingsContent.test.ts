@@ -29,6 +29,24 @@ describe("calling content", () => {
     expect(new Set(signatures.map((signature) => signature?.id)).size).toBe(8);
   });
 
+  it("defines signatures for the two I10 crafting callings", () => {
+    const signatures = ["hearth_cook", "garage_smith"].flatMap((calling) =>
+      CALLINGS[calling as keyof typeof CALLINGS].specializations.map(
+        (specialization) => specialization.signature,
+      ),
+    );
+
+    expect(signatures).toHaveLength(4);
+    expect(signatures.every((signature) => signature?.effect.type === "skillCheck")).toBe(true);
+    expect(new Set(signatures.map((signature) => signature?.id)).size).toBe(4);
+    expect(signatures.map((signature) => signature?.effect.skill)).toEqual([
+      "cooking",
+      "cooking",
+      "weaponsmithing",
+      "weaponsmithing",
+    ]);
+  });
+
   it("detects invalid favored skills, kits, and specialization counts", () => {
     const broken = {
       ...CALLINGS,

@@ -24,6 +24,9 @@ export const VENDORS: Record<string, VendorDefinition> = {
     name: "Millbrook Supply",
     stock: [
       { itemId: "field_ration", stock: 6 },
+      { itemId: "wild_herbs", stock: 6 },
+      { itemId: "hardwood", stock: 6 },
+      { itemId: "iron_ore", stock: 4 },
       { itemId: "candle", stock: 4 },
       { itemId: "linen_bandage", stock: 3 },
       { itemId: "empty_bottle", stock: 4 },

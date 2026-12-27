@@ -1,5 +1,6 @@
-import { nextLevelThreshold } from "../content/advancement";
+import { ADVANCEMENT, nextLevelThreshold } from "../content/advancement";
 import { restBlockReason, restSpotNear } from "../engine/game";
+import { HUNGER_STAGE_LABELS, hungerStageFor } from "../engine/hunger";
 import type { GameState } from "../engine/game";
 
 type CharacterStatusProps = {
@@ -19,6 +20,7 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
   const nextThreshold = nextLevelThreshold(character.level);
   const blocker = restBlockReason(game);
   const spot = restSpotNear(game);
+  const hunger = hungerStageFor(game);
   const restHint =
     blocker === null ? `Rest at the ${spot ?? "bed"} or campfire (R).` : REST_REASONS[blocker];
 
@@ -53,6 +55,14 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
         </span>
       </div>
       <div className="status-row status-row--compact">
+        <span className="status-value" data-testid="hunger-label">
+          Hunger: {HUNGER_STAGE_LABELS[hunger]}
+        </span>
+        <span className="status-value" data-testid="satiety-label">
+          {game.satiety}/{ADVANCEMENT.hunger.maxSatiety}
+        </span>
+      </div>
+      <div className="status-row status-row--compact">
         <span className="status-value" data-testid="day-label">
           Day {clock.day}
         </span>
@@ -70,10 +80,11 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           Rest (R)
         </button>
       </div>
-      {game.sneaking || game.sprintRecovery ? (
+      {game.sneaking || game.sprintRecovery || game.wellFedTurns > 0 ? (
         <div className="status-effects" data-testid="status-effects">
           {game.sneaking ? <span>Sneaking</span> : null}
           {game.sprintRecovery ? <span>Recovering</span> : null}
+          {game.wellFedTurns > 0 ? <span>Well fed</span> : null}
         </div>
       ) : null}
       <p className="rest-hint" data-testid="rest-hint">
