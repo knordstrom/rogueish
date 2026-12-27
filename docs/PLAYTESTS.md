@@ -1,15 +1,17 @@
 # I15 playtests — bot encounters and QA notes
 
-Status: encounter-bot baseline atom for I15. The suite covers an optimized cohort plus casual-gear
-and casual cohorts that isolate combat investment, all through real engine commands, with a
-deterministic metrics fixture. The measurements are encounter-level, and the Section 8.1 target
-revision is I15 evidence. This atom does **not** change `config/advancement.json`, the engine, or
-content; config/content tuning has not started. The balance reconciliation is in
-[BALANCE.md](BALANCE.md).
+Status: part of completed I15. This document covers the encounter-bot baseline. The suite covers an
+optimized cohort plus casual-gear and casual cohorts that isolate combat investment, all through
+real engine commands, with a deterministic metrics fixture. The measurements are encounter-level,
+and the Section 8.1 target revision is I15 evidence. The encounter-bot baseline does **not** change
+`config/advancement.json`, the engine, or content; config/content tuning has not started. The
+balance reconciliation is in [BALANCE.md](BALANCE.md).
 
-The existing I13 per-calling finale regression in `tests/unit/finale.test.ts` remains the story-chain
-regression. The bot suite supplements it. Neither is a complete new-game-to-ending playthrough; that
-path remains unproven.
+The I13 per-calling finale regression in `tests/unit/finale.test.ts` remains the finale-chain
+regression. The new per-calling critical-path regression in `tests/unit/criticalPath.test.ts`
+covers a new game to both Bind and Seal endings through real movement, quests, dialogue, and crafts;
+its setup grants skills, abilities, and inventory and clears hostiles for navigation. The
+encounter-bot suite supplements both.
 
 ## Files and how to run
 
@@ -19,6 +21,8 @@ path remains unproven.
 | `tests/unit/botScenarios.ts` | Act/calling loadouts, optimized and casual cohort builders, and staged cave encounters using the real cave generator and real spawn-band monsters. |
 | `tests/unit/bots.test.ts` | Strict suite: cohort coverage across callings, acts, and seeds, two-run determinism, no stuck states, gear selection, healing, and fixture drift. |
 | `tests/unit/botMetrics.json` | Machine-readable measured results (schema v2: cohort metadata, one row per calling and act per cohort, per-seed arrays, and summaries). |
+| `tests/unit/criticalPathHarness.ts` | Real-command new-game-to-ending driver: walks, talks, picks up items, and crafts through the engine; setup grants crafting skills, abilities, and inventory and clears hostiles for navigation. |
+| `tests/unit/criticalPath.test.ts` | Per-calling regression: every calling runs from a new game to both Bind and Seal endings, and a setup check confirms only progression and resources are granted. |
 
 Commands:
 
@@ -26,6 +30,7 @@ Commands:
 pnpm exec vitest run tests/unit/bots.test.ts
 UPDATE_BOT_METRICS=1 pnpm exec vitest run tests/unit/bots.test.ts
 BOT_REPORT=1 pnpm exec vitest run tests/unit/bots.test.ts
+pnpm exec vitest run tests/unit/criticalPath.test.ts
 ```
 
 - The first command runs the suite. Every encounter is built and fought twice, so the determinism
@@ -33,6 +38,8 @@ BOT_REPORT=1 pnpm exec vitest run tests/unit/bots.test.ts
 - The second regenerates `tests/unit/botMetrics.json` after an intentional change to the bot,
   encounter, or content that feeds the measurements.
 - The third prints the per-act summary tables while running the same suite.
+- The last command runs the per-calling critical-path regression from a new game to both Bind and
+  Seal endings.
 - On the authoring machine the determinism test took about 16 seconds and the whole file about 20
   seconds. The suite asserts every calling/act outcome is `win` or `loss`, never `stuck` or
   `timeout`.
@@ -275,8 +282,11 @@ The cave-1 `cave_scout` could stand at `{ x: 9, y: 6 }`, the one-tile exit from 
 at `{ x: 7, y: 6 }`, blocking a real Act 1 walkthrough. Talking did not move the scout and no quest
 removed it. **PR #24 fixed and merged this** by placing the scout on a connectivity-safe tile;
 `tests/unit/npcs.test.ts` now covers real placement across 1,000 seeds. The known cave-1 blocker is
-fixed. The per-calling finale regression and these combat encounters pass; the full new-game-to-ending
-path remains unproven.
+fixed. The per-calling finale regression, these combat encounters, and the per-calling
+new-game-to-ending critical path all pass. The critical path grants skills, abilities, and inventory
+in setup and clears hostiles for navigation; movement, quests, dialogue, and crafts run through the
+engine, and both endings are exercised. Full-act act-time, natural recipe-tier progression, and
+class-XP measurements remain deferred to I16 release validation.
 
 The bot still omits ambient NPCs from combat encounters to keep each run focused and to reach the
 staged hostiles. That omission is a scope limitation of the combat bot, not a workaround for a
@@ -286,9 +296,11 @@ blocker.
 
 - This is a **combat/encounter bot**, not a full quest/crafting/social driver. It does not craft,
   accept or deliver quests, talk, vendor, rest, use ranged weapons, pick up loot, or choose
-  non-combat skill nodes. Coverage of Act time, recipe tiers, hunger/rest, economy, dialogue, and the
-  full new-game-to-ending path remains future work; the I13 finale regression covers the finale chain
-  only.
+  non-combat skill nodes. Act time, natural recipe-tier progression, hunger/rest, the economy, and
+  full-act class-XP measurements remain deferred to I16 release validation. The per-calling
+  critical-path regression covers the new-game-to-ending story path with real movement, quests,
+  dialogue, and crafts; it grants skills, abilities, and inventory in setup and clears hostiles for
+  navigation. The I13 finale regression still covers the finale chain.
 - Encounters are staged two-hostile fights. Hostile positions are moved into opening view; the real
   spawner still chooses the seed's species and count. Cross-map navigation and exploration are
   implemented but are not the main measurement path.
@@ -309,20 +321,23 @@ blocker.
   refreshed.
 - The harness recomputes FOV after the monster phase for observation. This does not consume a turn
   or issue a game command; it mirrors what a player sees on the next screen.
-- This encounter-bot baseline atom changes no `config/advancement.json` value, engine code, or
-  content; config/content tuning has not started. The Section 8.1 class target revision is I15
-  evidence, and the cohort evidence and follow-ups are in [BALANCE.md](BALANCE.md) and Section 8.1 of
-  [PLAN.md](PLAN.md).
+- This encounter-bot baseline changes no `config/advancement.json` value, engine code, or content;
+  config/content tuning has not started. The Section 8.1 class target revision is I15 evidence, and
+  the cohort evidence and follow-ups are in [BALANCE.md](BALANCE.md) and Section 8.1 of
+  [PLAN.md](PLAN.md). The per-calling critical-path regression is in `tests/unit/criticalPath.test.ts`;
+  full-act time, recipe, and class-XP measurements remain deferred to I16 release validation.
 
 ## QA checklist
 
 1. Run `pnpm exec vitest run tests/unit/bots.test.ts`; confirm all seven tests pass and the fixture
    matches.
-2. Confirm the working tree has no changes under `config/` or `src/` from this atom.
-3. Inspect `tests/unit/botMetrics.json`; spot-check the cohort metadata, the per-act arrays, and the
+2. Run `pnpm exec vitest run tests/unit/criticalPath.test.ts`; confirm the setup check and all ten
+   calling cases pass for both Bind and Seal endings.
+3. Confirm the working tree has no changes under `config/` or `src/` from this baseline.
+4. Inspect `tests/unit/botMetrics.json`; spot-check the cohort metadata, the per-act arrays, and the
    seed species coverage.
-4. Compare the cohort rows on the matched first seed of each act; confirm the optimized and
+5. Compare the cohort rows on the matched first seed of each act; confirm the optimized and
    casual-gear Act 4 builds take no damage while the casual build does.
-5. Review [BALANCE.md](BALANCE.md) for the class-XP reconciliation, the late-act combat cohort
+6. Review [BALANCE.md](BALANCE.md) for the class-XP reconciliation, the late-act combat cohort
    evidence, and the remaining unmeasured targets.
-6. Treat the bot metrics as encounter evidence, not as a replacement for a full-act playtest.
+7. Treat the bot metrics as encounter evidence, not as a replacement for a full-act playtest.

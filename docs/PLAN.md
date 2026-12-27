@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v14, 2026-12-26
+**Status:** v15, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -714,8 +714,8 @@ schedule:
 | Electronics and Enchanting (full trees, recipes, stations, recipe-tier-2 finale parts) and the Tinkerer and Curio Keeper content | I12 |
 | Act 4, the finale, the endings, and the content the finale requires | I13 |
 | Content breadth to the v1 floor: the rest of the side quests, deep locations, monster and item definitions, recipes, and skill-tree nodes | I14 |
-| Goal-directed bots per calling and act, structured playtests, balance tuning | I15 |
-| Accessibility, polish, release | I16 |
+| Encounter-bot baseline per calling and act, full new-game-to-ending critical path, and balance report | I15 |
+| Accessibility, polish, release, and full-act time, natural recipe-tier, and class-XP validation | I16 |
 
 A content family missing from its scheduled iteration fails that iteration; moving it is a plan
 revision. Any iteration that adds or changes a progression parameter extends
@@ -1059,24 +1059,33 @@ are not finale prerequisites.
 | **World** | One contiguous town at least 168×72 tiles with roughly 12–20 houses plus the player's home; a cave network of roughly 8–11 levels total across four depth bands with branches and special sites; at least one cave settlement; at least 25 monster types; at least 100 item definitions | 192×96 contiguous town; 14 houses plus the player's home; cave network of 11 levels total: 6 main levels plus 5 special sites (settlement, shrine, lake, nest, resonator) across four depth bands with branches; Emberfall settlement; 25 monsters; 100 item definitions |
 
 **I15 — Bots, playtests, and balance.**
-*Ships:* the scripted critical path as a regression for every calling; goal-directed/heuristic bots for
-each calling and act; structured playtests; balance tuning across abilities, skills, classes, recipes,
-quests, monsters, loot, hunger, and economy through `config/advancement.json` for progression and the
-content tables for everything else; the balance report.
-*Done when:* the run-shape targets in Section 8.1 are met, or the targets and the plan are revised in
-the same pull request with the evidence; no calling is blocked on the critical path; no critical dead
-ends remain.
-*Evidence:* per-calling bot reports, playtest notes, balance table against the targets.
+*Ships:* the encounter-bot baseline for each calling and act; the full new-game-to-ending critical
+path as a regression for every calling, both endings; the playtest guide and balance report; the Act
+4 class-target revision from I15 evidence.
+*Done when:* the per-calling critical path runs from a new game to both endings; the encounter-bot
+baseline, playtest guide, and balance report are in place; the Act 4 class target revision is
+recorded with its evidence; no calling is blocked on the critical path; no critical dead ends remain.
+Act time, natural recipe-tier progression, and full-act class-XP targets are not claimed measured in
+I15 and are verified during I16 release validation.
+*Evidence:* per-calling critical-path regression, per-calling bot reports, playtest notes, balance
+table against the targets.
 
-The in-progress I15 work adds an encounter-bot baseline, not a completed I15 pass. The baseline is
-a deterministic combat bot suite with an optimized cohort and two weaker cohorts, plus the
-machine-readable measurements, the draft [balance report](BALANCE.md), and the baseline
+The completed I15 iteration adds an encounter-bot baseline and a full new-game-to-ending critical
+path. The encounter baseline is a deterministic combat bot suite with an optimized cohort and two
+weaker cohorts, plus the machine-readable measurements, the [balance report](BALANCE.md), and the
 [playtest guide](PLAYTESTS.md). The optimized cohort covers 140 calling/act/seed scenarios. The
 casual-gear cohort keeps the optimized combat build but carries the starter plus calling kit and no
 act loadout; the casual cohort carries the same kits and halves the melee/defense skill levels and
 combat-ability increments. Both casual cohorts run the first seed of each act (40 scenarios each). All
 220 scenarios win and reproduce exactly.
 
+- **New-game-to-ending critical path:** `tests/unit/criticalPath.test.ts` starts every calling from a
+  real new game and plays the required story chain through the ring, the first crossing, Emberfall's
+  kitchen and forge, the Failing Current, Hold the Line, all six tier-2 finale parts, the Resonator,
+  and the Hollow Warden to both the Bind and Seal endings. Setup grants crafting skills, abilities,
+  and inventory and clears hostiles for navigation; quest state, visited areas, position, quest
+  pieces, and finale parts are not injected. Movement, pickups, dialogue, transitions, quests, and
+  all crafts use real engine commands.
 - **Accepted I15 evidence — class target:** Act 4's required class band is Master, not Grandmaster.
   Under the fixed 25-stage, 1.5× curve and live awards, Grandmaster stage 1 costs 54,593–78,417
   cumulative class XP; the Master→Grandmaster segment alone needs 2,635–3,784 actions that train a
@@ -1090,9 +1099,11 @@ combat-ability increments. Both casual cohorts run the first seed of each act (4
   content was changed; a full-act attrition measurement comes before any late-act offense tuning.
 - **Resolved:** the cave-1 scout dead end was fixed and merged in PR #24; the bot still omits ambient
   NPCs only to keep encounters focused.
-- **Still unmeasured:** act elapsed time, recipe-tier progression, full-act class XP from favored
-  crafting/social/field actions, healing attrition, and the economy. The bot remains a combat
-  encounter harness, not a full-act playtest.
+- **Not claimed measured:** Act elapsed time, natural recipe-tier progression, full-act class-XP
+  targets, healing attrition, and the economy. I15 has no full-act timing or human playtest
+  measurement, so verification of those run-shape targets moves to I16 release validation. The
+  encounter bot remains a combat encounter harness, not a full-act playtest, and the critical path
+  grants skills/abilities/inventory and clears hostiles.
 
 **I16 — Accessibility, polish, release.**
 *Ships:* accessibility (keyboard-only, focus, contrast, text size, non-color cues, reduced motion,
@@ -1133,9 +1144,10 @@ Grandmaster stage 1 at 54,593–78,417. The minimum favored actions to Adept/Mas
 74–107 / 490–705 / 3,125–4,489 (each action training a favored skill and one favored
 ability); the Master→Grandmaster segment alone needs 2,635–3,784. A 45–75 minute Act 4 cannot hold
 that segment, so Act 4 targets Master and Grandmaster is a long-tail goal. The Act 1–3 bands stand
-as tuning goals pending a full-act class-XP measurement. Act elapsed time, recipe-tier progression,
-and full-act class XP from favored crafting/social actions remain unmeasured by the I15 combat bot.
-These are tuning goals; the content floor below is the gate.
+as tuning goals. Act elapsed time, natural recipe-tier progression, and full-act class XP from
+favored crafting/social actions are not claimed measured in I15: I15 has no full-act timing or
+human playtest measurement. Their verification moves to I16 release validation. These are tuning
+goals; the content floor below is the gate.
 
 ### 8.2 Content floor
 
@@ -1194,7 +1206,7 @@ These are the minimums for a release; tuning may exceed them. They exist so "don
 | A 1024-pixel screen becomes cramped. | Layout designed at 1024 from I0, Playwright viewports at 1024 and 1440 every iteration, tabbed sidebars and overlays. |
 | The large outdoor map and scrolling camera are slow or feel wrong. | Map-size tests above both viewports, visible-only rendering, pure camera target/ease/clamp math, Playwright scroll checks at 1024×768 and 1440×900, and generation budgets. |
 | Content volume and content bugs. | Typed, validated content; a content test target in CI; every content-adding iteration ships its validation. |
-| The full story cannot be proven playable by hand. | A scripted critical-path test harness grows with the story and runs per calling; goal-directed bots and fuzz bots catch crashes and invariants; playtests in I13–I15. |
+| The full story cannot be proven playable by hand. | A scripted critical-path test harness grows with the story and runs per calling; goal-directed bots and fuzz bots catch crashes and invariants; playtests in I13–I16. |
 
 ### 9.2 Non-goals for v1
 
@@ -1224,7 +1236,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I14 — Content breadth pass** are delivered; the next step is **I15 — Bots, playtests, and balance**.
+- **I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered; the next step is **I16 — Accessibility, polish, release**.
 
 ## 10. Revision history
 
@@ -1244,3 +1256,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v12 | 2026-12-26 | Deliver I12: Electronics and Enchanting trees, powered workbenches, enchanting benches, ley sites, charged magic items and backlash, crafted light FOV, Tinkerer/Curio Keeper content, Act 3 completion, and the I12 save migration. |
 | v13 | 2026-12-26 | Deliver I13: The Resonator, the Hollow Warden, the six-part finale chain, Bind and Seal endings and epilogues, finale-reachability and critical-path tests, and the I13 save migration. |
 | v14 | 2026-12-26 | Deliver I14: content breadth to the v1 floor — 25 monsters, 100 items, 12 main quests (9 chain plus 3 optional exploration quests), 12 side-quest templates, 15 skills with five tiers and two nodes per tier, 10 callings, 20 specializations, at least eight recipes per craft line, and 5 special sites. |
+| v15 | 2026-12-27 | Deliver I15: the encounter-bot baseline and balance report, the full new-game-to-ending critical-path regression for every calling and both endings, and the Act 4 class target revised to Master on I15 evidence; no advancement-config or content values changed. With no full-act timing or human playtest measurement in I15, Act time, natural recipe-tier progression, and full-act class-XP targets are not claimed measured and are verified during I16 release validation. |
