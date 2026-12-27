@@ -23,7 +23,7 @@ import {
 describe("advancement configuration", () => {
   it("is valid, covers every level, and exposes the level curve", () => {
     expect(validateAdvancementConfig(ADVANCEMENT)).toEqual([]);
-    expect(ADVANCEMENT_VERSION).toBe(5);
+    expect(ADVANCEMENT_VERSION).toBe(6);
 
     const { startingLevel, maxLevel, levelThresholds } = ADVANCEMENT.character;
     expect(levelThresholds).toHaveLength(maxLevel - startingLevel + 1);
@@ -101,9 +101,17 @@ describe("advancement configuration", () => {
     expect(ADVANCEMENT.social.groom).toBeGreaterThanOrEqual(0);
     expect(ADVANCEMENT.social.persuade).toBeGreaterThanOrEqual(0);
     expect(ADVANCEMENT.social.trade).toBeGreaterThanOrEqual(0);
+    expect(ADVANCEMENT.time.baseActionSeconds).toBe(10);
+    expect(ADVANCEMENT.time.squareFeet).toBe(10);
+    expect(ADVANCEMENT.time.secondsToCrossSquare).toBe(10);
+    expect(ADVANCEMENT.time.referenceSpeed).toBe(10);
+    expect(ADVANCEMENT.time.diagonalMultiplier).toBe(1.4);
+    expect(ADVANCEMENT.time.dayStartHour).toBe(6);
+    expect(ADVANCEMENT.time.nightStartHour).toBe(18);
     expect(ADVANCEMENT.hunger.maxSatiety).toBeGreaterThan(0);
-    expect(ADVANCEMENT.hunger.turnBurn).toBeGreaterThan(0);
-    expect(ADVANCEMENT.hunger.restBurn).toBeGreaterThan(0);
+    expect(ADVANCEMENT.hunger.hoursToHungry).toBe(3);
+    expect(ADVANCEMENT.hunger.hoursToWeakened).toBe(24);
+    expect(ADVANCEMENT.hunger.hoursToStarve).toBe(72);
     expect(ADVANCEMENT.hunger.mealBuffTurns).toBeGreaterThan(0);
     expect(ADVANCEMENT.hunger.mealBuffBonus).toBeGreaterThanOrEqual(0);
     expect(ADVANCEMENT.crafting.masterworkMargin).toBeGreaterThanOrEqual(
@@ -164,7 +172,12 @@ describe("advancement configuration", () => {
       { ...base, combat: { ...base.combat, masterworkDamageBonus: -1 } },
       { ...base, combat: { ...base.combat, fleeThreshold: 2 } },
       { ...base, time: undefined },
-      { ...base, time: { turnsPerDay: 0 } },
+      { ...base, time: { ...base.time, baseActionSeconds: 0 } },
+      { ...base, time: { ...base.time, secondsToCrossSquare: 0 } },
+      { ...base, time: { ...base.time, referenceSpeed: 0 } },
+      { ...base, time: { ...base.time, diagonalMultiplier: 0 } },
+      { ...base, time: { ...base.time, dayStartHour: 18, nightStartHour: 18 } },
+      { ...base, time: { ...base.time, nightStartHour: 24 } },
       { ...base, abilities: undefined },
       {
         ...base,
@@ -404,6 +417,8 @@ describe("advancement configuration", () => {
       { ...base, hunger: { ...base.hunger, maxSatiety: 0 } },
       { ...base, hunger: { ...base.hunger, satedThreshold: 200 } },
       { ...base, hunger: { ...base.hunger, startingSatiety: 200 } },
+      { ...base, hunger: { ...base.hunger, hoursToHungry: 0 } },
+      { ...base, hunger: { ...base.hunger, hoursToWeakened: 72, hoursToStarve: 72 } },
       { ...base, hunger: { ...base.hunger, famishedMovementPenalty: -1 } },
       { ...base, hunger: { ...base.hunger, mealBuffTurns: 0 } },
       { ...base, hunger: { ...base.hunger, mealBuffBonus: -1 } },
@@ -456,11 +471,17 @@ describe("character and clock progression", () => {
     expect(levelThree.messages).toHaveLength(2);
   });
 
-  it("advances the day clock on turns and rests and bounds the log", () => {
-    expect(createClock()).toEqual({ day: 1, turnInDay: 0 });
-    expect(advanceClock({ day: 1, turnInDay: 198 })).toEqual({ day: 1, turnInDay: 199 });
-    expect(advanceClock({ day: 1, turnInDay: 199 })).toEqual({ day: 2, turnInDay: 0 });
-    expect(nextDayClock({ day: 3, turnInDay: 50 })).toEqual({ day: 4, turnInDay: 0 });
+  it("advances the clock by elapsed time, rolls days at midnight, and bounds the log", () => {
+    const start = Date.UTC(2026, 0, 1, 8, 0, 0) / 1000;
+    const clock = createClock(start);
+
+    expect(clock).toEqual({ day: 1, timestamp: start });
+    expect(advanceClock(clock, 60)).toEqual({ day: 1, timestamp: start + 60 });
+    expect(advanceClock(clock, 16 * 3600)).toEqual({ day: 2, timestamp: start + 16 * 3600 });
+    expect(nextDayClock({ day: 3, timestamp: start })).toEqual({
+      day: 4,
+      timestamp: start + 86400,
+    });
 
     let log: ReturnType<typeof appendLog> = [];
     for (let turn = 0; turn < 250; turn += 1) {

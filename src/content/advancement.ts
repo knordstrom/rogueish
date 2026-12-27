@@ -62,18 +62,26 @@ export interface AbilityDerivedConfig {
 export interface HungerConfig {
   maxSatiety: number;
   startingSatiety: number;
-  turnBurn: number;
-  restBurn: number;
   satedThreshold: number;
   normalThreshold: number;
-  hungryThreshold: number;
-  famishedThreshold: number;
+  hoursToHungry: number;
+  hoursToWeakened: number;
+  hoursToStarve: number;
   naturalHealEveryTurns: number;
-  starvingDamageEveryTurns: number;
   mealBuffTurns: number;
   mealBuffBonus: number;
   famishedMovementPenalty: number;
   starvingMovementPenalty: number;
+}
+
+export interface TimeConfig {
+  baseActionSeconds: number;
+  squareFeet: number;
+  secondsToCrossSquare: number;
+  referenceSpeed: number;
+  diagonalMultiplier: number;
+  dayStartHour: number;
+  nightStartHour: number;
 }
 
 export interface CraftingConfig {
@@ -173,9 +181,7 @@ export interface AdvancementConfig {
     masterworkDamageBonus: number;
     fleeThreshold: number;
   };
-  time: {
-    turnsPerDay: number;
-  };
+  time: TimeConfig;
   abilities: {
     baseline: Record<AbilityId, number>;
     creationCap: number;
@@ -715,10 +721,10 @@ function validateHunger(config: HungerConfig | undefined, errors: string[]): voi
 
   const positive = [
     ["maxSatiety", config.maxSatiety],
-    ["turnBurn", config.turnBurn],
-    ["restBurn", config.restBurn],
+    ["hoursToHungry", config.hoursToHungry],
+    ["hoursToWeakened", config.hoursToWeakened],
+    ["hoursToStarve", config.hoursToStarve],
     ["naturalHealEveryTurns", config.naturalHealEveryTurns],
-    ["starvingDamageEveryTurns", config.starvingDamageEveryTurns],
     ["mealBuffTurns", config.mealBuffTurns],
   ] as const;
 
@@ -728,11 +734,17 @@ function validateHunger(config: HungerConfig | undefined, errors: string[]): voi
     }
   }
 
+  if (
+    Number.isFinite(config.hoursToWeakened) &&
+    Number.isFinite(config.hoursToStarve) &&
+    config.hoursToWeakened >= config.hoursToStarve
+  ) {
+    errors.push("hunger.hoursToWeakened must be less than hunger.hoursToStarve");
+  }
+
   const thresholds = [
     ["satedThreshold", config.satedThreshold],
     ["normalThreshold", config.normalThreshold],
-    ["hungryThreshold", config.hungryThreshold],
-    ["famishedThreshold", config.famishedThreshold],
   ] as const;
 
   let previous = config.maxSatiety + 1;
@@ -912,8 +924,37 @@ export function validateAdvancementConfig(value: unknown): string[] {
     }
   }
 
-  if (!time || !Number.isFinite(time.turnsPerDay) || time.turnsPerDay < 1) {
-    errors.push("time.turnsPerDay must be at least 1");
+  if (!time) {
+    errors.push("time config is required");
+  } else {
+    for (const [key, value] of [
+      ["baseActionSeconds", time.baseActionSeconds],
+      ["squareFeet", time.squareFeet],
+      ["secondsToCrossSquare", time.secondsToCrossSquare],
+      ["referenceSpeed", time.referenceSpeed],
+      ["diagonalMultiplier", time.diagonalMultiplier],
+    ] as const) {
+      if (!Number.isFinite(value) || value <= 0) {
+        errors.push(`time.${key} must be positive`);
+      }
+    }
+
+    for (const [key, value] of [
+      ["dayStartHour", time.dayStartHour],
+      ["nightStartHour", time.nightStartHour],
+    ] as const) {
+      if (!Number.isInteger(value) || value < 0 || value > 23) {
+        errors.push(`time.${key} must be an integer from 0 to 23`);
+      }
+    }
+
+    if (
+      Number.isInteger(time.dayStartHour) &&
+      Number.isInteger(time.nightStartHour) &&
+      time.dayStartHour >= time.nightStartHour
+    ) {
+      errors.push("time.dayStartHour must be before time.nightStartHour");
+    }
   }
 
   validateAbilities(config.abilities, errors);

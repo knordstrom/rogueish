@@ -10,10 +10,12 @@ import {
   I11_SAVE_SCHEMA_VERSION,
   I12_SAVE_SCHEMA_VERSION,
   I13_SAVE_SCHEMA_VERSION,
+  I16_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
 } from "@rogueish/shared";
+import { ADVANCEMENT_VERSION } from "../../src/content/advancement";
 import { createGame, moveGame } from "../../src/engine/game";
 import { dispatch } from "../../src/engine/commands";
 import { gainClassXp, stageCosts } from "../../src/engine/classes";
@@ -183,7 +185,7 @@ describe("save format", () => {
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.clock.day).toBe(1);
       expect(result.save.game.monsters.town).toEqual([]);
-      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.abilities.strength.value).toBe(10);
@@ -203,7 +205,7 @@ describe("save format", () => {
       expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(result.save.generatorVersion).toBe(GENERATOR_VERSION);
       expect(result.save.contentVersion).toBe(CONTENT_VERSION);
-      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
       expect(result.save.game.character.level).toBe(1);
       expect(result.save.game.monsters["cave-1"]?.length).toBeGreaterThan(0);
       expect(result.save.game.monsters.town).toEqual([]);
@@ -266,7 +268,7 @@ describe("save format", () => {
         value: 10,
         practice: 0,
       });
-      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
       expect(result.save.game.sneaking).toBe(false);
       expect(result.save.game.sprintRecovery).toBe(false);
       expect(result.save.game.character.name).toBe("Wanderer");
@@ -328,7 +330,7 @@ describe("save format", () => {
         practice: 0,
         picks: { regular: {}, insight: [] },
       });
-      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
     }
   });
 
@@ -469,6 +471,30 @@ describe("save format", () => {
     }
   });
 
+  it("migrates an I16 save, converting its turn clock to a calendar timestamp", () => {
+    const game = createGame(12345);
+    const legacyGame = { ...game } as Record<string, unknown>;
+    legacyGame.clock = { day: 3, turnInDay: 100 };
+
+    const result = parseSave({
+      schemaVersion: I16_SAVE_SCHEMA_VERSION,
+      generatorVersion: GENERATOR_VERSION,
+      contentVersion: CONTENT_VERSION,
+      savedAt: "2027-06-15T12:00:00.000Z",
+      game: legacyGame,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
+      expect(result.save.game.clock.day).toBe(3);
+      const date = new Date(result.save.game.clock.timestamp * 1000);
+      expect(date.getUTCFullYear()).toBe(2027);
+      expect(date.getUTCHours()).toBe(12);
+    }
+  });
+
   it("round-trips play log entries", () => {
     const game = {
       ...createGame(12345),
@@ -564,7 +590,7 @@ describe("save format", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
       expect(result.save.game.satiety).toBe(100);
       expect(result.save.game.knownRecipes).toEqual([
         "warm_ration",
@@ -615,7 +641,7 @@ describe("save format", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.save.game.advancementVersion).toBe(5);
+      expect(result.save.game.advancementVersion).toBe(ADVANCEMENT_VERSION);
       expect(result.save.game.portalActive).toBe(true);
       expect(result.save.game.coins).toBeGreaterThan(0);
       expect(result.save.game.npcs.town?.length).toBeGreaterThan(0);

@@ -3,18 +3,21 @@ import { dispatch } from "../../src/engine/commands";
 import { quickEatGame, waitGame } from "../../src/engine/game";
 import { makeArena, makeMonster } from "./combatUtils";
 
+const NEAR_MIDNIGHT = Date.UTC(2026, 0, 1, 23, 59, 55) / 1000;
+const MORNING = Date.UTC(2026, 0, 1, 8, 0, 0) / 1000;
+
 describe("wait command", () => {
   it("advances one turn, the clock, hunger, and monster turns", () => {
     const state = makeArena({
       monster: makeMonster("cave_rat", 5, 4),
       satiety: 60,
-      clock: { day: 1, turnInDay: 199 },
+      clock: { day: 1, timestamp: NEAR_MIDNIGHT },
     });
     const waited = waitGame(state);
 
     expect(waited.turns).toBe(1);
-    expect(waited.clock).toEqual({ day: 2, turnInDay: 0 });
-    expect(waited.satiety).toBe(59);
+    expect(waited.clock).toEqual({ day: 2, timestamp: NEAR_MIDNIGHT + 10 });
+    expect(waited.satiety).toBeCloseTo(60 - (50 / 10800) * 10, 5);
     expect(waited.log.some((entry) => entry.message.startsWith("The cave rat"))).toBe(true);
   });
 
@@ -22,13 +25,13 @@ describe("wait command", () => {
     const state = makeArena({
       tiles: [{ x: 5, y: 4, tile: "campfire" }],
       satiety: 100,
-      clock: { day: 1, turnInDay: 3 },
+      clock: { day: 1, timestamp: MORNING },
     });
     const wounded = { ...state, character: { ...state.character, hp: 5 } };
     const waited = waitGame(wounded);
 
     expect(waited.turns).toBe(1);
-    expect(waited.clock).toEqual({ day: 1, turnInDay: 4 });
+    expect(waited.clock).toEqual({ day: 1, timestamp: MORNING + 10 });
     expect(waited.character.hp).toBe(5);
     expect(waited.restLocked).toBe(false);
     expect(waited.log.some((entry) => /campfire|rest/i.test(entry.message))).toBe(false);
@@ -76,7 +79,7 @@ describe("quickEat command", () => {
       { id: "field_ration", count: 1, quality: "plain" },
       { id: "cave_stew", count: 1, quality: "plain" },
     ]);
-    expect(eaten.satiety).toBe(64);
+    expect(eaten.satiety).toBeCloseTo(65 - (50 / 10800) * 10, 5);
     expect(eaten.log.at(-1)?.message).toBe("You eat the Field ration. Satiety: normal.");
   });
 

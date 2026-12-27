@@ -11,6 +11,7 @@ import {
   I6_SAVE_SCHEMA_VERSION,
   I7_SAVE_SCHEMA_VERSION,
   I13_SAVE_SCHEMA_VERSION,
+  I16_SAVE_SCHEMA_VERSION,
   IDEMPOTENCY_HEADER,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -116,7 +117,7 @@ function snapshot(padding = 0, turn = 0): SaveEnvelope {
         survival: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
       },
     },
-    clock: { day: 1, turnInDay: 0 },
+    clock: { day: 1, timestamp: Date.UTC(2026, 0, 1) / 1000 },
     monsters: { town: [] },
     restLocked: false,
     sneaking: false,
@@ -269,6 +270,20 @@ function legacyI13Snapshot(): Record<string, unknown> {
 
   return {
     schemaVersion: I13_SAVE_SCHEMA_VERSION,
+    generatorVersion: 11,
+    contentVersion: 12,
+    savedAt: "2026-12-26T00:00:00.000Z",
+    game,
+  };
+}
+
+function legacyI16Snapshot(): Record<string, unknown> {
+  const current = snapshot().game as Record<string, unknown>;
+  const game = { ...current };
+  game.clock = { day: 1, turnInDay: 0 };
+
+  return {
+    schemaVersion: I16_SAVE_SCHEMA_VERSION,
     generatorVersion: 11,
     contentVersion: 12,
     savedAt: "2026-12-26T00:00:00.000Z",
@@ -1479,6 +1494,27 @@ describe("storage and restart", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
       I13_SAVE_SCHEMA_VERSION,
+    );
+  });
+  it("accepts an I16 snapshot on load so the client can migrate it", async () => {
+    const { app, dbPath } = testApp();
+    const client = await register(app);
+    const slot = await createSlot(app, client);
+    const database = new DatabaseSync(dbPath);
+    database
+      .prepare("UPDATE slots SET snapshot = ? WHERE id = ?")
+      .run(JSON.stringify(legacyI16Snapshot()), slot.id);
+    database.close();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/games/${slot.id}`,
+      headers: auth(client),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ snapshot: { schemaVersion: number } }>().snapshot.schemaVersion).toBe(
+      I16_SAVE_SCHEMA_VERSION,
     );
   });
 });

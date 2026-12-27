@@ -9,6 +9,7 @@ import {
   I11_SAVE_SCHEMA_VERSION,
   I12_SAVE_SCHEMA_VERSION,
   I13_SAVE_SCHEMA_VERSION,
+  I16_SAVE_SCHEMA_VERSION,
   LEGACY_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
@@ -39,7 +40,7 @@ import { isCallingId } from "../engine/creation";
 import { maxHpForCharacter } from "../engine/classes";
 import { createSkillStates } from "../engine/skills";
 import type { AbilityScores } from "../engine/abilities";
-import { createCharacter, createClock } from "../engine/character";
+import { SECONDS_PER_DAY, createCharacter } from "../engine/character";
 import type { CharacterState, ClockState, LogEntry, PlayLogEntry } from "../engine/character";
 import type { CaveEdge, CaveLevelSpec, CavePlan, SpecialSite } from "../engine/cave";
 import type { GameState } from "../engine/game";
@@ -407,13 +408,7 @@ function isClockState(value: unknown): value is ClockState {
     return false;
   }
 
-  return (
-    isInteger(value.day) &&
-    value.day >= 1 &&
-    isInteger(value.turnInDay) &&
-    value.turnInDay >= 0 &&
-    value.turnInDay < ADVANCEMENT.time.turnsPerDay
-  );
+  return isInteger(value.day) && value.day >= 1 && isNumber(value.timestamp);
 }
 
 function isMonsterState(value: unknown): value is SpawnedMonster {
@@ -653,7 +648,7 @@ function isGameState(value: unknown): value is GameState {
     typeof value.restLocked !== "boolean" ||
     typeof value.sneaking !== "boolean" ||
     typeof value.sprintRecovery !== "boolean" ||
-    !isInteger(value.satiety) ||
+    !isNumber(value.satiety) ||
     value.satiety < 0 ||
     value.satiety > ADVANCEMENT.hunger.maxSatiety ||
     !isInteger(value.wellFedTurns) ||
@@ -851,7 +846,7 @@ function migrateToI6Game(game: Record<string, unknown>): Record<string, unknown>
     ...game,
     advancementVersion: ADVANCEMENT_VERSION,
     character: createCharacter(),
-    clock: createClock(),
+    clock: { day: 1, turnInDay: 0 },
     monsters,
     restLocked: false,
     deathCause: null,
@@ -1176,6 +1171,43 @@ function migrateToI16Game(game: Record<string, unknown>): Record<string, unknown
   };
 }
 
+const LEGACY_TURNS_PER_DAY = 200;
+
+function savedAtYear(savedAt: string): number | null {
+  const parsed = Date.parse(savedAt);
+
+  return Number.isFinite(parsed) ? new Date(parsed).getUTCFullYear() : null;
+}
+
+function migrateToCalendarGame(
+  game: Record<string, unknown>,
+  savedAt: string,
+): Record<string, unknown> | null {
+  if (!isRecord(game.areas) || !isInteger(game.seed) || !isRecord(game.clock)) {
+    return null;
+  }
+
+  const clock = game.clock;
+
+  if (isInteger(clock.day) && clock.day >= 1 && isNumber(clock.timestamp)) {
+    return { ...game, advancementVersion: ADVANCEMENT_VERSION };
+  }
+
+  const day = isInteger(clock.day) && clock.day >= 1 ? clock.day : 1;
+  const turnInDay = isInteger(clock.turnInDay) && clock.turnInDay >= 0 ? clock.turnInDay : 0;
+  const year = savedAtYear(savedAt) ?? new Date().getFullYear();
+  const timestamp =
+    Date.UTC(year, 0, 1) / 1000 +
+    (day - 1) * SECONDS_PER_DAY +
+    (turnInDay / LEGACY_TURNS_PER_DAY) * SECONDS_PER_DAY;
+
+  return {
+    ...game,
+    advancementVersion: ADVANCEMENT_VERSION,
+    clock: { day, timestamp },
+  };
+}
+
 export function createSave(game: GameState, savedAt = new Date().toISOString()): CurrentSave {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -1216,6 +1248,7 @@ export function parseSave(value: unknown): SaveParseResult {
       value.schemaVersion !== I11_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I12_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== I13_SAVE_SCHEMA_VERSION &&
+      value.schemaVersion !== I16_SAVE_SCHEMA_VERSION &&
       value.schemaVersion !== SAVE_SCHEMA_VERSION
     ) {
       return reject("unsupported save schema version");
@@ -1351,6 +1384,20 @@ export function parseSave(value: unknown): SaveParseResult {
       }
 
       const migrated = migrateToI16Game(game);
+
+      if (!migrated) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      game = migrated;
+    }
+
+    if (value.schemaVersion <= I16_SAVE_SCHEMA_VERSION) {
+      if (!isRecord(game)) {
+        return reject("legacy save cannot be migrated");
+      }
+
+      const migrated = migrateToCalendarGame(game, value.savedAt);
 
       if (!migrated) {
         return reject("legacy save cannot be migrated");
