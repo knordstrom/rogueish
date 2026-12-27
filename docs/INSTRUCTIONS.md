@@ -1,0 +1,453 @@
+# Game instructions
+
+*rogueish* (working title *The Backyard Below*) is a browser roguelike with server-backed saves and
+multiple game slots. This guide explains how to play it. For the project overview, development setup,
+and engineering process, see the [README](../README.md).
+
+## Contents
+
+- [Start a run](#start-a-run)
+- [Reading the screen](#reading-the-screen)
+- [Controls](#controls)
+- [Exploring the world](#exploring-the-world)
+- [Combat, health, and hunger](#combat-health-and-hunger)
+- [Pack and equipment](#pack-and-equipment)
+- [Characters and progression](#characters-and-progression)
+- [Crafting](#crafting)
+- [Quests and story](#quests-and-story)
+- [Saving and multiple runs](#saving-and-multiple-runs)
+
+## Start a run
+
+### Launch the game
+
+1. Install dependencies once: `pnpm install`.
+2. In one terminal, start the save service: `pnpm server:dev`. It listens on
+   <http://127.0.0.1:3000>.
+3. In another terminal, start the client: `pnpm dev`. It serves <http://localhost:5173>.
+4. Open <http://localhost:5173> and choose **New game**.
+
+The game requires Node 22.13+ and pnpm 10. Vite proxies `/v1` to the save service, so the browser
+keeps one origin and its session cookie. If the save service is not running, the client reports it as
+unreachable instead of starting an unowned local run. The browser smoke tests start both processes
+automatically; see [Development](../README.md#development) for the full command list.
+
+### Create a character
+
+The **New game** wizard has four steps.
+
+| Step | What to do |
+|---|---|
+| **1. Name** | Enter a name of 1-32 characters. The first must be a letter or number; the rest may be letters, numbers, spaces, apostrophes, periods, underscores, or hyphens. |
+| **2. Calling** | Choose one of the ten callings below. The calling sets your baseline abilities, favored skill and abilities, starting kit, and later specializations. |
+| **3. Abilities** | Spend exactly 8 creation points above the calling's baselines, up to 20 per ability. Use **−** and **+**, or **Spend remaining**. |
+| **4. Review** | Check your name, calling, class (Novice stage 1), favored skills, and ability scores; choose **Start run**. |
+
+The run begins in Millbrook, in the home's backyard, with the calling's starting kit plus the standard
+starter items: a storm lantern (equipped), walking staff, canvas coat, brass bell, field rations,
+candles, throwing stones, and a hand drum.
+
+### Callings
+
+| Calling | Favored skill | Favored abilities | Specializations |
+|---|---|---|---|
+| Tinkerer | Electronics | Intelligence, Dexterity | Gadgeteer, Sparkwright |
+| Hearth Cook | Cooking | Wisdom, Healthiness | Hearty Cook, Trail Cook |
+| Hobby Alchemist | Alchemy | Intelligence, Wisdom | Healer, Poisoner |
+| Curio Keeper | Enchanting | Wisdom, Musicality | Wardwright, Wandmaker |
+| Garage Smith | Weaponsmithing | Strength, Healthiness | Bladesmith, Hammerhand |
+| Basement Fletcher | Projectile Crafting | Dexterity, Luck | Bowyer, Slinger |
+| Street Musician | Performance | Musicality, Charisma, Looks | Busker, Battle-Bard |
+| Scholar | Lore | Intelligence, Wisdom | Naturalist, Theorist |
+| Athlete | Athletics | Strength, Agility, Speed | Brawler, Runner |
+| Scrounger | Stealth | Agility, Luck, Charisma | Cutpurse, Trader |
+
+Each specialization is chosen once, at Adept rank, and gives a signature edge to its named skill check.
+The callings' class XP favors their listed abilities and skills; see
+[Characters and progression](#characters-and-progression).
+
+The calling's starting kit is:
+
+- **Tinkerer:** scrap metal ×2, copper wire ×2, electronics kit.
+- **Hearth Cook:** field ration, empty bottle, wild herbs ×2, cook kit.
+- **Hobby Alchemist:** empty bottle ×2, cave mushroom ×2, wild herbs ×2, alembic kit.
+- **Curio Keeper:** lucky coin, copper wire ×2, crystal shard ×2, empty bottle ×2, enchanting kit.
+- **Garage Smith:** scrap metal ×2, iron ore ×2, field forge kit.
+- **Basement Fletcher:** pocket knife, throwing stone ×2, hardwood bundle ×4, sinew cord ×2,
+  feathers ×4, fletching kit.
+- **Street Musician:** lucky coin.
+- **Scholar:** candle.
+- **Athlete:** field ration.
+- **Scrounger:** pocket knife, scrap metal.
+
+The six craft callings start with their matching portable kit, which lets them use their tier-1
+recipes away from a station. See [Crafting](#crafting).
+
+## Reading the screen
+
+| Area | What it shows |
+|---|---|
+| **Top bar** | Current area, turn, seed, and save status. Buttons for **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
+| **Map** | Your character, visible people, creatures, items, and terrain. Remembered terrain is dimmed. |
+| **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. |
+| **Status panel** | HP, level, XP, insight, hunger stage and satiety, day, kills, coins, the **Rest** control and hint, and active effects. |
+| **Sidebar** | Five tabs: **Character**, **Pack**, **Journal**, **Log**, **Craft**. |
+| **Actions** | Bottom-right toggle listing what you can do now; the list stays live as you move. |
+| **Legend** | Toggle for the glyphs, colors, labels, and counts currently on screen. |
+
+The sidebar tabs are:
+
+| Tab | Contents |
+|---|---|
+| **Character** | Calling; class rank, stage, and class XP; insight; class specialization; abilities with practice; all 15 skills with levels, practice, and **Tree** buttons; derived stats. |
+| **Pack** | Weight, items on the ground here, equipment, and carried items with their actions. |
+| **Journal** | Active quests with objective progress and hints, **Track**, and completed quests. |
+| **Log** | Turn-stamped combat, XP, rest, travel, and training events (the most recent 200). |
+| **Craft** | Known recipes grouped by craft line, with inputs, output, station status, check, and **Craft**. |
+
+The **Legend** lists the player, people, creatures, items, remembered terrain, and quest markers that
+are currently on screen. The **Actions** panel also carries the movement and pack hints and includes
+the shortcuts for available actions. Opening the Legend closes the Actions panel, and vice versa.
+
+## Controls
+
+| Action | Control | Notes |
+|---|---|---|
+| Move | Arrow keys, **WASD**, vi **h j k l**, or numpad **2 4 6 8** | Orthogonal steps. |
+| Move diagonally | vi **y u b n**, or numpad **7 9 1 3** | Up-left, up-right, down-left, down-right in that order. |
+| Melee attack | Move into a monster | The move becomes an attack. |
+| Sprint | Shift + a movement key | Moves at sprint speed, cancels sneaking, and your next movement action is spent catching your breath. |
+| Sneak | **Z** | Toggles sneaking. |
+| Interact | **E** | Uses the first applicable interaction; see [Interact with E](#interact-with-e). |
+| Pick up | **G** | Picks up everything on your tile. |
+| Throw | **T** | Throws the best carried thrown item at the nearest visible hostile. |
+| Fire | **F** | Fires the equipped ranged weapon at the nearest visible hostile, spending one matching ammo. |
+| Rest | **R** | Works at a bed or campfire; see [Resting](#resting). |
+| Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. |
+| Use a button | Click | Sidebar tabs, dialogs, and map panels are clickable. |
+
+### Interact with E
+
+**E** tries the following in order and takes the first that applies, so a nearby Study object takes
+precedence over a Reflect site next to it, while standing on a Reflect tile comes before both.
+
+| Order | When the condition is true | Action |
+|---|---|---|
+| 1 | You are next to a person | Talk; opens dialogue. |
+| 2 | You are standing on a Reflect tile | Reflect (Wisdom). |
+| 3 | You are next to a study object (desk, books, notes) | Study (Intelligence + Lore). |
+| 4 | You are next to another Reflect site | Reflect (Wisdom). |
+| 5 | You are next to a mirror | Groom (Looks). |
+| 6 | You are next to a forceable door | Force (Strength + Athletics). |
+| 7 | You are next to heavy furniture | Lift (Strength + Athletics). |
+| 8 | You are next to an ore vein or herb patch | Mine (Strength) or forage (Wisdom + Survival). |
+| 9 | You are next to a fence, ledge, or rubble | Climb or vault (Agility + Athletics). |
+
+Walking into a fence, ledge, or rubble also attempts to climb or vault it. The **Actions** panel labels
+the current interaction and makes it available as a button, so you do not need to remember the order.
+Mining yields iron ore and foraging yields wild herbs; each node yields at most once per day, and a
+failed attempt can be retried.
+
+## Exploring the world
+
+- **Millbrook** is the starting town. It contains your home and backyard, houses you can enter, the
+  shop, workshop stations, resource nodes, and townspeople.
+- **The Under** is a cave network with six main levels and special sites: Emberfall (a settlement),
+  The Still Shrine, The Sunken Mirror (a lake), and The Hollow Nest. Deeper levels are more dangerous.
+- Walk onto stairs, shafts, and portals to move between areas. The **Overmap** lists every discovered
+  area and the connections you have walked; cave entries show depth, band, and special site.
+- The ring in the backyard starts dormant. Search **Your home** for grandmother's notes, carry them
+  to the ring, and step onto it. The ring wakes, **The Ring in the Yard** completes, and the way into
+  the Under opens.
+- Surface areas have a fixed field of view. In the Under, your equipped light sets how far you see:
+  the starting storm lantern reaches 8 tiles, and a signal lantern reaches farther. Without a light
+  in a cave you can see only the tile you stand on.
+- A day is 200 turns. Ore veins and herb patches can be harvested once per day, and the shop
+  restocks daily.
+
+The **Here** line and **Legend** update as you move, so use them to identify terrain, items, and
+figures on the map.
+
+## Combat, health, and hunger
+
+### Combat
+
+- **Melee:** move into a monster. A weapon's damage, your Strength-derived damage bonus, and the
+  weapon's quality improve the hit.
+- **Throw:** **T** throws the highest-damage carried thrown item at the nearest visible hostile. To
+  choose a specific item, use **Throw** in the **Pack** tab.
+- **Ranged:** equip a bow, crossbow, or sling and carry matching ammunition. **F** fires at the
+  nearest visible hostile; the **Actions** panel lists every visible target so you can choose one.
+  Bows use arrows, crossbows use bolts, and slings use stones.
+- Monsters wander, chase, attack, and flee when badly hurt. Better gear and training improve your
+  attacks and defense.
+
+Movement, attacks, and most item actions take a turn. The **Log** tab records what happened.
+
+### Resting
+
+Press **R** (or use the status panel's **Rest** control) next to a bed or campfire.
+
+- Rest skips to the next day and restores HP to full unless the rest leaves you starving.
+- It costs 20 satiety, and is refused while a hostile is in sight.
+- You cannot rest again until you take a meaningful action such as fighting, crafting, or moving to
+  a new area.
+- Resting never resets training practice.
+
+### Hunger
+
+Satiety runs from 0 to 100 and starts full. Each turn costs 1 satiety, and a rest costs 20. The status
+panel shows both the stage name and the exact value.
+
+| Stage | Satiety | Effect |
+|---|---|---|
+| **Sated** | 80-100 | You recover 1 HP every 10 turns. |
+| **Normal** | 50-79 | You recover 1 HP every 10 turns. |
+| **Hungry** | 25-49 | Natural healing stops. |
+| **Famished** | 1-24 | Natural healing stops and movement slows. |
+| **Starving** | 0 | Movement slows, you lose 1 HP every 5 turns, and resting cannot restore HP. |
+
+- Rations restore satiety. Cooked meals also heal and grant **Well Fed**: +1 to checks and combat
+  rolls for 10 turns. Quality raises the healing and satiety of food.
+- Cave mushrooms are raw food. Eating one restores some satiety but can cost 2 health.
+- Warding tonics and effects grant **Warded**, which reduces each incoming hit by 1 while active.
+- Cooking and crafting can turn gathered ingredients into better meals and tonics. A starved
+  character can rest to pass the day, but the rest will not heal.
+
+### Death
+
+When HP reaches 0, the run ends. The summary shows the cause, level, XP, insight, kills, turns, and
+day. The active slot and its save are cleared; your other slots are untouched. If the save service
+could not confirm the clear, the summary reports that error. Choose **New game** to start again.
+
+## Pack and equipment
+
+Open the **Pack** tab to manage items. **G** picks up every item on your tile.
+
+| Pack section or control | What it does |
+|---|---|
+| **On the ground here** / **Pick up** | Lists items underfoot and takes all of them. |
+| **Equipment** | Shows the four slots; **Unequip** returns an item to the pack. |
+| **Weight** | Shows the combined weight of carried and equipped items. |
+| **Carried** | Shows each stack's count, quality, and charges, with the actions that item supports. |
+| **Eat** / **Drink** / **Perform** | Consumes a food, tonic, or instrument action. |
+| **Use** / **Equip** | Equips an item or triggers its use. For a charm or wand, **Use** invokes its effect and spends one charge. |
+| **Throw** | Throws that stack at the nearest visible hostile; disabled when there is no visible target. |
+| **Drop** | Leaves the stack on your tile. |
+
+The equipment slots are:
+
+| Slot | Holds | Effect |
+|---|---|---|
+| **Weapon** | Melee or ranged weapon | Sets melee damage and determines whether you can fire. An empty slot leaves you unarmed. |
+| **Body** | Armor or clothing | Adds its defense to your defense. |
+| **Light** | Candle, torch, or lantern | Sets how far you see in the Under. |
+| **Charm** | Charm or trailing bag | A worn trail bag raises your carrying capacity. |
+
+Carrying capacity comes from Strength, plus bonuses from worn items. Carrying more than that slows
+movement, lowers evasion, and trains Strength and Athletics while you travel over capacity.
+
+Charged gear:
+
+- Charms, wands, and field repair kits store charges per item; the item lists show the remaining
+  charges.
+- **Use** spends one charge, applies the item's effect, and can backlash for health loss.
+- A **field repair kit** restores the charges of your other charged gear.
+- Throwable items include stones, scrap, and other items with thrown damage. **T** chooses the
+  strongest carried throw; use **Throw** in **Pack** for a particular item.
+
+## Characters and progression
+
+You start at level 1 with 1 insight. Kills and completed quests award XP, and each character level
+raises your max HP and grants 1 insight. The character level cap is 20.
+
+### Class and specialization
+
+- Class ranks are **Novice**, **Initiate**, **Adept**, **Master**, and **Grandmaster**, with five
+  stages per rank. You begin at Novice stage 1.
+- Class XP comes from using your calling's favored abilities, its favored skills, and its
+  specialization's signature action. Each new class stage or rank increases max HP.
+- The **Character** tab shows the current rank and stage and the class XP needed for the next stage.
+- At **Adept**, choose one of your calling's two specializations. It gives +2 max HP and a signature
+  edge to its named skill check.
+
+### Abilities
+
+| Ability | What it affects | Trains when you |
+|---|---|---|
+| **Strength** | Carrying capacity, melee damage, and checks to lift or force | Lift, force, mine, and carry over capacity |
+| **Dexterity** | Accuracy of attacks | Make melee, thrown, or ranged attacks |
+| **Agility** | Evasion, stealth, and climb/vault checks | Dodge attacks, move while sneaking near creatures, and climb or vault |
+| **Speed** | Movement allowance and sprinting | Sprint and chase |
+| **Healthiness** | Hit points and eating | Take hits and eat |
+| **Musicality** | Performance checks | Perform for a visible audience |
+| **Intelligence** | Study and lore | Study desks, books, and notes |
+| **Wisdom** | Reflect and exploration checks, and foraging | Reflect, enter a new area, and forage herb patches |
+| **Luck** | Critical chance, loot, and bold checks | Have bold or critical check outcomes |
+| **Charisma** | Social and trade checks | Talk and trade |
+| **Looks** | Social checks | Groom at a mirror |
+
+Ability training is automatic and challenge-scaled; the **Character** tab shows each ability's value
+and its practice meter. Abilities have no training cap during play. Resting never resets practice.
+
+### Skills
+
+There are 15 skills. Each has a maximum level of 10, and each level above 1 adds +1 to that skill's
+checks. Skill practice is also automatic and challenge-scaled.
+
+| Skill | Category | Trains when you |
+|---|---|---|
+| **Cooking** | Crafting | Craft a cooking recipe |
+| **Alchemy** | Crafting | Craft an alchemy recipe |
+| **Electronics** | Crafting | Craft an electronics recipe |
+| **Enchanting** | Crafting | Craft an enchanting recipe |
+| **Weaponsmithing** | Crafting | Craft a weaponsmithing recipe |
+| **Projectile Crafting** | Crafting | Craft a projectile recipe |
+| **Melee** | Combat | Make a melee attack |
+| **Ranged** | Combat | Throw or fire a ranged weapon |
+| **Defense** | Combat | Face monster attacks |
+| **Athletics** | Field | Lift, force, climb, vault, sprint, or carry over capacity |
+| **Stealth** | Field | Move while sneaking where creatures could notice |
+| **Lore** | Field | Study desks, books, and notes |
+| **Persuasion** | Field | Talk and trade |
+| **Performance** | Field | Perform for an audience |
+| **Survival** | Field | Forage herb patches |
+
+### Skill trees
+
+Open a skill's **Tree** button in the **Character** tab to choose nodes.
+
+- Each tree has five tiers with two nodes per tier. Tiers open at skill levels 2, 4, 6, 8, and 10.
+- You get one regular pick in each open tier. The **Character** tab marks any regular picks waiting.
+- Tiers 3 and 5 are exclusive: choosing one node locks the other node in that tier.
+- In the tree, **Choose** spends a regular pick and **Use insight** spends 1 insight. Insight can buy
+  additional nodes in tiers 1, 2, and 4. You start with 1 insight and gain 1 per character level.
+- Picked nodes improve the skill's checks. Crafting-tree nodes also unlock recipes.
+
+Resting never resets ability or skill practice. Skill levels, tree picks, class rank and stage,
+insight, and specialization all survive saves.
+
+## Crafting
+
+The **Craft** tab lists recipes you know, grouped by craft line. Each recipe shows its inputs, output,
+exact station, check, and DC. The **Craft** button is enabled only when the recipe is known, its
+tree tier is open, a suitable station is within one tile (or its portable kit is in your pack), and
+you have the ingredients.
+
+| Craft line | Station (within one tile) | Portable kit | Makes |
+|---|---|---|---|
+| **Cooking** | Kitchen, campfire | Cook kit | Meals, teas, and preserved rations |
+| **Alchemy** | Alchemy bench, cave lab | Alembic kit | Healing, warding, well-fed, and utility tonics |
+| **Weaponsmithing** | Garage forge, forge | Field forge kit | Weapons and forged parts |
+| **Projectile Crafting** | Fletching bench, workbench | Fletching kit | Bows, crossbows, slings, bowstrings, and ammunition |
+| **Electronics** | Powered workbench | Electronics kit | Signal lanterns, power cells, sensors, shock weapons, and field repair kits |
+| **Enchanting** | Enchanting bench, ley site | Enchanting kit | Rune shards, charms, wands, wards, and trailing bags |
+
+- All six craft lines have recipes across five tiers. Each line has a tier-2 recipe marked
+  **finale part** in the Craft tab.
+- Tier-1 recipes are known from the start and can use the matching portable kit anywhere while you
+  carry it.
+- Tier 2 and above recipes need a station and are learned from either branch of the matching skill
+  tree tier. A tree tier opens at its skill level (tier 2 at level 4, tier 3 at level 6, and so on).
+- Some recipes require a specific station (for example, a ley site rather than an enchanting bench);
+  the Craft tab always names the exact station.
+- A good check margin makes a **Fine** or **Masterwork** item, and a critical success makes a
+  masterwork. Quality raises weapon damage (+1 for fine, +2 for masterwork) and scales the effect of
+  meals and tonics.
+- A failed check spends the ingredients. Alchemy failures also make sludge, and a critical failure
+  is a mishap that costs 2 health (and can kill).
+- Crafting trains the recipe's ability and skill and can open skill-tree tiers, leaving regular picks
+  waiting.
+
+Alchemy tonics heal, grant the well-fed bonus, ward against damage, or restore satiety. Electronics
+build lights that widen cave vision, power cells, sensors, shock weapons, and field repair kits.
+Enchanting makes rune shards, charms, wands, wards, and trailing bags. Charm and wand charges are
+stored per item; invoking spends one, applies the effect, and can backlash. A field repair kit
+restores spent charges on your other charged gear.
+
+## Quests and story
+
+The **Journal** tab lists active quests with their objectives, progress, and hints, plus completed
+quests. **Track** marks one quest as your tracked quest. Quest givers and turn-ins show **!** for a
+quest available and **?** for a turn-in on the map. Rewards pay XP, coins, and items exactly once.
+
+The main quests start automatically when their prerequisites are met:
+
+| Quest | Starts when | How to complete |
+|---|---|---|
+| **The Ring in the Yard** | The run begins | Find grandmother's notes in the home, carry them to the ring in the backyard, and step onto it. |
+| **First Crossing** | The Ring in the Yard is complete | Cross the active ring into the Under and speak with the scout in the first cave. |
+| **The Emberfall Table** | First Crossing is complete | Reach Emberfall, the settlement at depth 2. Completing it begins Act 2. |
+| **The Emberfall Kitchen** | Emberfall is reached | Cook any meal at Emberfall's kitchen or campfire. |
+| **The Emberfall Forge** | Emberfall is reached | Forge a weapon at Emberfall's forge. |
+| **The Failing Current** | Both Emberfall food and forge quests are complete | Tell the neighbor in Millbrook and the scout in the first cave. Completing it begins Act 3. |
+| **Hold the Line** | The Failing Current is complete | Craft an electronics device and an enchanting ward. Completing it reveals the Hollow Warden's link to the Resonator and begins Act 4. |
+
+**Hold the Line** is the last main quest in this build; completing it begins Act 4 and reveals the
+next thread of the story.
+
+Town NPCs and the first-cave scout offer side quests through dialogue. Side quests are not automatic:
+talk to the person and accept the quest.
+
+| Quest | Giver | Available | Objective |
+|---|---|---|---|
+| **A Neighbor's Errand** | Millbrook neighbor | From the start | Bring 2 of the requested item (field ration, candle, or throwing stone) to the neighbor. |
+| **Supplies for the Scout** | Millbrook shopkeeper | After First Crossing | Bring the requested supply item to the scout in the first cave. |
+| **Quiet the Shallows** | First-cave scout | After First Crossing | Defeat a creature in the Under. |
+| **Find Emberfall** | First-cave scout | After First Crossing | Reach Emberfall. |
+
+Talking and trading train Charisma and Persuasion. The Millbrook shopkeeper runs Millbrook Supply:
+you can buy stock, sell carried items, and buy healing services (Hot meal restores 10 health, Tend
+wounds restores 25). Stock and sold counts reset each day. Press **E** next to a person to talk; the
+dialogue overlay lists the available choices, and **Escape** or **Close** ends the conversation.
+
+## Saving and multiple runs
+
+Every run is a server-backed slot. The client must be able to reach the save service; it does not
+fall back to an unowned local run when the service is unavailable.
+
+### Saving
+
+- Progress autosaves to the active slot. **Save now** forces an immediate confirmation, and the top
+  bar shows the save status: Saved, Saving, Paused, Offline, or Connecting.
+- If the save service cannot answer, the game enters **Paused** and blocks input until the save and
+  lease are confirmed. Use **Retry save** in the Save paused panel (or **Save now**) to try again.
+- The game keeps a server-confirmed snapshot and a separate local tail of unconfirmed actions. A
+  refresh loads the last confirmed snapshot. If a newer autosave was interrupted, the game offers
+  **Save as new slot** or **Discard tail** for that local tail.
+- A run that ends in death clears the active slot; **Abandon** deletes the current server slot on
+  purpose. Both leave your other slots untouched.
+- Older save snapshots are migrated to the current format when they are loaded.
+
+### Games and slots
+
+Open **Games** in the top bar to manage slots. Each card shows the character's calling, class rank
+and stage, level, act, area, turn, seed, revision, and last-played time, and labels the slot Active,
+Playing elsewhere, Leased, or Idle. The slot count and its limit are shown at the top of the list.
+
+| Control | What it does |
+|---|---|
+| **New game** | Creates a new server-backed slot after the character wizard. |
+| **Play** | Loads that slot. If another slot is active, the game saves it and switches to the new one. |
+| **Park** | Confirms the active save, releases the slot, and returns to the Games screen. |
+| **Delete** | Deletes a slot. |
+| **Take over** | Starts a slot shown as Playing elsewhere, taking the play lease from another browser. |
+| **Copy code** | Copies your player recovery code. |
+| **Use a recovery code** | Switches to the player identified by a recovery code; park the active run first. |
+| **Import local save** | Appears when an older local save is available to import. |
+| **Reconnect** | Appears while offline; reconnects to the save service. |
+
+- Only one slot per player can be played at a time, and only one browser can hold a slot's play
+  lease. If another browser is playing a slot, it shows Playing elsewhere and offers **Take over**.
+- The recovery code identifies your player, not a single slot. Save it somewhere safe and enter it
+  in another browser to reach the same slots.
+- **Abandon** in the top bar deletes the current server slot if the active lease and revision still
+  match. It is the deliberate way to discard a live run.
+
+## More information
+
+- [README](../README.md) — project overview, development commands, and engineering process.
+- [Development plan](PLAN.md) — the design, quality gates, and iteration roadmap.
+- [`config/advancement.json`](../config/advancement.json) — tuning values used by the game, from
+  ability baselines and practice costs to level thresholds, XP, combat constants, hunger, and day
+  length.
