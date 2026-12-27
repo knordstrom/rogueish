@@ -6,6 +6,7 @@ type TopbarProps = {
   game: GameState | null;
   onNewGame: () => void;
   onOpenHelp: () => void;
+  onOpenDisplay: () => void;
   onOpenOvermap: () => void;
   onAbandon: () => void;
   onOpenGames?: () => void;
@@ -22,6 +23,7 @@ export function Topbar({
   game,
   onNewGame,
   onOpenHelp,
+  onOpenDisplay,
   onOpenOvermap,
   onAbandon,
   onOpenGames,
@@ -84,6 +86,16 @@ export function Topbar({
           title="Open Help & Controls (?)"
         >
           Help (?)
+        </button>
+        <button
+          type="button"
+          className="overmap-button"
+          onClick={onOpenDisplay}
+          aria-haspopup="dialog"
+          data-testid="display-button"
+          title="Display settings: text size and reduced motion"
+        >
+          Display
         </button>
         <button type="button" className="overmap-button" onClick={onOpenOvermap} disabled={!game}>
           Overmap

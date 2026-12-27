@@ -152,6 +152,23 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
             </p>
           </section>
 
+          <section className="help-section" aria-labelledby="help-display">
+            <h3 id="help-display">Display and motion</h3>
+            <p>
+              Choose Display in the top bar to open display settings before or during a run. Text
+              size scales interface text in the top bar, panels, dialogs, and controls: Normal
+              (default), Large, or Larger. Map glyphs and their spacing on the map canvas keep their
+              current size.
+            </p>
+            <p>
+              Reduced motion offers System (default), Reduced, and Full. System follows your
+              browser&apos;s reduced-motion setting. Reduced makes the map camera jump to your
+              character instead of easing and stops interface transitions and animations; Full uses
+              camera easing. Choices apply immediately, are stored in this browser, and do not
+              change your character, run, or saves. Escape or Close returns to the previous screen.
+            </p>
+          </section>
+
           <section className="help-section" aria-labelledby="help-saving">
             <h3 id="help-saving">Saving and slots</h3>
             <p>

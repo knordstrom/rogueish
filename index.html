@@ -5,6 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <title>rogueish</title>
+    <script>
+      // Keep in sync with src/platform/displayPreferences.ts. This runs before the
+      // module bundle so the first paint already uses the saved text size and motion.
+      (() => {
+        const root = document.documentElement;
+        let textSize = "normal";
+        let motion = "system";
+
+        try {
+          const stored = JSON.parse(localStorage.getItem("rogueish.displayPreferences") ?? "null");
+          if (stored && ["normal", "large", "larger"].includes(stored.textSize)) {
+            textSize = stored.textSize;
+          }
+          if (stored && ["system", "reduced", "full"].includes(stored.motion)) {
+            motion = stored.motion;
+          }
+        } catch {
+          // Storage can be unavailable; the CSS defaults remain normal and System.
+        }
+
+        let reduced = false;
+
+        try {
+          reduced =
+            motion === "reduced" ||
+            (motion === "system" &&
+              window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true);
+        } catch {
+          // A blocked media query falls back to full motion; text size still applies.
+        }
+
+        root.dataset.textSize = textSize;
+        root.dataset.motion = reduced ? "reduced" : "full";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

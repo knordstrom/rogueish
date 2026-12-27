@@ -94,7 +94,7 @@ recipes away from a station. See [Crafting](#crafting).
 
 | Area | What it shows |
 |---|---|
-| **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
+| **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Display**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
 | **Map** | Your character, visible people, creatures, items, and terrain. Remembered terrain is dimmed. |
 | **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. |
 | **Status panel** | HP, level, XP, insight, hunger stage and satiety, day, kills, coins, the **Rest** control and hint, and active effects. |
@@ -116,6 +116,23 @@ The **Legend** lists the player, people, creatures, items, remembered terrain, a
 are currently on screen. The **Actions** panel also carries the movement and pack hints and includes
 the shortcuts for available actions. Opening the Legend closes the Actions panel, and vice versa.
 
+### Display and motion
+
+Choose **Display** in the top bar to open display settings before a run or during one.
+
+- **Text size** offers **Normal** (the default), **Large**, and **Larger** (the maximum). It scales
+  interface text in the top bar, panels, dialogs, and controls. Map glyphs and their spacing on the
+  canvas keep their current size.
+- **Reduced motion** offers **System** (the default), **Reduced**, and **Full**. System follows your
+  browser's reduced-motion setting. Reduced makes the map camera jump to your character instead of
+  easing and stops interface transitions and animations; Full uses camera easing and allows
+  interface motion.
+
+Changes apply immediately. They are stored in this browser, not in a character or save slot, and
+do not change game state. If browser storage is unavailable, the choice applies for the current
+page only and the game still works. The dialog keeps keyboard focus inside it, **Escape** or
+**Close** dismisses it, and focus returns to the **Display** button.
+
 ## Controls
 
 | Action | Control | Notes |
@@ -131,6 +148,7 @@ the shortcuts for available actions. Opening the Legend closes the Actions panel
 | Fire | **F** | Fires the equipped ranged weapon at the nearest visible hostile, spending one matching ammo. |
 | Rest | **R** | Works at a bed or campfire; see [Resting](#resting). |
 | Help and controls | **?** or the top bar's **Help** button | Opens the in-game help dialog before a run starts or during a run. Unavailable while play is paused. |
+| Display settings | The top bar's **Display** button | Opens text size and reduced motion settings before a run or during one. Choices apply immediately. |
 | Close or cancel | **Escape** | Closes the topmost dialog, overlay, or panel. **Games** ignores Escape while busy; the unsaved-tail recovery dialog has no close action. |
 | Use a button | Click | Sidebar tabs, dialogs, and map panels are clickable. |
 
