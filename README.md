@@ -12,6 +12,7 @@ combat, crafting, quests, and saves.
 |---|---|
 | [`docs/INSTRUCTIONS.md`](docs/INSTRUCTIONS.md) | The player's guide: starting a run, the screen and controls, character progression, combat and hunger, equipment, crafting, quests, and saves. |
 | [`docs/PLAN.md`](docs/PLAN.md) | The development plan: the game design, server-backed saves and game slots, the engineering architecture, the quality gates, and the layer-by-layer iteration roadmap. |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Production server security settings: session cookies, trusted origins, rate limits, security headers, and proxy trust assumptions. |
 | [`AGENTS.md`](AGENTS.md) | The standing instructions for all work, which take precedence over conflicting process prose: documentation as code, atomic pull requests, domain specialists, automatic plan continuation, and merge authority. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the loop-preset tests and the workspace checks (lint, format, typecheck, coverage, build, browser smoke) on every pull request. |
@@ -50,6 +51,12 @@ For controls, character creation, and every game system, see the
 | `pnpm test:e2e` | Build, start the client and save service, then run the browser smokes at 1024×768 and 1440×900 |
 
 The browser tests need Chromium once: `pnpm exec playwright install chromium`.
+
+Local development uses the non-production security defaults: plain HTTP, no `Secure` session cookie
+or HSTS, and a missing `Origin` allowed for non-browser test clients. Production mode requires an
+explicit `ROGUEISH_PRODUCTION=true` and trusted HTTPS origins; see
+[`docs/SECURITY.md`](docs/SECURITY.md) for every environment variable and the reverse-proxy trust
+assumptions.
 
 ## Engineering team
 

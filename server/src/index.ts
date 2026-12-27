@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { readSecurityEnv } from "./security.js";
 
 const host = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? "3000");
@@ -25,6 +26,7 @@ const maxTotalBytes = optionalNumber("ROGUEISH_MAX_TOTAL_BYTES");
 const leaseTtlMs = optionalNumber("ROGUEISH_LEASE_TTL_MS");
 
 const app = buildApp({
+  ...readSecurityEnv(),
   dbPath: process.env.ROGUEISH_DB_PATH,
   ...(maxSlots === undefined ? {} : { maxSlots }),
   ...(maxSnapshotBytes === undefined ? {} : { maxSnapshotBytes }),
