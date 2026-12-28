@@ -172,7 +172,8 @@ node --test loop-preset/test/*.test.mjs
 ## Status
 
 **I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered. I16 feature work
-is in `main`, and I16 release validation remains open. See the
+is in `main`, and I16 release validation remains open. A post-I15 core-rules change (not an I16
+deliverable) is also in `main`: the time, space, and hunger rescale merged in PR #46. See the
 [I16 release validation checklist](docs/PLAN.md#i16-release-validation-checklist). Automated
 Section 6.7 performance budgets and their recorded local measurements are in
 [PERFORMANCE.md](docs/PERFORMANCE.md); full-act timing, natural recipe-tier progression, and
