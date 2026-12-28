@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v17, 2026-12-27
+**Status:** v21, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1137,7 +1137,10 @@ I16 feature work is in `main`: accessibility, focus, and dialogs; Help, controls
 display preferences; data deletion and recovery flows; production HTTPS deployment and security;
 and backup/restore with drills. Four post-I15 player-experience additions are also in `main`:
 ADOM-style default controls, the Admin keymapping menu, the server-persisted player action log, and
-the run-end summary with its reason and last-10 Play log entries. Automated performance budgets for
+the run-end summary with its reason and last-10 Play log entries. A post-I15 core-rules change, not
+an I16 deliverable, is also in `main`: the time, space, and hunger rescale merged in PR #46 (calendar
+clock; Speed-scaled 10-second movement; 10-second actions; revised hunger timing; advancement
+config version 6; save schema 12; clock migration; Section 4.7). Automated performance budgets for
 the measurable Section 6.7 items, including browser frame/redraw/camera and lease heartbeat/conflict
 input coverage, with CI ceilings and recorded local measurements, are in
 [PERFORMANCE.md](PERFORMANCE.md); full-act timing, natural recipe-tier progression, full-act
@@ -1335,3 +1338,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v18 | 2026-12-27 | Complete the automated UI contrast audit: computed-style checks at 1024×768 and 1440×900 cover the pre-run, run, sidebars, map overlays, dialogs, Games, run-end, error, focus, and selected/pressed states, text-entry boundaries, and per-side state borders against resting baselines, with positive probe/selector coverage, self-tests, and static token checks; fix the status separator, input placeholders, completed-quest state border, and resting text-input borders; record scope, method, thresholds, results, and limitations in `docs/ACCESSIBILITY.md`. I16 release validation remains open for the remaining checklist items. |
 | v19 | 2026-12-27 | Add automated performance-budget coverage for large town and cave generation, typical engine action resolution, first load from the local build, server save acknowledgement, slot list load, and client input while a save is in flight; use generous CI ceilings and record local measurements, methodology, and limitations in `docs/PERFORMANCE.md`. No product performance defect was found and no production code changed. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the remaining Section 6.7 frame and input budgets, the cross-browser/manual matrix, the full browser run, and final sign-off. |
 | v20 | 2026-12-27 | Complete the remaining automated Section 6.7 frame and input budgets: measure rAF cadence, canvas redraw work, eased camera movement on the large town, and trusted input-to-paint in Chromium at both release viewports using generous CI ceilings with tighter local measurements; add deferred-promise controller tests for pending lease heartbeats and lease conflicts. Fix a controller race where a late successful save cleared a lease-conflict pause, reopening input without a confirmed lease. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the full browser run, the cross-browser/manual matrix, and final sign-off. |
+| v21 | 2026-12-27 | Record the post-I15 core-rules change merged in PR #46 (commit 8bf29d7): the time, space, and hunger rescale. It replaces the 200-turn day with a calendar clock tied to real seconds and the run seed; movement costs 10 seconds per 10-foot square at Speed 10 (1.4× diagonally, inversely Speed-scaled), other actions take 10 seconds, and a full character becomes Hungry after 3 hours, Famished 24 hours after becoming Hungry, and dies 72 hours after becoming Hungry. Advancement config version 6 and save schema 12 accompany the change, with clock migration; Section 4.7, the engine-purity text, INSTRUCTIONS, tests, and the Act 4 snapshot are updated. This is not an I16 deliverable; I16 release validation remains open. |
