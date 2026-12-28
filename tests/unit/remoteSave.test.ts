@@ -44,6 +44,15 @@ async function waitFor(check: () => boolean, timeout = 3000): Promise<void> {
   throw new Error("condition was not reached");
 }
 
+function deferredSignal(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+
+  return { promise, resolve };
+}
+
 function setup(createSeed: () => number = () => 12345): {
   app: ReturnType<typeof buildApp>;
   api: RemoteApi;
@@ -710,6 +719,128 @@ describe("RemoteSaveController", () => {
     await internal.heartbeat();
     expect(controller.getSnapshot().status).toBe("paused");
     expect(controller.getSnapshot().pauseReason).toContain("heartbeat timed out");
+  });
+
+  it("keeps accepting input and saving while a lease heartbeat is in flight", async () => {
+    const { api, controller } = await startController();
+    await controller.createNewGame();
+    const slotId = controller.getSnapshot().activeSlotId!;
+    const originalLease = api.leaseGame;
+    const heartbeatGate = deferredSignal();
+    let heartbeatCalls = 0;
+
+    api.leaseGame = async (id, body, idempotencyKey) => {
+      if (body.action === "heartbeat") {
+        heartbeatCalls += 1;
+        await heartbeatGate.promise;
+      }
+
+      return originalLease(id, body, idempotencyKey);
+    };
+
+    try {
+      const internal = controller as unknown as { heartbeat: () => Promise<void> };
+      const heartbeat = internal.heartbeat();
+      await waitFor(() => heartbeatCalls === 1);
+      expect(controller.getSnapshot().status).toBe("saved");
+      expect(controller.getSnapshot().busy).toBe(false);
+
+      controller.applyGame((game) => moveGame(game, 0, 1));
+      controller.applyGame((game) => moveGame(game, 0, 1));
+      expect(controller.getSnapshot().game?.turns).toBe(2);
+      expect(controller.getSnapshot().status).toBe("saving");
+
+      await waitFor(() => controller.getSnapshot().status === "saved");
+      const saved = await api.loadGame(slotId);
+      expect(saved.slot.revision).toBe(2);
+      expect((saved.snapshot.game as { turns: number }).turns).toBe(2);
+
+      heartbeatGate.resolve();
+      await heartbeat;
+      expect(controller.getSnapshot().lease).not.toBeNull();
+      expect(controller.getSnapshot().status).toBe("saved");
+      expect(controller.getSnapshot().game?.turns).toBe(2);
+    } finally {
+      heartbeatGate.resolve();
+      api.leaseGame = originalLease;
+    }
+  });
+
+  it("keeps accepted input across a lease conflict and a late save response does not clear the pause", async () => {
+    const { app, api, controller } = await startController();
+    await controller.createNewGame();
+    const before = controller.getSnapshot();
+    const slotId = before.activeSlotId!;
+    const playerKey = before.playerKey;
+    const originalSave = api.saveGame;
+    const originalLease = api.leaseGame;
+    const heartbeatGate = deferredSignal();
+    const saveResponseGate = deferredSignal();
+    let heartbeatCalls = 0;
+    let saveCommitted = false;
+
+    api.leaseGame = async (id, body, idempotencyKey) => {
+      if (body.action === "heartbeat") {
+        heartbeatCalls += 1;
+        await heartbeatGate.promise;
+      }
+
+      return originalLease(id, body, idempotencyKey);
+    };
+    api.saveGame = async (id, body, idempotencyKey) => {
+      const response = await originalSave(id, body, idempotencyKey);
+      saveCommitted = true;
+      await saveResponseGate.promise;
+      return response;
+    };
+
+    try {
+      const internal = controller as unknown as { heartbeat: () => Promise<void> };
+      const heartbeat = internal.heartbeat();
+      await waitFor(() => heartbeatCalls === 1);
+
+      controller.applyGame((game) => moveGame(game, 0, 1));
+      expect(controller.getSnapshot().game?.turns).toBe(1);
+      expect(controller.getSnapshot().status).toBe("saving");
+      await waitFor(() => saveCommitted);
+      expect(controller.getSnapshot().revision).toBe(1);
+
+      const otherApi = createServerApi(app);
+      await otherApi.createSession(playerKey);
+      const takeover = await otherApi.leaseGame(slotId, {
+        action: "takeover",
+        clientInstanceId: "other-browser",
+      });
+      expect(takeover.lease?.clientInstanceId).toBe("other-browser");
+
+      heartbeatGate.resolve();
+      await heartbeat;
+      expect(controller.getSnapshot().status).toBe("paused");
+      expect(controller.getSnapshot().pauseReason).toContain("active lease");
+      expect(controller.getSnapshot().game?.turns).toBe(1);
+
+      const accepted = controller.getSnapshot().game;
+      saveResponseGate.resolve();
+      await waitFor(() => controller.getSnapshot().revision === 2);
+      expect(controller.getSnapshot().status).toBe("paused");
+      expect(controller.getSnapshot().pauseReason).toContain("active lease");
+      expect(controller.getSnapshot().game).toBe(accepted);
+      expect(controller.getSnapshot().game?.turns).toBe(1);
+
+      controller.applyGame((game) => moveGame(game, 0, 1));
+      expect(controller.getSnapshot().game?.turns).toBe(1);
+
+      const server = await api.loadGame(slotId);
+      expect(server.slot.revision).toBe(2);
+      expect((server.snapshot.game as { turns: number }).turns).toBe(1);
+      const lease = await otherApi.getGames();
+      expect(lease.lease?.clientInstanceId).toBe("other-browser");
+    } finally {
+      heartbeatGate.resolve();
+      saveResponseGate.resolve();
+      api.saveGame = originalSave;
+      api.leaseGame = originalLease;
+    }
   });
 
   it("imports a legacy local save manually when the server already has slots", async () => {
