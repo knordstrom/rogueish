@@ -9,6 +9,12 @@ import type { CaveLevelSpec, CavePlan, SpecialSite } from "../../src/engine/cave
 import { isWalkable } from "../../src/engine/tiles";
 import type { AreaMap } from "../../src/engine/world";
 import type { Position, Tile } from "../../src/engine/tiles";
+import {
+  CAVE_NETWORK_CI_LIMIT_MS,
+  formatSummary,
+  measureMs,
+  summarizeTimings,
+} from "./performanceBudgets";
 
 const TOWN_ARRIVAL: Position = { x: 24, y: 48 };
 
@@ -317,13 +323,19 @@ describe("cave level generation", () => {
   });
 
   it("generates the whole network within the timing budget", () => {
-    const started = performance.now();
-    const plan = generateCavePlan(12345, TOWN_ARRIVAL);
+    const samples = [12345, 54321, 98765].map((seed) =>
+      measureMs(() => {
+        const plan = generateCavePlan(seed, TOWN_ARRIVAL);
 
-    for (const spec of Object.values(plan.levels)) {
-      generateCaveLevel(spec);
-    }
+        for (const spec of Object.values(plan.levels)) {
+          generateCaveLevel(spec);
+        }
+      }),
+    );
+    const summary = summarizeTimings(samples);
 
-    expect(performance.now() - started).toBeLessThan(3000);
+    console.info(formatSummary("full cave network generation", summary));
+    expect(summary.medianMs).toBeLessThan(CAVE_NETWORK_CI_LIMIT_MS);
+    expect(summary.p95Ms).toBeLessThan(CAVE_NETWORK_CI_LIMIT_MS);
   });
 });

@@ -15,6 +15,7 @@ combat, crafting, quests, and saves.
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Production server security settings: session cookies, trusted origins, rate limits, security headers, and proxy trust assumptions. |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Self-hosted production deployment: one-origin client and API serving, HTTPS, database backup and restore, and the restart/restore drill. |
 | [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) | The UI contrast audit: scope, computed-style method, thresholds, results, fixes, and the limits of the automated checks. |
+| [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) | Automated performance budgets: CI ceilings, local measurements, methodology, limitations, and the targets that remain unmeasured. |
 | [`AGENTS.md`](AGENTS.md) | The standing instructions for all work, which take precedence over conflicting process prose: documentation as code, test-driven bug fixes, tests for "should" and "must" conditions, atomic pull requests, every request implying a pull request and merge, isolation of work in its own pull request, domain specialists, automatic plan continuation, and merge authority. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the loop-preset tests and the workspace checks (lint, format, typecheck, coverage, build, browser smoke) on every pull request. |
@@ -172,4 +173,7 @@ node --test loop-preset/test/*.test.mjs
 
 **I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered. I16 feature work
 is in `main`, and I16 release validation remains open. See the
-[I16 release validation checklist](docs/PLAN.md#i16-release-validation-checklist).
+[I16 release validation checklist](docs/PLAN.md#i16-release-validation-checklist). Automated
+Section 6.7 performance budgets and their recorded local measurements are in
+[PERFORMANCE.md](docs/PERFORMANCE.md); full-act timing, natural recipe-tier progression, and
+full-act class-XP measurements remain open.
