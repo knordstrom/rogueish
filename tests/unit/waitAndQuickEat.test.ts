@@ -79,8 +79,8 @@ describe("quickEat command", () => {
       { id: "field_ration", count: 1, quality: "plain" },
       { id: "cave_stew", count: 1, quality: "plain" },
     ]);
-    expect(eaten.satiety).toBeCloseTo(65 - (50 / 10800) * 10, 5);
-    expect(eaten.log.at(-1)?.message).toBe("You eat the Field ration. Satiety: normal.");
+    expect(eaten.satiety).toBeCloseTo(100 - (50 / 10800) * 10, 5);
+    expect(eaten.log.at(-1)?.message).toBe("You eat the Field ration. Satiety: sated.");
   });
 
   it("is a no-op when no edible item is carried, or when dead or ended", () => {

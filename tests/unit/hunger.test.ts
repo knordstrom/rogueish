@@ -81,10 +81,10 @@ describe("hunger and satiety", () => {
     expect(hungerStageFor(famished)).toBe("famished");
   });
 
-  it("restores satiety and health from a cooked meal, with quality mattering", () => {
+  it("restores full satiety and quality-scaled health from a cooked ration", () => {
     const base = makeArena({
       satiety: 50,
-      inventory: [{ id: "warm_ration", count: 1, quality: "fine" }],
+      inventory: [{ id: "warm_ration", count: 1, quality: "masterwork" }],
     });
     const state = {
       ...base,
@@ -92,10 +92,40 @@ describe("hunger and satiety", () => {
     };
     const next = dispatch(state, { type: "use", index: 0 });
 
-    expect(next.satiety).toBeCloseTo(satietyAfterSeconds(50 + 35, 10), 5);
-    expect(next.character.hp).toBe(11);
+    expect(next.satiety).toBeCloseTo(satietyAfterSeconds(100, 10), 5);
+    expect(next.character.hp).toBe(12);
     expect(next.wellFedTurns).toBe(9);
     expect(next.inventory.some((stack) => stack.id === "warm_ration")).toBe(false);
+  });
+
+  it.each([0, 25, 50, 75, 99, 100])(
+    "fills satiety to the maximum with a plain field ration from %i satiety",
+    (startingSatiety) => {
+      const state = makeArena({
+        satiety: startingSatiety,
+        inventory: [{ id: "field_ration", count: 1, quality: "plain" }],
+      });
+      const next = dispatch(state, { type: "use", index: 0 });
+
+      expect(next.satiety).toBeCloseTo(satietyAfterSeconds(100, 10), 5);
+      expect(next.log.at(-1)?.message).toContain("Satiety: sated.");
+    },
+  );
+
+  it("adds half satiety from a plain snack and caps at the maximum", () => {
+    const low = makeArena({
+      satiety: 20,
+      inventory: [{ id: "wild_berry", count: 1, quality: "plain" }],
+    });
+    const afterLow = dispatch(low, { type: "use", index: 0 });
+    expect(afterLow.satiety).toBeCloseTo(satietyAfterSeconds(70, 10), 5);
+
+    const nearFull = makeArena({
+      satiety: 75,
+      inventory: [{ id: "wild_berry", count: 1, quality: "plain" }],
+    });
+    const afterNearFull = dispatch(nearFull, { type: "use", index: 0 });
+    expect(afterNearFull.satiety).toBeCloseTo(satietyAfterSeconds(100, 10), 5);
   });
 
   it("grants a well-fed check bonus and lets it fade", () => {

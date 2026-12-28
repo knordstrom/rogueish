@@ -153,7 +153,7 @@ export const CRAFTING_RECIPES: Record<string, RecipeDefinition> = {
     difficulty: 10,
     turns: 2,
     inputs: [
-      { itemId: "field_ration", count: 2, label: "Field ration" },
+      { itemId: "field_ration", count: 1, label: "Field ration" },
       { itemId: "wild_herbs", count: 1, label: "Wild herbs" },
     ],
     output: "smoked_ration",
@@ -186,7 +186,7 @@ export const CRAFTING_RECIPES: Record<string, RecipeDefinition> = {
     turns: 3,
     inputs: [
       { itemId: "preserved_feast", count: 1, label: "Preserved feast" },
-      { itemId: "field_ration", count: 2, label: "Field ration" },
+      { itemId: "field_ration", count: 1, label: "Field ration" },
       { itemId: "wild_herbs", count: 1, label: "Wild herbs" },
     ],
     output: "grandmothers_pie",
