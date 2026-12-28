@@ -327,8 +327,8 @@ Press **r** (or use the status panel's **Rest** control) next to a bed or campfi
 
 Satiety runs from 0 to 100 and starts full. A full, sated character becomes Hungry after 3 hours; 24
 hours after becoming Hungry they start getting weaker (Famished), and 72 hours after becoming Hungry
-they die of starvation. Meals restore satiety, so a larger meal delays hunger. The status panel shows
-the stage name and the rounded satiety value.
+they die of starvation. Foods restore satiety, so eating delays hunger. The status panel shows the
+stage name and the rounded satiety value.
 
 | Stage | Satiety | Effect |
 |---|---|---|
@@ -338,9 +338,13 @@ the stage name and the rounded satiety value.
 | **Famished** | 1-33 | Natural healing is stopped and movement slows; you start getting weaker. |
 | **Starving** | 0 | You die of starvation. |
 
-- Rations restore satiety. Cooked meals also heal and grant **Well Fed**: +1 to checks and combat
-  rolls for 10 turns. Quality raises the healing and satiety of food.
-- Cave mushrooms are raw food. Eating one restores some satiety but can cost 2 health.
+- All meals and rations fully restore satiety, including all cooked meals; fruit and other light,
+  non-meal snack foods restore half. No item is both a ration and a snack. Quality raises food
+  effects, with satiety capped at maximum.
+- Cooked meals also heal and grant **Well Fed**: +1 to checks and combat rolls for 10 turns. The
+  warm ration is both a meal and a ration and still grants Well Fed.
+- Raw cave foods keep their risks. Cave mushrooms are raw snack food: eating one restores half
+  satiety but can cost 2 health.
 - Warding tonics and effects grant **Warded**, which reduces each incoming hit by 1 while active.
 - Cooking and crafting can turn gathered ingredients into better meals and tonics.
 
@@ -497,6 +501,11 @@ you have the ingredients.
   meals and tonics.
 - A failed check spends the ingredients. Alchemy failures also make sludge, and a critical failure
   is a mishap that costs 2 health (and can kill).
+- No cooking recipe consumes more than one full ration per output; the Smoked ration and
+  Grandmother's pie recipes use one Field ration (down from two). Cooking still combines ingredients
+  into one output; a meal or ration output is worth 100 satiety and a snack output 50, so other
+  snack or meal inputs can contribute more satiety than the result. Those recipe changes avoid the
+  specific double-ration losses but do not guarantee total conservation of all ingredient satiety.
 - Crafting trains the recipe's ability and skill and can open skill-tree tiers, leaving regular picks
   waiting.
 

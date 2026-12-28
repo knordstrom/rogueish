@@ -6,6 +6,7 @@ import { TILE_COLORS } from "../../src/content/colors";
 import { DIALOGUE_TREES } from "../../src/content/dialogue";
 import { ENDING_IDS, ENDING_TITLES, endingEpilogue } from "../../src/content/endings";
 import { getItemDefinition, ITEMS } from "../../src/content/items";
+import type { ItemDefinition } from "../../src/content/items";
 import { LOOT_TABLES } from "../../src/content/loot";
 import { getMonsterDefinition, MONSTERS, SPAWN_BANDS } from "../../src/content/monsters";
 import { MAIN_QUESTS, SIDE_QUEST_TEMPLATES } from "../../src/content/quests";
@@ -224,6 +225,112 @@ describe("v1 content floor", () => {
     const orphans = Object.keys(ITEMS).filter((id) => !sources.has(id));
 
     expect(orphans).toEqual([]);
+  });
+
+  it("gives every meal and ration full satiety and every snack half satiety", () => {
+    const items: readonly ItemDefinition[] = Object.values(ITEMS);
+    const tagsOf = (item: ItemDefinition): readonly string[] => item.tags;
+    const rationFoods = items.filter((item) => tagsOf(item).includes("ration"));
+    const snackFoods = items.filter((item) => tagsOf(item).includes("snack"));
+    const mealFoods = items.filter((item) => tagsOf(item).includes("meal"));
+
+    expect(rationFoods.map((item) => item.id).sort()).toEqual([
+      "field_ration",
+      "smoked_ration",
+      "warm_ration",
+    ]);
+    expect(snackFoods.map((item) => item.id).sort()).toEqual([
+      "cave_mushroom",
+      "glowcap",
+      "herbal_tea",
+      "smoked_eel",
+      "wild_berry",
+      "wild_herbs",
+    ]);
+    expect(mealFoods.map((item) => item.id).sort()).toEqual([
+      "cave_stew",
+      "grandmothers_pie",
+      "hearth_feast",
+      "mushroom_skillet",
+      "preserved_feast",
+      "spore_bread",
+      "warm_ration",
+    ]);
+    expect(rationFoods.length).toBeGreaterThan(0);
+    expect(snackFoods.length).toBeGreaterThan(0);
+    expect(mealFoods.length).toBeGreaterThan(0);
+    expect(
+      items.some((item) => tagsOf(item).includes("ration") && tagsOf(item).includes("snack")),
+    ).toBe(false);
+    expect(
+      items.some((item) => tagsOf(item).includes("meal") && tagsOf(item).includes("snack")),
+    ).toBe(false);
+
+    for (const item of rationFoods) {
+      expect(tagsOf(item)).toContain("food");
+      expect(item.use).toBe("eat");
+      expect(item.satiety).toBe(100);
+    }
+
+    for (const item of snackFoods) {
+      expect(tagsOf(item)).toContain("food");
+      expect(tagsOf(item)).not.toContain("meal");
+      expect(tagsOf(item)).not.toContain("ration");
+      expect(item.use).toBe("eat");
+      expect(item.satiety).toBe(50);
+    }
+
+    for (const item of mealFoods) {
+      expect(tagsOf(item)).toContain("food");
+      expect(item.use).toBe("eat");
+      expect(item.satiety).toBe(100);
+    }
+
+    for (const item of items.filter((candidate) => tagsOf(candidate).includes("food"))) {
+      expect(item.use).toBe("eat");
+      expect(["meal", "ration", "snack"].some((tag) => tagsOf(item).includes(tag))).toBe(true);
+    }
+
+    for (const item of items.filter((candidate) => candidate.use === "eat")) {
+      expect(tagsOf(item)).toContain("food");
+      expect(["meal", "ration", "snack"].some((tag) => tagsOf(item).includes(tag))).toBe(true);
+    }
+
+    expect(getItemDefinition("field_ration")?.satiety).toBe(100);
+  });
+
+  it("keeps every cooking recipe's output satiety at least its ration inputs", () => {
+    const cookingRecipes = Object.values(CRAFTING_RECIPES).filter(
+      (recipe) => recipe.skill === "cooking",
+    );
+
+    expect(cookingRecipes.length).toBeGreaterThan(0);
+
+    for (const recipe of cookingRecipes) {
+      const output = getItemDefinition(recipe.output);
+      expect(output).toBeDefined();
+
+      let rationCount = 0;
+      let rationSatiety = 0;
+
+      for (const input of recipe.inputs) {
+        if (input.itemId) {
+          const definition = getItemDefinition(input.itemId);
+          expect(definition).toBeDefined();
+
+          if (definition?.tags.includes("ration")) {
+            rationCount += input.count;
+            rationSatiety += (definition.satiety ?? 0) * input.count;
+          }
+        } else if (input.tag === "ration") {
+          rationCount += input.count;
+          rationSatiety += 100 * input.count;
+        }
+      }
+
+      expect(rationCount).toBeLessThanOrEqual(1);
+      expect((output?.satiety ?? 0) * recipe.outputCount).toBeGreaterThanOrEqual(rationSatiety);
+    }
   });
 
   it("keeps the new weapons and smoked eel meaningfully differentiated", () => {

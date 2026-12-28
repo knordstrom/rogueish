@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v24, 2026-12-27
+**Status:** v25, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -375,9 +375,17 @@ critical item or recipe, so a poor run cannot be locked out of the story.
   is 24 hours long.
 - Satiety has five stages: sated, normal, hungry, famished, and starving. A full character becomes
   Hungry after 3 hours, becomes Famished (weaker and slower) 24 hours after becoming Hungry, and
-  dies of starvation 72 hours after becoming Hungry. Hungry stops natural healing. Meals restore
-  satiety and grant buffs; rations restore some; some raw cave food carries a risk. Hunger lands in
-  I10.
+  dies of starvation 72 hours after becoming Hungry. Hungry stops natural healing. Food items use
+  explicit ration, snack, or meal tags. All meals and rations fully restore satiety (100/100),
+  including all cooked meals; fruit and other light, non-meal snack foods restore half (50/100).
+  Meals can grant buffs; the warm ration is both a meal and a ration and still grants Well Fed. Some
+  raw cave food carries a risk. Quality still scales food effects and caps at maximum satiety, and
+  no item is both a ration and a snack. No cooking recipe consumes more than one full ration per
+  output; the Smoked ration and Grandmother's pie recipes each consume one Field ration (down from
+  two). Cooking still combines ingredients into one output; a meal or ration output is worth 100
+  satiety and a snack output 50, so other snack or meal inputs can contribute more satiety than the
+  result. The recipe changes avoid the specific double-ration losses but do not guarantee total
+  conservation of all ingredient satiety. Hunger lands in I10.
 - Resting needs a bed or campfire and no hostile creature in sight. A valid rest advances the clock
   by 24 hours, drains hunger for that day, and restores HP unless the rest would leave the character
   starving. It never resets training progress. Resting, the day clock, and safe beds and campfires
@@ -1151,6 +1159,18 @@ class-XP, full browser run, cross-browser/manual matrix, and final sign-off chec
 product owner on 2026-12-27 and were not executed. I16 is delivered and released under that explicit
 waiver; future development continues.
 
+A post-release balance change after I16, not an I16 deliverable, makes food tags explicit: all meals
+and rations fully restore satiety (100/100), including all cooked meals, while fruit and other light,
+non-meal snack foods restore half (50/100). The warm ration remains both a meal and a ration and
+still grants Well Fed; raw cave foods keep their risks; quality still scales food effects and caps at
+maximum satiety; no item is both a ration and a snack. No cooking recipe consumes more than one full
+ration per output; the Smoked ration and Grandmother's pie recipes now consume one Field ration
+instead of two. Cooking still combines ingredients into one output; a meal or ration output is worth
+100 satiety and a snack output 50, so other snack or meal inputs can contribute more satiety than the
+result. The recipe changes avoid the specific double-ration losses but do not guarantee total
+conservation of all ingredient satiety. A field ration now fills satiety completely, while a snack
+adds half.
+
 #### I16 release validation checklist
 
 Manual procedures and sign-off tables for the four waived items are in
@@ -1356,3 +1376,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v22 | 2026-12-27 | Add the manual I16 release-validation procedure and evidence checklist in `docs/RELEASE_VALIDATION.md`: current automated evidence with references, explicit limits of automation, and fill-in sign-off tables for the four open items (full new-game-to-ending browser run; full-act timing/recipe/class-XP measurements; real-browser matrix and production deployment drill outside Chromium; final clean-CI/no-critical-bugs sign-off). Link it from the I16 checklist and README docs table. Automated validation is recorded; the four manual items remain open and I16 is not delivered. |
 | v23 | 2026-12-27 | Record the product owner's explicit waiver of the remaining I16 manual release-validation requirements and release I16 under that waiver. The four manual items in `docs/RELEASE_VALIDATION.md` were waived on 2026-12-27 and were not executed; this is an explicit product-owner decision, not evidence that those checks passed. Automated evidence, limitations, and the historical release-validation records are preserved. Future development continues. |
 | v24 | 2026-12-27 | Add post-I16 Events confirmations for successful pickup, drop, equip, and unequip actions using the real item name and stack quality/count, while preserving the existing use, eat, drink, invoke, perform, throw, fire, craft, and vendor messages without duplicates; no save-schema, migration, Play log, gameplay, RNG, inventory, or quest changes. |
+| v25 | 2026-12-27 | Add a post-release balance change after I16 with explicit ration and snack food tags: all meals and rations fully restore satiety (100/100), including all cooked meals; fruit and other light, non-meal snack foods restore half (50/100); the warm ration remains both a meal and a ration and still grants Well Fed; raw cave foods keep their risks; quality still scales food effects and caps at maximum satiety; no item is both a ration and a snack. No cooking recipe consumes more than one full ration per output; the Smoked ration and Grandmother's pie recipes each consume one Field ration (down from two). Cooking still combines ingredients into one output; a meal or ration output is worth 100 satiety and a snack output 50, so other snack or meal inputs can contribute more satiety than the result. The recipe changes avoid the specific double-ration losses but do not guarantee total conservation of all ingredient satiety. A field ration now fills satiety completely and a snack adds half. Not an I16 deliverable. |
