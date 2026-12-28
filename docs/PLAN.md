@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v21, 2026-12-27
+**Status:** v22, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1149,6 +1149,10 @@ I16 is not delivered; release validation remains open.
 
 #### I16 release validation checklist
 
+Manual procedures and sign-off tables for the open items are in
+[RELEASE_VALIDATION.md](RELEASE_VALIDATION.md). The four open items below remain unchecked until
+signed; the automated evidence items below are already recorded.
+
 - [ ] Full new-game-to-ending browser run. Evidence: final e2e suite against the deployed server.
 - [x] Automated performance budgets for the measurable Section 6.7 items: large town and cave
   generation, typical engine action resolution, first load from the local build, server save
@@ -1339,3 +1343,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v19 | 2026-12-27 | Add automated performance-budget coverage for large town and cave generation, typical engine action resolution, first load from the local build, server save acknowledgement, slot list load, and client input while a save is in flight; use generous CI ceilings and record local measurements, methodology, and limitations in `docs/PERFORMANCE.md`. No product performance defect was found and no production code changed. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the remaining Section 6.7 frame and input budgets, the cross-browser/manual matrix, the full browser run, and final sign-off. |
 | v20 | 2026-12-27 | Complete the remaining automated Section 6.7 frame and input budgets: measure rAF cadence, canvas redraw work, eased camera movement on the large town, and trusted input-to-paint in Chromium at both release viewports using generous CI ceilings with tighter local measurements; add deferred-promise controller tests for pending lease heartbeats and lease conflicts. Fix a controller race where a late successful save cleared a lease-conflict pause, reopening input without a confirmed lease. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the full browser run, the cross-browser/manual matrix, and final sign-off. |
 | v21 | 2026-12-27 | Record the post-I15 core-rules change merged in PR #46 (commit 8bf29d7): the time, space, and hunger rescale. It replaces the 200-turn day with a calendar clock tied to real seconds and the run seed; movement costs 10 seconds per 10-foot square at Speed 10 (1.4× diagonally, inversely Speed-scaled), other actions take 10 seconds, and a full character becomes Hungry after 3 hours, Famished 24 hours after becoming Hungry, and dies 72 hours after becoming Hungry. Advancement config version 6 and save schema 12 accompany the change, with clock migration; Section 4.7, the engine-purity text, INSTRUCTIONS, tests, and the Act 4 snapshot are updated. This is not an I16 deliverable; I16 release validation remains open. |
+| v22 | 2026-12-27 | Add the manual I16 release-validation procedure and evidence checklist in `docs/RELEASE_VALIDATION.md`: current automated evidence with references, explicit limits of automation, and fill-in sign-off tables for the four open items (full new-game-to-ending browser run; full-act timing/recipe/class-XP measurements; real-browser matrix and production deployment drill outside Chromium; final clean-CI/no-critical-bugs sign-off). Link it from the I16 checklist and README docs table. Automated validation is recorded; the four manual items remain open and I16 is not delivered. |
