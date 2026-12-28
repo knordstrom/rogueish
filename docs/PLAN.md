@@ -673,9 +673,11 @@ immediately and coalesce server writes; typical server acknowledgement is under 
 stays interactive while a save is in flight. The slot list loads under 500 ms on a local server; lease
 heartbeats and conflicts never block input. The server is a single instance in v1; no horizontal
 scaling target. Budgets are checked with generous CI limits to avoid flakiness and tighter local
-measurements during I15–I16. Automated coverage for the measurable items, the CI ceilings, and the
-recorded local measurements are in [PERFORMANCE.md](PERFORMANCE.md); full-act timing, natural
-recipe-tier progression, and class-XP measurements remain open for I16 release validation.
+measurements during I15–I16. Automated coverage for the measurable items, including browser
+frame/redraw/camera measurements and lease heartbeat/conflict input tests, the CI ceilings, and the
+recorded local measurements are in [PERFORMANCE.md](PERFORMANCE.md). The 60 fps target is a local
+measurement; CI asserts generous ceilings. Full-act timing, natural recipe-tier progression, and
+class-XP measurements remain open for I16 release validation.
 
 ### 6.8 Security and privacy
 
@@ -1127,10 +1129,11 @@ display preferences; data deletion and recovery flows; production HTTPS deployme
 and backup/restore with drills. Four post-I15 player-experience additions are also in `main`:
 ADOM-style default controls, the Admin keymapping menu, the server-persisted player action log, and
 the run-end summary with its reason and last-10 Play log entries. Automated performance budgets for
-the measurable Section 6.7 items, with CI ceilings and recorded local measurements, are in
+the measurable Section 6.7 items, including browser frame/redraw/camera and lease heartbeat/conflict
+input coverage, with CI ceilings and recorded local measurements, are in
 [PERFORMANCE.md](PERFORMANCE.md); full-act timing, natural recipe-tier progression, full-act
-class-XP, and the remaining frame and input budgets are still open. I16 is not delivered; release
-validation remains open.
+class-XP, the full browser run, the cross-browser/manual matrix, and final sign-off are still open.
+I16 is not delivered; release validation remains open.
 
 #### I16 release validation checklist
 
@@ -1142,9 +1145,15 @@ validation remains open.
   limitations; covered by `tests/unit/performanceBudgets.test.ts`, `tests/unit/cave.test.ts`,
   `tests/unit/appSync.test.tsx`, `tests/unit/remoteSave.test.ts`,
   `server/test/performance.test.ts`, and `tests/e2e/performance.spec.ts`.
-- [ ] Remaining Section 6.7 frame and input budgets: map redraw and eased camera scroll within one
-  60 fps frame, and lease heartbeats and conflicts never blocking input. Evidence: browser
-  frame-time measurement and dedicated heartbeat/conflict latency coverage.
+- [x] Section 6.7 frame and input budgets: map redraw and eased camera scroll within one 60 fps
+  frame, and lease heartbeats and conflicts never blocking input. Evidence:
+  [PERFORMANCE.md](PERFORMANCE.md) records the generous CI ceilings, local rAF/redraw/input-to-paint
+  measurements, and what those measurements do and do not prove;
+  `tests/e2e/performance.spec.ts` with `tests/e2e/frameBudget.ts` measures Chromium at both release
+  viewports during camera-following movement on the large town, and `tests/unit/remoteSave.test.ts`
+  covers pending heartbeats and lease conflicts with deferred API promises. A strict 16.7 ms frame
+  assertion is not made in CI; the one-frame target is a recorded local measurement. The
+  lease-conflict race that cleared the pause on a late save response was fixed test-first.
 - [ ] Full-act timing, natural recipe-tier progression, and full-act class-XP measurements.
   Evidence: Section 6.7 measurements, bot soak, playtests, and recorded values against Section 8.1.
 - [ ] Cross-browser and manual matrix. Automated coverage: Chromium runs the full e2e suite at
@@ -1316,3 +1325,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v17 | 2026-12-27 | Add the automated cross-browser release smoke: Firefox and WebKit run the focused `tests/e2e/releaseSmoke.spec.ts` at 1024×768 and 1440×900 while Chromium keeps the full e2e suite. I16 release validation remains open for the manual matrix (real Safari on macOS/iOS, Windows browsers), the production deployment drill outside Chromium, performance and full-act timing/recipe/class-XP measurements, the UI contrast audit, and final clean-CI/no-critical-bugs sign-off. |
 | v18 | 2026-12-27 | Complete the automated UI contrast audit: computed-style checks at 1024×768 and 1440×900 cover the pre-run, run, sidebars, map overlays, dialogs, Games, run-end, error, focus, and selected/pressed states, text-entry boundaries, and per-side state borders against resting baselines, with positive probe/selector coverage, self-tests, and static token checks; fix the status separator, input placeholders, completed-quest state border, and resting text-input borders; record scope, method, thresholds, results, and limitations in `docs/ACCESSIBILITY.md`. I16 release validation remains open for the remaining checklist items. |
 | v19 | 2026-12-27 | Add automated performance-budget coverage for large town and cave generation, typical engine action resolution, first load from the local build, server save acknowledgement, slot list load, and client input while a save is in flight; use generous CI ceilings and record local measurements, methodology, and limitations in `docs/PERFORMANCE.md`. No product performance defect was found and no production code changed. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the remaining Section 6.7 frame and input budgets, the cross-browser/manual matrix, the full browser run, and final sign-off. |
+| v20 | 2026-12-27 | Complete the remaining automated Section 6.7 frame and input budgets: measure rAF cadence, canvas redraw work, eased camera movement on the large town, and trusted input-to-paint in Chromium at both release viewports using generous CI ceilings with tighter local measurements; add deferred-promise controller tests for pending lease heartbeats and lease conflicts. Fix a controller race where a late successful save cleared a lease-conflict pause, reopening input without a confirmed lease. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the full browser run, the cross-browser/manual matrix, and final sign-off. |

@@ -953,6 +953,7 @@ export class RemoteSaveController {
       }
 
       const newer = this.dirtyGame !== null && this.dirtyGame !== game;
+      const paused = this.state.status === "paused";
       this.failedSave = null;
       if (!newer) {
         this.dirtyGame = null;
@@ -961,8 +962,9 @@ export class RemoteSaveController {
       this.upsertSlot(response.slot);
       this.update({
         revision: response.slot.revision,
-        status: newer ? "saving" : "saved",
-        pauseReason: null,
+        // A lease heartbeat or another request can pause play while this save is in flight.
+        // The save still confirms the snapshot, but it must not clear that pause or reopen input.
+        ...(paused ? {} : { status: newer ? "saving" : "saved", pauseReason: null }),
       });
       await saveLocalConfirmed(slotId, response.slot.revision, save, !newer);
     } catch (error) {
