@@ -31,6 +31,11 @@ function legendState() {
           y: 4,
           stack: { id: "field_ration", count: 2, quality: "plain" as const },
         },
+        {
+          x: 8,
+          y: 5,
+          stack: { id: "healing_tonic", count: 1, quality: "plain" as const },
+        },
       ],
     },
   };
@@ -53,10 +58,12 @@ describe("on-screen map legend", () => {
     expect(entries.find((entry) => entry.category === "monster")).toMatchObject({
       label: "Cave rat",
     });
-    expect(entries.find((entry) => entry.category === "item")).toMatchObject({
-      glyph: "!",
-      label: "Ground item",
-    });
+    expect(entries.filter((entry) => entry.category === "item")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ glyph: "%", label: "Field ration" }),
+        expect.objectContaining({ glyph: "!", label: "Healing tonic" }),
+      ]),
+    );
     expect(entries.find((entry) => entry.category === "marker")).toMatchObject({
       glyph: "!",
       label: "Quest available",

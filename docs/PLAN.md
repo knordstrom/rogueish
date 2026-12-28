@@ -421,10 +421,11 @@ critical item or recipe, so a poor run cannot be locked out of the story.
 - **Rendering:** glyphs on a canvas, a display grid produced by a pure function (so it is testable),
   with a thin canvas adapter. Every visible and remembered cell renders in its own deliberate
   color: all terrain tiles, items, people, and creatures have deterministic colors, with remembered
-  cells dimmed while keeping their hue. Grass is green, streets are gray, people use varied browns,
-  and creatures have species-specific colors. Color is redundant with glyph and text; meaning is
-  never carried by color alone. Font sizes are adjustable; the map scales to its pane with
-  device-pixel-ratio awareness.
+  cells dimmed while keeping their hue. Ground items use ADOM's item-symbol classes, so their glyph
+  identifies the class of item; the legend names the specific items on screen. Grass is green,
+  streets are gray, people use varied browns, and creatures have species-specific colors. Color is
+  redundant with glyph and text; meaning is never carried by color alone. Font sizes are adjustable;
+  the map scales to its pane with device-pixel-ratio awareness.
 - **Input:** fully playable by keyboard (movement including a diagonal set, pickup, inventory,
   character, journal, craft, help, confirm/cancel). Targeting is keyboard-complete: a target cursor
   moves with the movement keys, Tab/Shift+Tab cycles visible targets, Enter confirms, and Esc cancels.
@@ -944,7 +945,8 @@ transitions, mid-quest save/load, content validation; Playwright accept and comp
 *Ships:* a persistent message below the map naming the surface the player is standing on, the town or
 cave site, any special-site role, and the stacks, counts, and qualities underfoot; a toggleable
 **Legend** overlay that lists every glyph, label, color, and count actually rendered in the current map
-viewport, including the player, NPCs, creatures, ground items, quest markers, and remembered terrain.
+viewport, including the player, NPCs, creatures, ground items with their ADOM item-symbol classes and
+names, quest markers, and remembered terrain.
 *Done when:* the site message updates on every turn and names items underfoot; the legend opens and
 closes from the map, follows the actual canvas viewport (including remembered terrain), distinguishes
 dormant rings and quest markers, closes with Escape, and the map keeps its supported 24-row viewport
