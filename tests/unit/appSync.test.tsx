@@ -370,6 +370,48 @@ describe("App save service", () => {
     expect(loadPlayerKey()).toBeNull();
   });
 
+  it("keeps accepting game input while a save request is in flight", async () => {
+    const { api } = setupServer();
+    const originalSave = api.saveGame;
+    let releaseFirst: () => void = () => undefined;
+    const firstSaveBlocked = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let saveCalls = 0;
+
+    await renderConnected(api);
+    await createRun();
+    await waitForSaved();
+
+    api.saveGame = async (id, body, idempotencyKey) => {
+      saveCalls += 1;
+
+      if (saveCalls === 1) {
+        await firstSaveBlocked;
+      }
+
+      return originalSave(id, body, idempotencyKey);
+    };
+
+    try {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      await waitFor(() => expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 1"));
+      await waitFor(() => expect(saveCalls).toBe(1));
+      expect(screen.getByTestId("sync-status")).toHaveTextContent("Saving");
+
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      await waitFor(() => expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2"));
+      expect(screen.getByTestId("sync-status")).toHaveTextContent("Saving");
+
+      releaseFirst();
+      await waitForSaved();
+      expect(screen.getByTestId("turn-label")).toHaveTextContent("Turn 2");
+    } finally {
+      releaseFirst();
+      api.saveGame = originalSave;
+    }
+  });
+
   it("pauses on a failed save, ignores movement, and retries the lease and save", async () => {
     const user = userEvent.setup();
     const { api } = setupServer();
