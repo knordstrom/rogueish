@@ -797,6 +797,12 @@ function finishItemAction(state: GameState): GameState {
   return endPlayerTurn(state);
 }
 
+function itemActionLabel(stack: ItemStack): string {
+  const name = getItemDefinition(stack.id)?.name ?? stack.id;
+  const quality = stack.quality === "plain" ? "" : `${QUALITY_NAMES[stack.quality]} `;
+  return `${quality}${name}`;
+}
+
 function actionCheck(
   state: GameState,
   ability: AbilityId,
@@ -1243,6 +1249,15 @@ export function pickupItems(state: GameState): GameState {
     return state;
   }
 
+  const turn = state.turns + 1;
+  const labels = here.map((item) => {
+    const label = itemActionLabel(item.stack);
+    return item.stack.count > 1 ? `${item.stack.count}× ${label}` : label;
+  });
+  const message =
+    here.length === 1 && here[0]!.stack.count === 1
+      ? `You pick up the ${labels[0]}.`
+      : `You pick up ${labels.join(", ")}.`;
   let inventory = state.inventory;
 
   for (const item of here) {
@@ -1258,6 +1273,11 @@ export function pickupItems(state: GameState): GameState {
         (item) => !(item.x === state.player.x && item.y === state.player.y),
       ),
     },
+    log: appendLog(state.log, {
+      turn,
+      message,
+      tone: "info",
+    }),
   };
 
   for (const item of here) {
@@ -1310,6 +1330,7 @@ export function dropInventoryItem(state: GameState, index: number): GameState {
 
   const ground = state.groundItems[state.currentArea] ?? [];
   const dropped = { ...stack, count: 1 };
+  const turn = state.turns + 1;
 
   return finishItemAction({
     ...state,
@@ -1318,6 +1339,11 @@ export function dropInventoryItem(state: GameState, index: number): GameState {
       ...state.groundItems,
       [state.currentArea]: addGroundStack(ground, state.player, dropped),
     },
+    log: appendLog(state.log, {
+      turn,
+      message: `You drop the ${itemActionLabel(stack)}.`,
+      tone: "info",
+    }),
   });
 }
 
@@ -1339,6 +1365,7 @@ export function equipInventoryItem(state: GameState, index: number): GameState {
   }
 
   const previous = state.equipment[definition.slot];
+  const turn = state.turns + 1;
   let inventory = removeOne(state.inventory, index);
 
   if (previous) {
@@ -1352,6 +1379,11 @@ export function equipInventoryItem(state: GameState, index: number): GameState {
       ...state.equipment,
       [definition.slot]: { ...stack, count: 1 },
     },
+    log: appendLog(state.log, {
+      turn,
+      message: `You equip the ${itemActionLabel(stack)}.`,
+      tone: "info",
+    }),
   });
 }
 
@@ -1728,10 +1760,17 @@ export function unequipInventorySlot(state: GameState, slot: keyof Equipment): G
     return state;
   }
 
+  const turn = state.turns + 1;
+
   return finishItemAction({
     ...state,
     inventory: addStack(state.inventory, equipped),
     equipment: { ...state.equipment, [slot]: null },
+    log: appendLog(state.log, {
+      turn,
+      message: `You unequip the ${itemActionLabel(equipped)}.`,
+      tone: "info",
+    }),
   });
 }
 

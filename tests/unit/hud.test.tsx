@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { CharacterStatus } from "../../src/components/CharacterStatus";
 import { LogPanel } from "../../src/components/LogPanel";
 import { RunEndSummary } from "../../src/components/RunEndSummary";
+import { dispatch } from "../../src/engine/commands";
 import { createGame, moveGame, restGame } from "../../src/engine/game";
 import { createRunSummary } from "../../src/engine/runSummary";
-import { makeMonster } from "./combatUtils";
+import { makeArena, makeMonster } from "./combatUtils";
 import { createDialogHarness, expectDialogFocusTrap } from "./dialogFocusHarness";
 
 function campfireState() {
@@ -127,6 +128,33 @@ describe("log and run summary", () => {
     expect(events).toHaveTextContent("You eat the Field ration.");
     expect(state.playLog).toEqual(originalPlayLog);
     expect(state.log).toEqual(originalLog);
+  });
+
+  it("shows a pickup confirmation in Events without adding it to the Play log", () => {
+    const base = makeArena({ turns: 4 });
+    const before = {
+      ...base,
+      groundItems: {
+        arena: [
+          {
+            x: base.player.x,
+            y: base.player.y,
+            stack: { id: "healing_tonic", count: 1, quality: "plain" as const },
+          },
+        ],
+      },
+    };
+    const picked = dispatch(before, { type: "pickup" });
+    const originalPlayLog = picked.playLog.map((entry) => ({ ...entry }));
+    render(<LogPanel game={picked} />);
+
+    const playLogRegion = screen.getByRole("region", { name: "Play log" });
+    const events = screen.getByRole("region", { name: "Events" });
+
+    expect(within(playLogRegion).getByText(/Pick up Healing tonic/)).toHaveTextContent("T5");
+    expect(within(events).getByText(/You pick up the Healing tonic\./)).toHaveTextContent("T5");
+    expect(playLogRegion).not.toHaveTextContent("You pick up the Healing tonic.");
+    expect(picked.playLog).toEqual(originalPlayLog);
   });
 
   it("shows all retained play actions and events up to the engine caps", () => {
