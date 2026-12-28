@@ -110,7 +110,7 @@ The sidebar tabs are:
 | **Character** | Calling; class rank, stage, and class XP; insight; class specialization; abilities with practice; all 15 skills with levels, practice, and **Tree** buttons; derived stats. |
 | **Pack** | Weight, items on the ground here, equipment, and carried items with their actions. |
 | **Journal** | Active quests with objective progress and hints, **Track**, and completed quests. |
-| **Log** | **Play log** of attempted actions that change the run, and **Events** for turn-stamped combat, XP, rest, travel, and training events. Both sections list their full retained logs, newest first. |
+| **Log** | **Play log** of attempted actions that change the run, and **Events** for turn-stamped combat, XP, rest, travel, training, and successful pickup, drop, equip, and unequip confirmations. Both sections list their full retained logs, newest first. |
 | **Craft** | Known recipes grouped by craft line, with inputs, output, station status, check, and **Craft**. |
 
 The **Legend** lists the player, people, creatures, items, remembered terrain, and quest markers that
@@ -134,9 +134,17 @@ vendor purchases, sales, or services. A failed skill check that consumes a turn 
 or no-op commands that change nothing, and interface-only actions such as looking, closing a
 dialogue or vendor, and tracking a quest, are not recorded.
 
-**Events** holds the turn-stamped combat, XP, rest, travel, and training events. The Play log is
-part of the saved run and is stored with the server save, so it survives reloads and slot switches;
-it is not a separate audit log.
+**Events** holds the turn-stamped combat, XP, rest, travel, and training events, plus confirmations
+for successful pickups, drops, equips, and unequips. These confirmations appear in **Events**, not
+the Play log, and use the item's actual name with its quality and stack count where applicable—for
+example, "You pick up the Healing tonic.", "You pick up 3× Field ration.", "You drop the Fine Field
+ration.", "You equip the Walking staff.", and "You unequip the Storm lantern."
+
+Existing use, eat, drink, invoke, perform, throw, fire, craft, buy, and sell messages remain
+unchanged and are not duplicated. Failed or no-op item actions add no confirmation. The Play log is
+unchanged: it continues to record attempted actions and, as before, is part of the saved run and
+stored with the server save, so it survives reloads and slot switches; it is not a separate audit
+log.
 
 ### Display and motion
 
@@ -307,7 +315,7 @@ figures on the map.
   attacks and defense.
 
 Movement, attacks, and most item actions take a turn and advance the clock. The **Log** tab shows your
-actions in the **Play log** and world events in **Events**.
+actions in the **Play log**, and world events and item-action confirmations in **Events**.
 
 ### Resting
 
@@ -356,7 +364,9 @@ Open the **Pack** tab to manage items; **i** opens it. **,** or **;** picks up e
 tile.
 
 **d**, **u**, and **w** open the Pack for Drop, Use, and Equip; they do not directly drop, use, or
-equip an item. **e** quick-eats the first carried food; choose a specific food in Pack.
+equip an item. **e** quick-eats the first carried food; choose a specific food in Pack. Successful
+pickup, drop, equip, and unequip actions add a confirmation to **Events**; see
+[Play log and events](#play-log-and-events).
 
 | Pack section or control | What it does |
 |---|---|
