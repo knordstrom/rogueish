@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v23, 2026-12-27
+**Status:** v24, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -1355,3 +1355,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v21 | 2026-12-27 | Record the post-I15 core-rules change merged in PR #46 (commit 8bf29d7): the time, space, and hunger rescale. It replaces the 200-turn day with a calendar clock tied to real seconds and the run seed; movement costs 10 seconds per 10-foot square at Speed 10 (1.4× diagonally, inversely Speed-scaled), other actions take 10 seconds, and a full character becomes Hungry after 3 hours, Famished 24 hours after becoming Hungry, and dies 72 hours after becoming Hungry. Advancement config version 6 and save schema 12 accompany the change, with clock migration; Section 4.7, the engine-purity text, INSTRUCTIONS, tests, and the Act 4 snapshot are updated. This is not an I16 deliverable; I16 release validation remains open. |
 | v22 | 2026-12-27 | Add the manual I16 release-validation procedure and evidence checklist in `docs/RELEASE_VALIDATION.md`: current automated evidence with references, explicit limits of automation, and fill-in sign-off tables for the four open items (full new-game-to-ending browser run; full-act timing/recipe/class-XP measurements; real-browser matrix and production deployment drill outside Chromium; final clean-CI/no-critical-bugs sign-off). Link it from the I16 checklist and README docs table. Automated validation is recorded; the four manual items remain open and I16 is not delivered. |
 | v23 | 2026-12-27 | Record the product owner's explicit waiver of the remaining I16 manual release-validation requirements and release I16 under that waiver. The four manual items in `docs/RELEASE_VALIDATION.md` were waived on 2026-12-27 and were not executed; this is an explicit product-owner decision, not evidence that those checks passed. Automated evidence, limitations, and the historical release-validation records are preserved. Future development continues. |
+| v24 | 2026-12-27 | Add post-I16 Events confirmations for successful pickup, drop, equip, and unequip actions using the real item name and stack quality/count, while preserving the existing use, eat, drink, invoke, perform, throw, fire, craft, and vendor messages without duplicates; no save-schema, migration, Play log, gameplay, RNG, inventory, or quest changes. |
