@@ -226,10 +226,11 @@ describe("display grid", () => {
     const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 1 });
 
     expect(grid[0]![1]).toEqual({
-      glyph: "!",
+      glyph: "]",
       tone: "visible",
       kind: "item",
       color: ITEM_COLOR,
+      itemId: "candle",
     });
 
     state.visible[1] = false;
@@ -239,6 +240,51 @@ describe("display grid", () => {
       tone: "remembered",
       kind: "floor",
       color: TILE_COLORS.floor,
+    });
+  });
+
+  it("draws ground items with their ADOM class glyph", () => {
+    const tiles: Tile[] = Array.from({ length: 9 }, () => "floor");
+    const visible = Array.from({ length: 9 }, () => true);
+    const remembered = Array.from({ length: 9 }, () => true);
+    const state = makeState("town", tiles, visible, remembered);
+    state.groundItems.test = [
+      { x: 1, y: 0, stack: { id: "healing_tonic", count: 1, quality: "plain" } },
+      { x: 2, y: 0, stack: { id: "field_ration", count: 1, quality: "plain" } },
+      { x: 0, y: 1, stack: { id: "iron_sword", count: 1, quality: "plain" } },
+      { x: 1, y: 1, stack: { id: "leather_armor", count: 1, quality: "plain" } },
+      { x: 2, y: 1, stack: { id: "candle", count: 1, quality: "plain" } },
+      { x: 0, y: 2, stack: { id: "hand_drum", count: 1, quality: "plain" } },
+      { x: 1, y: 2, stack: { id: "short_bow", count: 1, quality: "plain" } },
+      { x: 2, y: 2, stack: { id: "wooden_arrows", count: 1, quality: "plain" } },
+    ];
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 3, rows: 3 });
+
+    expect(grid[0]![1]!.glyph).toBe("!");
+    expect(grid[0]![2]!.glyph).toBe("%");
+    expect(grid[1]![0]!.glyph).toBe("(");
+    expect(grid[1]![1]!.glyph).toBe("[");
+    expect(grid[1]![2]!.glyph).toBe("]");
+    expect(grid[2]![0]!.glyph).toBe("{");
+    expect(grid[2]![1]!.glyph).toBe("}");
+    expect(grid[2]![2]!.glyph).toBe("/");
+  });
+
+  it("shows the last-added stack when items share a cell", () => {
+    const tiles: Tile[] = Array.from({ length: 9 }, () => "floor");
+    const visible = Array.from({ length: 9 }, () => true);
+    const remembered = Array.from({ length: 9 }, () => true);
+    const state = makeState("town", tiles, visible, remembered);
+    state.groundItems.test = [
+      { x: 1, y: 0, stack: { id: "field_ration", count: 1, quality: "plain" } },
+      { x: 1, y: 0, stack: { id: "healing_tonic", count: 1, quality: "plain" } },
+    ];
+    const grid = buildDisplayGrid(state, { x: 0, y: 0, cols: 2, rows: 1 });
+
+    expect(grid[0]![1]).toMatchObject({
+      glyph: "!",
+      kind: "item",
+      itemId: "healing_tonic",
     });
   });
 

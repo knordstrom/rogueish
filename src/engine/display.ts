@@ -1,4 +1,6 @@
 import { tileGlyph } from "./tiles";
+import { getItemDefinition } from "../content/items";
+import { itemGlyph } from "../content/itemGlyphs";
 import { getMonsterDefinition } from "../content/monsters";
 import {
   INACTIVE_PORTAL_COLOR,
@@ -21,6 +23,7 @@ export interface DisplayCell {
   kind: Tile | "player" | "item" | "monster" | "npc" | "void";
   color: string;
   marker?: "available" | "turnin";
+  itemId?: string;
 }
 
 export interface View {
@@ -34,6 +37,9 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
   const area = state.areas[state.currentArea]!;
   const ground = state.groundItems[state.currentArea] ?? [];
   const monsters = state.monsters[state.currentArea] ?? [];
+  const groundByPosition = new Map(
+    ground.map((item) => [item.y * area.map.width + item.x, item] as const),
+  );
   const grid: DisplayCell[][] = [];
 
   for (let row = 0; row < view.rows; row += 1) {
@@ -65,7 +71,7 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
         const monster = monsters.find(
           (candidate) => candidate.hp > 0 && candidate.x === x && candidate.y === y,
         );
-        const hasItem = ground.some((item) => item.x === x && item.y === y);
+        const groundItem = groundByPosition.get(index);
 
         if (monster) {
           const definition = getMonsterDefinition(monster.species);
@@ -90,8 +96,15 @@ export function buildDisplayGrid(state: GameState, view: View): DisplayCell[][] 
             color: npc.color,
             ...(marker ? { marker } : {}),
           });
-        } else if (hasItem) {
-          cells.push({ glyph: "!", tone: "visible", kind: "item", color: ITEM_COLOR });
+        } else if (groundItem) {
+          const definition = getItemDefinition(groundItem.stack.id);
+          cells.push({
+            glyph: itemGlyph(definition),
+            tone: "visible",
+            kind: "item",
+            color: ITEM_COLOR,
+            itemId: groundItem.stack.id,
+          });
         } else {
           const dormant = tile === "portal" && !state.portalActive;
           cells.push({

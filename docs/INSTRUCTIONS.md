@@ -114,8 +114,12 @@ The sidebar tabs are:
 | **Craft** | Known recipes grouped by craft line, with inputs, output, station status, check, and **Craft**. |
 
 The **Legend** lists the player, people, creatures, items, remembered terrain, and quest markers that
-are currently on screen. The **Actions** panel also carries the movement and pack hints and includes
-the shortcuts for available actions. Opening the Legend closes the Actions panel, and vice versa.
+are currently on screen. Ground items use ADOM's item-symbol classes: `?` scrolls, `!` potions, `$`
+money, `%` food, `(` hand weapons, `}` missile weapons, `/` missiles, `*` rocks, `[` protective gear,
+`'` necklaces, `]` tools, `\` wands, `=` rings, `{` instruments, `"` books, and `~` bracers. The
+legend names the specific items on screen; carried coins are shown in the status panel. The
+**Actions** panel also carries the movement and pack hints and includes the shortcuts for available
+actions. Opening the Legend closes the Actions panel, and vice versa.
 
 ### Play log and events
 

@@ -1,3 +1,4 @@
+import { getItemDefinition } from "../content/items";
 import { getMonsterDefinition } from "../content/monsters";
 import { getNpcTemplate, npcRoleName } from "../content/npcs";
 import { portalLabel, tileName } from "../content/tileNames";
@@ -85,7 +86,14 @@ export function buildScreenLegend(state: GameState, view: View): LegendEntry[] {
         const definition = getMonsterDefinition(species);
         add(`monster:${species}`, cell.glyph, definition?.name ?? species, cell.color, "monster");
       } else if (cell.kind === "item") {
-        add("item:ground", cell.glyph, "Ground item", cell.color, "item");
+        const definition = cell.itemId ? getItemDefinition(cell.itemId) : undefined;
+        add(
+          `item:${cell.itemId ?? "unknown"}`,
+          cell.glyph,
+          definition?.name ?? "Ground item",
+          cell.color,
+          "item",
+        );
       } else if (cell.kind !== "void") {
         const tile = cell.kind as Tile;
         const label =
