@@ -1,47 +1,51 @@
 # I16 release validation
 
-**Status: OPEN — manual validation required.** I16 feature work is in `main`, but I16 is not
-delivered. The four sign-off items in this document remain open. Automated validation is recorded
-below; the remaining evidence requires a human. The release gate is the
-[I16 release validation checklist](PLAN.md#i16-release-validation-checklist); this document does not
-change it and does not mark any item complete.
+**Status: WAIVED — I16 released under explicit product-owner waiver.** The product owner waived the
+four remaining manual release-validation items on 2026-12-27 and directed merge and deploy. Those
+items were not executed; their sign-off tables remain empty. Automated evidence is recorded below.
+The historical release gate is the [I16 release validation checklist](PLAN.md#i16-release-validation-checklist);
+this document remains a procedure for future use and does not claim the waived checks passed.
+
+Waiver: explicit product-owner decision, 2026-12-27.
 
 Release candidate SHA: ____________________
 
 Manual validation owner: ____________________
 
-## Open sign-off items
+## Waived sign-off items
 
-Every box in this document is intentionally unchecked.
+The four manual items were waived by the product owner on 2026-12-27 and were not executed; they are
+left unchecked and marked WAIVED, not passed. The sign-off tables remain empty.
 
-- [ ] Item 1: Full new-game-to-ending browser run
-- [ ] Item 2: Full-act timing, natural recipe-tier progression, and class-XP measurements
-- [ ] Item 3: Manual browser matrix and production deployment drill outside Chromium
-- [ ] Item 4: Final clean-CI and no-critical-bugs sign-off
+- [ ] Item 1: Full new-game-to-ending browser run — **WAIVED by the product owner on 2026-12-27; not executed.**
+- [ ] Item 2: Full-act timing, natural recipe-tier progression, and class-XP measurements — **WAIVED by the product owner on 2026-12-27; not executed.**
+- [ ] Item 3: Manual browser matrix and production deployment drill outside Chromium — **WAIVED by the product owner on 2026-12-27; not executed.**
+- [ ] Item 4: Final clean-CI and no-critical-bugs sign-off — **WAIVED by the product owner on 2026-12-27; not executed.**
 
-Record the release SHA on every result. Any commit after a sign-off makes that evidence stale; rerun
-the affected items and Item 4 on the new SHA. Record evidence as durable links (CI run,
-screenshots/recordings, command output, logs) and keep it with the sign-off.
+This document remains a procedure for future validation. Any future execution records the release
+SHA on every result; a commit after a sign-off makes that evidence stale and requires the affected
+items and Item 4 to be rerun. Keep evidence as durable links (CI run, screenshots/recordings, command
+output, logs).
 
 ## Automated evidence summary
 
 This section records the automated evidence that exists; it is not a sign-off for the four items.
 The plan's revision rows v17–v20 record the automated cross-browser, contrast, performance, and
-frame/lease work; v21 records the post-I15 time/space/hunger rescale. The current rules for
-measurement are in [PLAN.md](PLAN.md) Section 4.7.
+frame/lease work; v21 records the post-I15 time/space/hunger rescale; v23 records the product-owner
+waiver. The current rules for measurement are in [PLAN.md](PLAN.md) Section 4.7.
 
-| Evidence area | What is automated | Exact references | Limit / reason an item is still manual |
+| Evidence area | What is automated | Exact references | Limit / related manual item (waived; not executed) |
 |---|---|---|---|
-| CI, unit, server, coverage, build, e2e | CI runs the loop-preset tests and the web job: lint, format check, typecheck, unit tests with coverage for client/shared/server, and `pnpm test:e2e` (which runs `pnpm build:all` then Playwright). Coverage thresholds are 85.01 for branches, functions, lines, and statements. | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); [`package.json`](../package.json); [`vitest.config.ts`](../vitest.config.ts); [`shared/vitest.config.ts`](../shared/vitest.config.ts); [`server/vitest.config.ts`](../server/vitest.config.ts) | A final clean-CI run at the release SHA and its sign-off are Item 4. CI does not replace the manual items. |
+| CI, unit, server, coverage, build, e2e | CI runs the loop-preset tests and the web job: lint, format check, typecheck, unit tests with coverage for client/shared/server, and `pnpm test:e2e` (which runs `pnpm build:all` then Playwright). Coverage thresholds are 85.01 for branches, functions, lines, and statements. | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); [`package.json`](../package.json); [`vitest.config.ts`](../vitest.config.ts); [`shared/vitest.config.ts`](../shared/vitest.config.ts); [`server/vitest.config.ts`](../server/vitest.config.ts) | The final clean-CI run at the release SHA and its sign-off were Item 4, waived by the product owner on 2026-12-27 and not executed. CI does not replace the manual items. |
 | Chromium full browser suite | Full Playwright e2e suite at 1024×768 and 1440×900. | [`playwright.config.ts`](../playwright.config.ts) projects `1024x768` and `1440x900`; [`tests/e2e/`](../tests/e2e/) | Chromium only; does not prove real Safari, Firefox, Windows browsers, or a full natural run. |
-| Firefox/WebKit release smoke | Focused release smoke at 1024×768 and 1440×900: load/no overflow, seeded new game, keyboard movement, Help/Display/Admin dialogs, save/reload, and an Act 4 Bind ending with the run-end summary from the prepared [`act4-snapshot.json`](../tests/e2e/act4-snapshot.json). | [`playwright.config.ts`](../playwright.config.ts) (`testMatch: releaseSmoke`); [`tests/e2e/releaseSmoke.spec.ts`](../tests/e2e/releaseSmoke.spec.ts) | Focused smoke only, not the full suite or real browsers. It uses the keyboard dialog path because WebKit does not focus a button on a pointer click, so pointer-opened focus return is manual. The full natural run is Item 1. |
-| Cross-browser matrix limitation | Automated cross-browser coverage is the above focused release smoke in Firefox/WebKit engines; Chromium keeps the full e2e suite. | `docs/PLAN.md` I16 checklist; [`playwright.config.ts`](../playwright.config.ts); [`tests/e2e/releaseSmoke.spec.ts`](../tests/e2e/releaseSmoke.spec.ts) | Real Safari on macOS/iOS, Windows browsers, pointer-opened dialog focus return, and the production deployment drill outside Chromium remain manual in Item 3. |
+| Firefox/WebKit release smoke | Focused release smoke at 1024×768 and 1440×900: load/no overflow, seeded new game, keyboard movement, Help/Display/Admin dialogs, save/reload, and an Act 4 Bind ending with the run-end summary from the prepared [`act4-snapshot.json`](../tests/e2e/act4-snapshot.json). | [`playwright.config.ts`](../playwright.config.ts) (`testMatch: releaseSmoke`); [`tests/e2e/releaseSmoke.spec.ts`](../tests/e2e/releaseSmoke.spec.ts) | Focused smoke only, not the full suite or real browsers. It uses the keyboard dialog path because WebKit does not focus a button on a pointer click, so pointer-opened focus return was manual. The full natural run was Item 1; those manual checks were waived by the product owner on 2026-12-27 and not executed. |
+| Cross-browser matrix limitation | Automated cross-browser coverage is the above focused release smoke in Firefox/WebKit engines; Chromium keeps the full e2e suite. | `docs/PLAN.md` I16 checklist; [`playwright.config.ts`](../playwright.config.ts); [`tests/e2e/releaseSmoke.spec.ts`](../tests/e2e/releaseSmoke.spec.ts) | Real Safari on macOS/iOS, Windows browsers, pointer-opened dialog focus return, and the production deployment drill outside Chromium were manual Item 3 checks; waived by the product owner on 2026-12-27 and not executed. |
 | UI contrast audit | Computed-style audit at 1024×768 and 1440×900 plus static token and text-entry-boundary tests. | [`ACCESSIBILITY.md`](ACCESSIBILITY.md); [`tests/e2e/contrastAudit.spec.ts`](../tests/e2e/contrastAudit.spec.ts); [`tests/e2e/contrastAudit.ts`](../tests/e2e/contrastAudit.ts); [`tests/unit/uiContrast.test.ts`](../tests/unit/uiContrast.test.ts); [`tests/helpers/contrast.ts`](../tests/helpers/contrast.ts) | Chromium only; map overlays are approximated; canvas and native browser chrome are not sampled; hover states are not exhaustively audited; box-shadow-only focus is not measured; text-size preferences are not re-scanned. See the limits in [`ACCESSIBILITY.md`](ACCESSIBILITY.md). |
 | Performance budgets, frame/input, lease handling | Generation, typical action, first-load, save/slot-list, and in-flight-input budgets; Chromium frame/redraw/camera measurements; deferred-promise heartbeat and lease-conflict tests. | [`PERFORMANCE.md`](PERFORMANCE.md); [`tests/unit/performanceBudgets.test.ts`](../tests/unit/performanceBudgets.test.ts); [`tests/unit/performanceBudgets.ts`](../tests/unit/performanceBudgets.ts); [`tests/unit/cave.test.ts`](../tests/unit/cave.test.ts); [`tests/e2e/performance.spec.ts`](../tests/e2e/performance.spec.ts); [`tests/e2e/frameBudget.ts`](../tests/e2e/frameBudget.ts); [`tests/unit/remoteSave.test.ts`](../tests/unit/remoteSave.test.ts); [`server/test/performance.test.ts`](../server/test/performance.test.ts) | Full-act human elapsed time, natural recipe-tier progression, and full-act class-XP are not measured. CI asserts generous ceilings; the one-frame target is a local measurement. Frame tests are Chromium-only, and production network/TLS timings are not covered. |
-| Persistence, backup, restore, deletion | Production restart/restore drill and production HTTPS browser drill with player recovery, backup, delete, refusal, restore, and restart. | [`DEPLOYMENT.md`](DEPLOYMENT.md); [`scripts/restore-drill.mjs`](../scripts/restore-drill.mjs); `pnpm drill:restore` in [`package.json`](../package.json); [`tests/e2e/deploymentDrill.spec.ts`](../tests/e2e/deploymentDrill.spec.ts); [`server/test/backup.test.ts`](../server/test/backup.test.ts) | The browser deployment drill is Chromium at both release viewports; the drill outside Chromium remains Item 3. |
-| Security | Production security configuration, TLS, trusted origins, cookies, rate limits, headers, proxy trust, and fail-closed deployment combinations. | [`SECURITY.md`](SECURITY.md); [`DEPLOYMENT.md`](DEPLOYMENT.md); [`server/test/security.test.ts`](../server/test/security.test.ts); [`server/test/tls.test.ts`](../server/test/tls.test.ts); [`server/test/config.test.ts`](../server/test/config.test.ts); [`server/test/static.test.ts`](../server/test/static.test.ts) | Automated tests do not replace a real production deployment check in the manual matrix. |
-| Migration versions | Current save schema **12** and advancement config version **6**. Client migrations include the I16→calendar clock conversion; server tests cover schema migrations and migration-aware backups. | [`shared/src/save.ts`](../shared/src/save.ts); [`config/advancement.json`](../config/advancement.json); [`src/content/advancement.ts`](../src/content/advancement.ts); [`src/platform/saveFormat.ts`](../src/platform/saveFormat.ts); [`tests/unit/saveFormat.test.ts`](../tests/unit/saveFormat.test.ts); [`server/test/saveService.test.ts`](../server/test/saveService.test.ts); [`server/test/backup.test.ts`](../server/test/backup.test.ts) | Automated migration tests are recorded; final clean CI and the real deployment drill remain open. |
-| Post-I15 atoms | Four merged player-experience atoms; see the table below. | See below | Merged features are not a substitute for the four manual sign-offs. |
+| Persistence, backup, restore, deletion | Production restart/restore drill and production HTTPS browser drill with player recovery, backup, delete, refusal, restore, and restart. | [`DEPLOYMENT.md`](DEPLOYMENT.md); [`scripts/restore-drill.mjs`](../scripts/restore-drill.mjs); `pnpm drill:restore` in [`package.json`](../package.json); [`tests/e2e/deploymentDrill.spec.ts`](../tests/e2e/deploymentDrill.spec.ts); [`server/test/backup.test.ts`](../server/test/backup.test.ts) | The browser deployment drill is Chromium at both release viewports; the drill outside Chromium was Item 3, waived by the product owner on 2026-12-27 and not executed. |
+| Security | Production security configuration, TLS, trusted origins, cookies, rate limits, headers, proxy trust, and fail-closed deployment combinations. | [`SECURITY.md`](SECURITY.md); [`DEPLOYMENT.md`](DEPLOYMENT.md); [`server/test/security.test.ts`](../server/test/security.test.ts); [`server/test/tls.test.ts`](../server/test/tls.test.ts); [`server/test/config.test.ts`](../server/test/config.test.ts); [`server/test/static.test.ts`](../server/test/static.test.ts) | Automated tests do not replace a real production deployment check; the manual matrix check was waived by the product owner on 2026-12-27 and not executed. |
+| Migration versions | Current save schema **12** and advancement config version **6**. Client migrations include the I16→calendar clock conversion; server tests cover schema migrations and migration-aware backups. | [`shared/src/save.ts`](../shared/src/save.ts); [`config/advancement.json`](../config/advancement.json); [`src/content/advancement.ts`](../src/content/advancement.ts); [`src/platform/saveFormat.ts`](../src/platform/saveFormat.ts); [`tests/unit/saveFormat.test.ts`](../tests/unit/saveFormat.test.ts); [`server/test/saveService.test.ts`](../server/test/saveService.test.ts); [`server/test/backup.test.ts`](../server/test/backup.test.ts) | Automated migration tests are recorded; the final clean-CI and real-deployment-drill checks were waived by the product owner on 2026-12-27 and were not executed. |
+| Post-I15 atoms | Four merged player-experience atoms; see the table below. | See below | Merged features are not a substitute for the four manual items (waived, not executed). |
 
 ### Post-I15 atoms in `main`
 
@@ -61,7 +65,8 @@ those current rules. It is not one of the four post-I15 atoms.
 
 - Chromium runs the full e2e suite; Firefox and WebKit run only the focused release smoke. Real
   Safari on macOS/iOS, Windows browsers, pointer-opened dialog focus return, and the production
-  deployment drill outside Chromium are manual.
+  deployment drill outside Chromium were manual checks in Item 3; waived by the product owner on
+  2026-12-27 and not executed.
 - The contrast and frame/redraw audits are Chromium-only and carry the limitations recorded in
   [`ACCESSIBILITY.md`](ACCESSIBILITY.md) and [`PERFORMANCE.md`](PERFORMANCE.md).
 - The per-calling critical-path regression in [`tests/unit/criticalPath.test.ts`](../tests/unit/criticalPath.test.ts)
@@ -71,12 +76,13 @@ those current rules. It is not one of the four post-I15 atoms.
   unmeasured by the automated suites; see [`BALANCE.md`](BALANCE.md), [`PLAYTESTS.md`](PLAYTESTS.md),
   and [`PERFORMANCE.md`](PERFORMANCE.md). Section 8.1 targets are tuning goals; the Section 8.2
   content floor is the gate.
-- A final clean-CI run at the release SHA and the no-critical-bugs decision require human sign-off
-  in Item 4. This document does not mark I16 delivered.
+- The final clean-CI run at the release SHA and the no-critical-bugs decision were Item 4 checks;
+  the product owner waived them on 2026-12-27 and they were not executed. This document records the
+  product-owner waiver; it does not claim those manual checks were executed.
 
 ## Item 1: Full new-game-to-ending browser run
 
-**Status: OPEN.**
+**Status: WAIVED — waived by the product owner on 2026-12-27; not executed.**
 
 ### Setup
 
@@ -129,7 +135,7 @@ Act 4 Bind ending in Chromium, Firefox, and WebKit engines. Neither is a natural
 
 ## Item 2: Full-act timing, natural recipe-tier progression, and class-XP measurements
 
-**Status: OPEN.**
+**Status: WAIVED — waived by the product owner on 2026-12-27; not executed.**
 
 The Section 8.1 targets are tuning goals, not the Section 8.2 content-floor gate. Record observed
 values honestly; do not tune content or config during the measured run, and do not reclassify a miss
@@ -210,7 +216,7 @@ regression grants progression and clears hostiles. No automated evidence replace
 
 ## Item 3: Manual browser matrix and production deployment drill outside Chromium
 
-**Status: OPEN.**
+**Status: WAIVED — waived by the product owner on 2026-12-27; not executed.**
 
 ### Setup
 
@@ -283,7 +289,7 @@ item.
 
 ## Item 4: Final clean-CI and no-critical-bugs sign-off
 
-**Status: OPEN.**
+**Status: WAIVED — waived by the product owner on 2026-12-27; not executed.**
 
 ### Setup
 
@@ -304,11 +310,11 @@ item.
 - The final CI run on the recorded release SHA is green for both jobs and every required gate,
   including lint, format check, typecheck, coverage, build, and e2e/browser smoke.
 - No open critical/blocker bug remains. Non-critical findings are recorded and dispositioned.
-- Items 1–3 are signed; all four open items in this document and the PLAN I16 checklist are complete.
+- Items 1–3 are signed; all four items in this document and the PLAN I16 checklist are signed.
 - No commit or config change has landed after the CI run. If one did, rerun the affected manual items
   and the final CI on the new SHA.
 - The release owner/reviewer signs the decision. This sign-off records validation evidence only; it
-  does not by itself change I16 to delivered.
+  does not by itself change the plan status.
 
 ### Fill-in sign-off
 

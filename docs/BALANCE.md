@@ -10,8 +10,13 @@ config/content tuning has not started.** The required new-game-to-ending story p
 every calling and both endings by the per-calling critical-path regression; its setup grants
 skills, abilities, and inventory and clears hostiles for navigation, while movement, quests,
 dialogue, and crafts run through the engine. Full-act act-time, natural recipe-tier progression, and
-class-XP measurements remain deferred to I16 release validation. The companion playtest guide is
+class-XP measurements were not performed in I15; their I16 release-validation checks were waived by
+the product owner on 2026-12-27 and were not executed. The companion playtest guide is
 [PLAYTESTS.md](PLAYTESTS.md).
+
+**Historical I16 waiver note (2026-12-27):** the I16 release-validation measurements referenced in
+this report were waived by the product owner and were not executed. The I15 record that they were not
+measured remains historical. See [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md).
 
 ## Scope
 
@@ -51,7 +56,8 @@ favored actions, or full-act survival. The per-calling critical-path regression 
 calling and both endings using real movement, quests, dialogue, and crafts. Its setup grants
 skills, abilities, and inventory and clears hostiles for navigation. It is not an act-timing,
 natural recipe-progression, or full-act class-XP measurement; I15 has no full-act timing or human
-playtest measurement, so those verifications are deferred to I16 release validation. A full-act
+playtest measurement, and those verifications were deferred to I16 release validation; the product
+owner waived those checks on 2026-12-27 and they were not executed. A full-act
 progression/attrition bot is the main follow-up.
 
 ## Run-shape targets versus this build
@@ -241,8 +247,9 @@ route is favored crafting, social, and field actions, which this bot does not ru
 
 - **Act 1–3 bands stand as tuning goals, not verified outcomes.** The action lower bounds (about
   74–107 actions to Adept, 490–705 to Master from Novice stage 1) are plausible for focused
-  favored-action play across the opening three acts, but a full-act progression bot is still needed
-  to measure them during I16 release validation. The current bot only proves that combat alone is
+  favored-action play across the opening three acts, but a full-act progression bot would be needed
+  to measure them; the I16 release-validation checks were waived by the product owner on 2026-12-27
+  and were not executed. The current bot only proves that combat alone is
   far short.
 - **Act 4's required target is Master, not Grandmaster.** A 45–75 minute act cannot contain the
   2,635–3,784 combined favored actions the Master → Grandmaster segment needs. Section 8.1 now says
@@ -321,14 +328,16 @@ the scout on a connectivity-safe tile; `tests/unit/npcs.test.ts` now covers real
 encounters, and the per-calling new-game-to-ending critical path all pass. The critical path grants
 skills, abilities, and inventory in setup and clears hostiles for navigation; movement, quests,
 dialogue, and crafts run through the engine, and both endings are exercised. Full-act act-time,
-natural recipe-tier progression, and class-XP measurements remain deferred to I16 release
-validation. The bot still omits ambient NPCs from combat encounters to keep each run focused, not to
+natural recipe-tier progression, and class-XP measurements were deferred to I16 release validation;
+the product owner waived those checks on 2026-12-27 and they were not executed. The bot still omits
+ambient NPCs from combat encounters to keep each run focused, not to
 hide a blocker.
 
 ## Recommended order of follow-up
 
 The encounter-bot baseline is complete for I15. Full-act measurements, including act time, natural
-recipe-tier progression, and class XP, are deferred to I16 release validation.
+recipe-tier progression, and class XP, were deferred to I16 release validation; the product owner
+waived those checks on 2026-12-27 and they were not executed.
 
 1. Add a full-act favored-action bot (crafting, social, field) and measure class XP per act; verify
    the Act 2–3 bands and the Act 4 Master floor before any further class tuning.

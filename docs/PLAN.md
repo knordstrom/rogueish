@@ -1,7 +1,7 @@
 # Development plan
 
 **Working title:** The Backyard Below
-**Status:** v22, 2026-12-27
+**Status:** v23, 2026-12-27
 **Scope:** first release of `rogueish`, a browser roguelike with server-backed saves
 
 This is the plan we build against. It starts with the smallest playable slice and layers complexity in
@@ -686,7 +686,8 @@ measurements during I15–I16. Automated coverage for the measurable items, incl
 frame/redraw/camera measurements and lease heartbeat/conflict input tests, the CI ceilings, and the
 recorded local measurements are in [PERFORMANCE.md](PERFORMANCE.md). The 60 fps target is a local
 measurement; CI asserts generous ceilings. Full-act timing, natural recipe-tier progression, and
-class-XP measurements remain open for I16 release validation.
+class-XP measurements were not measured by the automated budgets; their I16 release-validation
+checks were waived by the product owner on 2026-12-27 and were not executed.
 
 ### 6.8 Security and privacy
 
@@ -1081,7 +1082,8 @@ path as a regression for every calling, both endings; the playtest guide and bal
 baseline, playtest guide, and balance report are in place; the Act 4 class target revision is
 recorded with its evidence; no calling is blocked on the critical path; no critical dead ends remain.
 Act time, natural recipe-tier progression, and full-act class-XP targets are not claimed measured in
-I15 and are verified during I16 release validation.
+I15; the product owner waived their I16 release-validation verification on 2026-12-27 and it was not
+executed.
 *Evidence:* per-calling critical-path regression, per-calling bot reports, playtest notes, balance
 table against the targets.
 
@@ -1116,11 +1118,12 @@ combat-ability increments. Both casual cohorts run the first seed of each act (4
   NPCs only to keep encounters focused.
 - **Not claimed measured:** Act elapsed time, natural recipe-tier progression, full-act class-XP
   targets, healing attrition, and the economy. I15 has no full-act timing or human playtest
-  measurement, so verification of those run-shape targets moves to I16 release validation. The
+  measurement, so the I16 release-validation verification of those run-shape targets was waived by the
+  product owner on 2026-12-27 and was not executed. The
   encounter bot remains a combat encounter harness, not a full-act playtest, and the critical path
   grants skills/abilities/inventory and clears hostiles.
 
-**I16 — Accessibility, polish, release. Feature work delivered; release validation remains open.**
+**I16 — Accessibility, polish, release. Delivered and released under explicit product-owner waiver; the remaining manual release validation was not executed.**
 *Ships:* accessibility (keyboard-only, focus, contrast, text size, non-color cues, reduced motion,
 accessible dialogs); onboarding, help, controls, seed entry; desktop browser matrix; performance;
 client, save-schema, and server database migrations; the client and server deployed on one HTTPS
@@ -1143,17 +1146,20 @@ clock; Speed-scaled 10-second movement; 10-second actions; revised hunger timing
 config version 6; save schema 12; clock migration; Section 4.7). Automated performance budgets for
 the measurable Section 6.7 items, including browser frame/redraw/camera and lease heartbeat/conflict
 input coverage, with CI ceilings and recorded local measurements, are in
-[PERFORMANCE.md](PERFORMANCE.md); full-act timing, natural recipe-tier progression, full-act
-class-XP, the full browser run, the cross-browser/manual matrix, and final sign-off are still open.
-I16 is not delivered; release validation remains open.
+[PERFORMANCE.md](PERFORMANCE.md). The full-act timing, natural recipe-tier progression, full-act
+class-XP, full browser run, cross-browser/manual matrix, and final sign-off checks were waived by the
+product owner on 2026-12-27 and were not executed. I16 is delivered and released under that explicit
+waiver; future development continues.
 
 #### I16 release validation checklist
 
-Manual procedures and sign-off tables for the open items are in
-[RELEASE_VALIDATION.md](RELEASE_VALIDATION.md). The four open items below remain unchecked until
-signed; the automated evidence items below are already recorded.
+Manual procedures and sign-off tables for the four waived items are in
+[RELEASE_VALIDATION.md](RELEASE_VALIDATION.md). The product owner waived those items on 2026-12-27;
+they were not executed. They are left unchecked and marked WAIVED, not passed. The automated evidence items below remain
+recorded.
 
 - [ ] Full new-game-to-ending browser run. Evidence: final e2e suite against the deployed server.
+  **WAIVED by the product owner on 2026-12-27; not executed.**
 - [x] Automated performance budgets for the measurable Section 6.7 items: large town and cave
   generation, typical engine action resolution, first load from the local build, server save
   acknowledgement, slot list load, and client input while a save is in flight. Evidence:
@@ -1172,14 +1178,16 @@ signed; the automated evidence items below are already recorded.
   lease-conflict race that cleared the pause on a late save response was fixed test-first.
 - [ ] Full-act timing, natural recipe-tier progression, and full-act class-XP measurements.
   Evidence: Section 6.7 measurements, bot soak, playtests, and recorded values against Section 8.1.
+  **WAIVED by the product owner on 2026-12-27; not executed.**
 - [ ] Cross-browser and manual matrix. Automated coverage: Chromium runs the full e2e suite at
   1024×768 and 1440×900; Firefox and WebKit run `tests/e2e/releaseSmoke.spec.ts` at 1024×768 and
   1440×900. The release smoke covers app load without horizontal overflow, seeded new-game creation,
   keyboard movement, Help/Display/Admin dialogs, a save/reload round trip, and the Act 4 Bind ending
-  with the run-end summary. Remaining manual checks: real Safari on macOS and iOS (including
+  with the run-end summary. The manual checks not covered by automation were: real Safari on macOS and iOS (including
   pointer-opened dialog focus return, because WebKit does not focus a button on a pointer click, so
   the automated smoke exercises the keyboard path), Windows browsers, and the production deployment
   drill outside Chromium. Evidence: Playwright release-smoke matrix; manual browser matrix.
+  **WAIVED by the product owner on 2026-12-27; not executed.**
 - [x] UI contrast audit. Evidence: [ACCESSIBILITY.md](ACCESSIBILITY.md) records scope, method,
   thresholds, results, and limitations; `tests/e2e/contrastAudit.spec.ts` audits the rendered UI at
   1024×768 and 1440×900 with positive probe/selector coverage and self-tests, and
@@ -1188,6 +1196,7 @@ signed; the automated evidence items below are already recorded.
   and resting text-input borders without changing thresholds. State borders are checked per side
   against a resting baseline; map-overlay approximation limits remain documented.
 - [ ] Final clean CI and no-critical-bugs sign-off. Evidence: final CI.
+  **WAIVED by the product owner on 2026-12-27; not executed.**
 
 ## 8. v1 targets and content floor
 
@@ -1217,7 +1226,8 @@ ability); the Master→Grandmaster segment alone needs 2,635–3,784. A 45–75 
 that segment, so Act 4 targets Master and Grandmaster is a long-tail goal. The Act 1–3 bands stand
 as tuning goals. Act elapsed time, natural recipe-tier progression, and full-act class XP from
 favored crafting/social actions are not claimed measured in I15: I15 has no full-act timing or
-human playtest measurement. Their verification moves to I16 release validation. These are tuning
+human playtest measurement. Their I16 release-validation verification was waived by the product owner
+on 2026-12-27 and was not executed. These are tuning
 goals; the content floor below is the gate.
 
 ### 8.2 Content floor
@@ -1316,7 +1326,7 @@ identification, more callings and skills, companions, and meta-progression.
 - Plan revisions are reviewed changes. If an iteration discovers that order, scope, or a design rule
   must change, the change is made in this document in the same pull request as the work that requires
   it, so the plan and the code never disagree for long.
-- **I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered; I16 feature work is in `main`, and I16 release validation remains open (see the [I16 release validation checklist](#i16-release-validation-checklist)).
+- **I0 — Foundation** through **I16 — Accessibility, polish, release** are delivered; the product owner waived I16's remaining manual release-validation checks on 2026-12-27 (they were not executed), and further development continues. See the [I16 release validation checklist](#i16-release-validation-checklist) and [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md).
 
 ## 10. Revision history
 
@@ -1344,3 +1354,4 @@ identification, more callings and skills, companions, and meta-progression.
 | v20 | 2026-12-27 | Complete the remaining automated Section 6.7 frame and input budgets: measure rAF cadence, canvas redraw work, eased camera movement on the large town, and trusted input-to-paint in Chromium at both release viewports using generous CI ceilings with tighter local measurements; add deferred-promise controller tests for pending lease heartbeats and lease conflicts. Fix a controller race where a late successful save cleared a lease-conflict pause, reopening input without a confirmed lease. I16 remains open for full-act timing, natural recipe-tier progression, full-act class-XP, the full browser run, the cross-browser/manual matrix, and final sign-off. |
 | v21 | 2026-12-27 | Record the post-I15 core-rules change merged in PR #46 (commit 8bf29d7): the time, space, and hunger rescale. It replaces the 200-turn day with a calendar clock tied to real seconds and the run seed; movement costs 10 seconds per 10-foot square at Speed 10 (1.4× diagonally, inversely Speed-scaled), other actions take 10 seconds, and a full character becomes Hungry after 3 hours, Famished 24 hours after becoming Hungry, and dies 72 hours after becoming Hungry. Advancement config version 6 and save schema 12 accompany the change, with clock migration; Section 4.7, the engine-purity text, INSTRUCTIONS, tests, and the Act 4 snapshot are updated. This is not an I16 deliverable; I16 release validation remains open. |
 | v22 | 2026-12-27 | Add the manual I16 release-validation procedure and evidence checklist in `docs/RELEASE_VALIDATION.md`: current automated evidence with references, explicit limits of automation, and fill-in sign-off tables for the four open items (full new-game-to-ending browser run; full-act timing/recipe/class-XP measurements; real-browser matrix and production deployment drill outside Chromium; final clean-CI/no-critical-bugs sign-off). Link it from the I16 checklist and README docs table. Automated validation is recorded; the four manual items remain open and I16 is not delivered. |
+| v23 | 2026-12-27 | Record the product owner's explicit waiver of the remaining I16 manual release-validation requirements and release I16 under that waiver. The four manual items in `docs/RELEASE_VALIDATION.md` were waived on 2026-12-27 and were not executed; this is an explicit product-owner decision, not evidence that those checks passed. Automated evidence, limitations, and the historical release-validation records are preserved. Future development continues. |

@@ -3,11 +3,12 @@
 Status: automated budgets for the measurable Section 6.7 items are covered, including browser
 frame/redraw/camera measurements and lease heartbeat/conflict input tests. The strict one-frame
 (60 fps) target is a local measurement, not a CI assertion; the browser test asserts generous CI
-ceilings and records the tighter local measurements below. The overall I16 release-validation
-checklist remains open for full-act timing, natural recipe-tier progression, full-act class-XP
-measurements, the full browser run, the cross-browser/manual matrix, and final sign-off, which
-require bot soak and human playtests and are **not** measured here. See the
-[I16 release validation checklist](PLAN.md#i16-release-validation-checklist).
+ceilings and records the tighter local measurements below. The I16 manual release-validation items
+for full-act timing, natural recipe-tier progression, full-act class-XP measurements, the full
+browser run, the cross-browser/manual matrix, and final sign-off were waived by the product owner on
+2026-12-27 and were not executed. Those checks require bot soak and human playtests and are **not**
+measured here. See the historical [I16 release validation checklist](PLAN.md#i16-release-validation-checklist)
+and the [waiver record](RELEASE_VALIDATION.md).
 
 The Section 6.7 targets and the CI ceilings are different numbers. The tests assert the generous
 CI ceilings; the tighter Section 6.7 targets are local targets and are recorded below as measured
@@ -117,7 +118,8 @@ assertions use generous ceilings and medians/p95 rather than tight single-sample
 - **Natural recipe-tier progression.** No playtest measured how naturally recipe tiers are reached
   during a full act.
 - **Full-act class-XP.** No full-act class-XP measurement was taken; the Section 8.1 class targets
-  remain tuning goals verified by later validation.
+  remain unverified tuning goals. The I16 release-validation checks were waived by the product owner
+  on 2026-12-27 and were not executed.
 - **Any target requiring a human playtest.** Feel, pacing, encounter difficulty, tutorial length,
   economy, and act length are not measured by these tests.
 - **Strict 60 fps enforcement in headless CI.** The browser test asserts generous CI ceilings and

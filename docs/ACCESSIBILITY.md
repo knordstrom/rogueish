@@ -2,10 +2,12 @@
 
 ## UI contrast audit (I16)
 
-Status: complete for the automated Chromium audit at 1024×768 and 1440×900. The overall I16
-release-validation checklist remains open; manual Safari/iOS and Windows checks, the final
-new-game-to-ending browser run, performance measurements, and the final sign-off are still
-tracked in [`docs/PLAN.md`](PLAN.md#i16-release-validation-checklist).
+Status: complete for the automated Chromium audit at 1024×768 and 1440×900. The remaining manual I16
+release-validation checks (manual Safari/iOS and Windows checks, the final new-game-to-ending browser
+run, performance measurements, and final sign-off) were waived by the product owner on 2026-12-27 and
+were not executed. The audit limitations below remain. See the historical
+[I16 release validation checklist](PLAN.md#i16-release-validation-checklist) and the
+[waiver record](RELEASE_VALIDATION.md).
 
 ### Scope
 
@@ -127,7 +129,8 @@ and text-entry boundaries met their thresholds before the fixes. The thresholds 
 
 - **Chromium automation only.** The audit runs in the two Chromium viewport projects. Firefox and
   WebKit run only the focused release smoke; real Safari on macOS and iOS, Windows browsers, and
-  the production deployment drill remain in the manual I16 matrix. Contrast ratios from the same
+  the production deployment drill were in the manual I16 matrix; the product owner waived those
+  checks on 2026-12-27 and they were not executed. Contrast ratios from the same
   CSS values should be engine-independent, but the computed-style checks were not run in those
   engines.
 - **Map overlays are approximated.** Legend and action panels, and the map-overlay controls' focus

@@ -16,7 +16,7 @@ combat, crafting, quests, and saves.
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Self-hosted production deployment: one-origin client and API serving, HTTPS, database backup and restore, and the restart/restore drill. |
 | [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) | The UI contrast audit: scope, computed-style method, thresholds, results, fixes, and the limits of the automated checks. |
 | [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) | Automated performance budgets: CI ceilings, local measurements, methodology, limitations, and the targets that remain unmeasured. |
-| [`docs/RELEASE_VALIDATION.md`](docs/RELEASE_VALIDATION.md) | Manual I16 release validation: current automated evidence, limits of automation, and fill-in procedures and sign-off tables for the four open human checks. |
+| [`docs/RELEASE_VALIDATION.md`](docs/RELEASE_VALIDATION.md) | Manual I16 release-validation procedure and waiver record: automated evidence, limits of automation, and fill-in sign-off tables for the four manual checks waived by the product owner. |
 | [`AGENTS.md`](AGENTS.md) | The standing instructions for all work, which take precedence over conflicting process prose: documentation as code, test-driven bug fixes, tests for "should" and "must" conditions, atomic pull requests, every request implying a pull request and merge, isolation of work in its own pull request, domain specialists, automatic plan continuation, and merge authority. |
 | [`loop-preset/`](loop-preset/README.md) | The engineering team and process as a DeepSeek Harness bundle: seven Claude-style agent files (lead, planner, database, backend, frontend, committer, reviewer) plus the loader that imports them as agent presets. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the loop-preset tests and the workspace checks (lint, format, typecheck, coverage, build, browser smoke) on every pull request. |
@@ -172,10 +172,9 @@ node --test loop-preset/test/*.test.mjs
 
 ## Status
 
-**I0 — Foundation** through **I15 — Bots, playtests, and balance** are delivered. I16 feature work
-is in `main`, and I16 release validation remains open. A post-I15 core-rules change (not an I16
-deliverable) is also in `main`: the time, space, and hunger rescale merged in PR #46. See the
-[I16 release validation checklist](docs/PLAN.md#i16-release-validation-checklist). Automated
-Section 6.7 performance budgets and their recorded local measurements are in
-[PERFORMANCE.md](docs/PERFORMANCE.md); full-act timing, natural recipe-tier progression, and
-full-act class-XP measurements remain open.
+**I0 — Foundation** through **I16 — Accessibility, polish, release** are delivered. The product
+owner waived I16's remaining manual release-validation checks on 2026-12-27; those checks were not
+executed. The post-I15 time, space, and hunger rescale is also in `main`, and further development
+continues. See the [I16 release validation checklist](docs/PLAN.md#i16-release-validation-checklist)
+and [manual release-validation record](docs/RELEASE_VALIDATION.md); automated Section 6.7 performance
+budgets and recorded local measurements are in [PERFORMANCE.md](docs/PERFORMANCE.md).

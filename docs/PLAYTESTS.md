@@ -7,6 +7,10 @@ and the Section 8.1 target revision is I15 evidence. The encounter-bot baseline 
 `config/advancement.json`, the engine, or content; config/content tuning has not started. The
 balance reconciliation is in [BALANCE.md](BALANCE.md).
 
+**Historical I16 waiver note (2026-12-27):** the I16 release-validation measurements referenced in
+this guide were waived by the product owner and were not executed. The I15 record that they were not
+measured remains historical. See [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md).
+
 The I13 per-calling finale regression in `tests/unit/finale.test.ts` remains the finale-chain
 regression. The new per-calling critical-path regression in `tests/unit/criticalPath.test.ts`
 covers a new game to both Bind and Seal endings through real movement, quests, dialogue, and crafts;
@@ -286,7 +290,8 @@ fixed. The per-calling finale regression, these combat encounters, and the per-c
 new-game-to-ending critical path all pass. The critical path grants skills, abilities, and inventory
 in setup and clears hostiles for navigation; movement, quests, dialogue, and crafts run through the
 engine, and both endings are exercised. Full-act act-time, natural recipe-tier progression, and
-class-XP measurements remain deferred to I16 release validation.
+class-XP measurements were deferred to I16 release validation; the product owner waived those checks
+on 2026-12-27 and they were not executed.
 
 The bot still omits ambient NPCs from combat encounters to keep each run focused and to reach the
 staged hostiles. That omission is a scope limitation of the combat bot, not a workaround for a
@@ -297,7 +302,8 @@ blocker.
 - This is a **combat/encounter bot**, not a full quest/crafting/social driver. It does not craft,
   accept or deliver quests, talk, vendor, rest, use ranged weapons, pick up loot, or choose
   non-combat skill nodes. Act time, natural recipe-tier progression, hunger/rest, the economy, and
-  full-act class-XP measurements remain deferred to I16 release validation. The per-calling
+  full-act class-XP measurements were deferred to I16 release validation; the product owner waived
+  those checks on 2026-12-27 and they were not executed. The per-calling
   critical-path regression covers the new-game-to-ending story path with real movement, quests,
   dialogue, and crafts; it grants skills, abilities, and inventory in setup and clears hostiles for
   navigation. The I13 finale regression still covers the finale chain.
@@ -325,7 +331,8 @@ blocker.
   config/content tuning has not started. The Section 8.1 class target revision is I15 evidence, and
   the cohort evidence and follow-ups are in [BALANCE.md](BALANCE.md) and Section 8.1 of
   [PLAN.md](PLAN.md). The per-calling critical-path regression is in `tests/unit/criticalPath.test.ts`;
-  full-act time, recipe, and class-XP measurements remain deferred to I16 release validation.
+  full-act time, recipe, and class-XP measurements were deferred to I16 release validation; the
+  product owner waived those checks on 2026-12-27 and they were not executed.
 
 ## QA checklist
 
