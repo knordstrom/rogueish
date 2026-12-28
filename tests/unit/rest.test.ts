@@ -38,14 +38,15 @@ describe("resting", () => {
     const rested = restGame(wounded);
 
     expect(rested.character.hp).toBe(rested.character.maxHp);
-    expect(rested.clock).toEqual({ day: 2, turnInDay: 0 });
+    expect(rested.clock.day).toBe(atCampfire.clock.day + 1);
+    expect(rested.clock.timestamp).toBe(atCampfire.clock.timestamp + 86400);
     expect(rested.restLocked).toBe(true);
     expect(rested.turns).toBe(wounded.turns + 1);
-    expect(rested.log.at(-1)?.message).toContain("campfire");
+    expect(rested.log.some((entry) => entry.message.includes("campfire"))).toBe(true);
 
     expect(restBlockReason(rested)).toBe("rested");
     expect(restGame(rested)).toBe(rested);
-    expect(rested.clock.day).toBe(2);
+    expect(rested.clock.day).toBe(atCampfire.clock.day + 1);
   });
 
   it("refuses rest next to a hostile without advancing the day", () => {
@@ -115,16 +116,17 @@ describe("resting", () => {
     expect(restBlockReason(inHome)).toBeNull();
     const bedRest = restGame(inHome);
     expect(bedRest.clock.day).toBe(2);
-    expect(bedRest.log.at(-1)?.message).toContain("bed");
+    expect(bedRest.log.some((entry) => entry.message.includes("bed"))).toBe(true);
   });
 
-  it("advances the day clock with ordinary turns", () => {
+  it("advances the day when an ordinary move crosses midnight", () => {
+    const timestamp = Date.UTC(2026, 0, 1, 23, 59, 55) / 1000;
     const state = {
       ...createGame(12345),
-      clock: { day: 1, turnInDay: 199 },
+      clock: { day: 1, timestamp },
     };
     const next = moveGame(state, 1, 0);
-    expect(next.clock).toEqual({ day: 2, turnInDay: 0 });
+    expect(next.clock).toEqual({ day: 2, timestamp: timestamp + 10 });
   });
 
   it("places campfires in the settlement and town and beds in interiors", () => {

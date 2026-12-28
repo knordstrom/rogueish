@@ -12,6 +12,7 @@ import type { AbilityScores } from "./abilities";
 import { classHpBonus } from "./classes";
 import { createSkillStates } from "./skills";
 import type { SkillStates } from "./skills";
+import { Rng, deriveSeed } from "./rng";
 
 export interface CharacterCreation {
   name: string;
@@ -38,7 +39,53 @@ export interface CharacterState {
 
 export interface ClockState {
   day: number;
-  turnInDay: number;
+  timestamp: number;
+}
+
+export interface ClockDisplay {
+  day: number;
+  timeLabel: string;
+  dateLabel: string;
+  phase: "day" | "night";
+  phaseLabel: string;
+  symbol: string;
+}
+
+export const SECONDS_PER_DAY = 86_400;
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * Pick a reproducible random instant inside the requested calendar year. New games pass the real
+ * year so the in-game calendar always starts in the year the run was created.
+ */
+export function startTimestampForSeed(seed: number, year: number): number {
+  if (!Number.isInteger(year) || year < 1) {
+    throw new Error("calendar year must be a positive integer");
+  }
+
+  const rng = new Rng(deriveSeed(seed, `calendar:${year}`));
+  const dayOfYear = rng.nextInt(isLeapYear(year) ? 366 : 365);
+  const secondOfDay = rng.nextInt(SECONDS_PER_DAY);
+
+  return Date.UTC(year, 0, 1) / 1000 + dayOfYear * SECONDS_PER_DAY + secondOfDay;
 }
 
 export type LogTone = "info" | "combat" | "reward" | "danger" | "rest" | "training";
@@ -124,22 +171,49 @@ export function trainCharacterAbility(
   };
 }
 
-export function createClock(): ClockState {
-  return { day: 1, turnInDay: 0 };
+export function createClock(
+  startTimestamp = startTimestampForSeed(0, new Date().getFullYear()),
+): ClockState {
+  return { day: 1, timestamp: startTimestamp };
 }
 
-export function advanceClock(clock: ClockState): ClockState {
-  const turnInDay = clock.turnInDay + 1;
+export function advanceClock(
+  clock: ClockState,
+  seconds = ADVANCEMENT.time.baseActionSeconds,
+): ClockState {
+  const timestamp = clock.timestamp + seconds;
+  const dayDelta =
+    Math.floor(timestamp / SECONDS_PER_DAY) - Math.floor(clock.timestamp / SECONDS_PER_DAY);
 
-  if (turnInDay >= ADVANCEMENT.time.turnsPerDay) {
-    return { day: clock.day + 1, turnInDay: 0 };
-  }
-
-  return { day: clock.day, turnInDay };
+  return { day: clock.day + dayDelta, timestamp };
 }
 
 export function nextDayClock(clock: ClockState): ClockState {
-  return { day: clock.day + 1, turnInDay: 0 };
+  return { day: clock.day + 1, timestamp: clock.timestamp + SECONDS_PER_DAY };
+}
+
+export function isDaytime(timestamp: number): boolean {
+  const hour = new Date(timestamp * 1000).getUTCHours();
+
+  return hour >= ADVANCEMENT.time.dayStartHour && hour < ADVANCEMENT.time.nightStartHour;
+}
+
+export function clockDisplay(clock: ClockState): ClockDisplay {
+  const date = new Date(clock.timestamp * 1000);
+  const month = MONTH_NAMES[date.getUTCMonth()] ?? "";
+  const timeLabel = `${String(date.getUTCHours()).padStart(2, "0")}:${String(
+    date.getUTCMinutes(),
+  ).padStart(2, "0")}`;
+  const phase = isDaytime(clock.timestamp) ? "day" : "night";
+
+  return {
+    day: clock.day,
+    timeLabel,
+    dateLabel: `${month} ${date.getUTCDate()}, ${date.getUTCFullYear()}`,
+    phase,
+    phaseLabel: phase === "day" ? "Daytime" : "Nighttime",
+    symbol: phase === "day" ? "☀" : "☾",
+  };
 }
 
 export function appendLog(log: LogEntry[], entry: LogEntry): LogEntry[] {

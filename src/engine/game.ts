@@ -24,7 +24,14 @@ import {
   removeOne,
 } from "./items";
 import type { Equipment, GroundItem, ItemStack } from "./items";
-import { advanceClock, appendLog, createCharacter, createClock, nextDayClock } from "./character";
+import {
+  advanceClock,
+  appendLog,
+  createCharacter,
+  createClock,
+  nextDayClock,
+  startTimestampForSeed,
+} from "./character";
 import type { CharacterState, ClockState, LogEntry, LogTone, PlayLogEntry } from "./character";
 import {
   attackMonster,
@@ -48,14 +55,19 @@ import { adjacentNpc, createNpcsForArea, createNpcsForWorld, npcAt } from "./npc
 import type { NpcStates } from "./npcs";
 import { advanceQuests, createQuestLog } from "./quests";
 import type { QuestLog } from "./quests";
-import { encumbranceChallenge, isOverCapacity, movementAllowanceFor } from "./encumbrance";
+import {
+  encumbranceChallenge,
+  isOverCapacity,
+  moveSecondsFor,
+  movementAllowanceFor,
+} from "./encumbrance";
 import {
   chooseDialogue as chooseDialogueState,
   closeDialogue as closeDialogueState,
   openDialogue as openDialogueState,
 } from "./dialogue";
 import { buyVendorItem, buyVendorService, sellInventoryItem } from "./vendors";
-import { applyHunger, hungerStage, restHealsAtSatiety, wellFedBonus } from "./hunger";
+import { applyHunger, hungerStage, restHealsAfter, wellFedBonus } from "./hunger";
 import { consumeRecipeInputs, craftQuality, recipeStatus } from "./crafting";
 import type { Command } from "./commands";
 import { Rng, deriveSeed } from "./rng";
@@ -154,8 +166,22 @@ function spawnForArea(
   return spawnMonsters(map, seed, areaId, depth, site);
 }
 
-export function createGame(seed: number, creation?: CharacterCreationInput): GameState {
+export interface GameCreateOptions {
+  /** Explicit calendar year for the run's randomized start timestamp. */
+  startYear?: number;
+  /** Explicit start timestamp; tests use this to pin the calendar. */
+  startTimestamp?: number;
+}
+
+export function createGame(
+  seed: number,
+  creation?: CharacterCreationInput,
+  options: GameCreateOptions = {},
+): GameState {
   const normalizedSeed = seed >>> 0;
+  const startTimestamp =
+    options.startTimestamp ??
+    startTimestampForSeed(normalizedSeed, options.startYear ?? new Date().getFullYear());
   const world = generateWorld(normalizedSeed);
   const areas: Record<AreaId, AreaState> = {};
   const groundItems: Record<AreaId, GroundItem[]> = {};
@@ -220,7 +246,7 @@ export function createGame(seed: number, creation?: CharacterCreationInput): Gam
     groundItems,
     advancementVersion: ADVANCEMENT_VERSION,
     character: createCharacter(creation),
-    clock: createClock(),
+    clock: createClock(startTimestamp),
     monsters,
     restLocked: false,
     deathCause: null,
@@ -270,6 +296,7 @@ interface TurnOptions {
   rest?: boolean;
   skipMonsters?: boolean;
   pursuit?: PursuitContext;
+  seconds?: number;
 }
 
 function endPlayerTurn(state: GameState, options: TurnOptions = {}): GameState {
@@ -278,13 +305,15 @@ function endPlayerTurn(state: GameState, options: TurnOptions = {}): GameState {
   }
 
   const turns = state.turns + 1;
-  const clock = options.rest ? nextDayClock(state.clock) : advanceClock(state.clock);
+  const seconds = options.seconds ?? ADVANCEMENT.time.baseActionSeconds;
+  const clock = options.rest ? nextDayClock(state.clock) : advanceClock(state.clock, seconds);
+  const elapsed = clock.timestamp - state.clock.timestamp;
   const visible = withVision({ ...state, turns, clock }, state.currentArea, state.player);
 
   const ended =
     options.rest || options.skipMonsters ? visible : runMonsterTurn(visible, options.pursuit);
 
-  return applyHunger(ended, { rest: options.rest });
+  return applyHunger(ended, elapsed);
 }
 
 function addCombatLog(
@@ -628,11 +657,13 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
     return state;
   }
 
+  const diagonal = dx !== 0 && dy !== 0;
   const moveMode = mode === "sprint" ? "sprint" : state.sneaking ? "sneak" : "walk";
   const allowance = movementAllowanceFor(state, moveMode);
   let next = state;
   let steps = 0;
   let special = false;
+  let specialSeconds = 0;
 
   for (let stepIndex = 0; stepIndex < allowance; stepIndex += 1) {
     const area = next.areas[next.currentArea]!;
@@ -649,6 +680,7 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
       if (stepIndex === 0) {
         next = attackMonster(next, target.id);
         special = true;
+        specialSeconds = ADVANCEMENT.time.baseActionSeconds;
       }
       break;
     }
@@ -666,6 +698,7 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
         if (climbed) {
           next = climbed;
           special = true;
+          specialSeconds = ADVANCEMENT.time.baseActionSeconds;
         }
       }
       break;
@@ -693,11 +726,13 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
             }),
           };
           special = true;
+          specialSeconds = moveSecondsFor(state, 1, diagonal);
           break;
         }
 
         next = enterTransition(next, transition);
         special = true;
+        specialSeconds = moveSecondsFor(state, 1, diagonal);
       }
       break;
     }
@@ -740,7 +775,14 @@ function moveAction(state: GameState, deltaX: number, deltaY: number, mode: Move
 
   const awareness = withVision(next, next.currentArea, next.player);
   const pursuit = buildPursuit(state, awareness);
-  return endPlayerTurn(next, { pursuit });
+  const seconds =
+    steps > 0
+      ? moveSecondsFor(state, steps, diagonal)
+      : specialSeconds > 0
+        ? specialSeconds
+        : ADVANCEMENT.time.baseActionSeconds;
+
+  return endPlayerTurn(next, { pursuit, seconds });
 }
 
 export function moveGame(state: GameState, deltaX: number, deltaY: number): GameState {
@@ -2011,7 +2053,8 @@ export function restGame(state: GameState): GameState {
   }
 
   const spot = restSpotNear(state) ?? "bed";
-  const heals = restHealsAtSatiety(state);
+  const restSeconds = nextDayClock(state.clock).timestamp - state.clock.timestamp;
+  const heals = restHealsAfter(state, restSeconds);
   const rested: GameState = {
     ...state,
     character: { ...state.character, hp: heals ? state.character.maxHp : state.character.hp },

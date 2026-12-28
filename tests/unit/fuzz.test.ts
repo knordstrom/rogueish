@@ -24,8 +24,8 @@ const DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
 function assertInvariants(state: GameState, previous: GameState): void {
   expect(state.turns).toBeGreaterThanOrEqual(previous.turns);
   expect(state.clock.day).toBeGreaterThanOrEqual(1);
-  expect(state.clock.turnInDay).toBeGreaterThanOrEqual(0);
-  expect(state.clock.turnInDay).toBeLessThan(ADVANCEMENT.time.turnsPerDay);
+  expect(Number.isFinite(state.clock.timestamp)).toBe(true);
+  expect(state.clock.timestamp).toBeGreaterThanOrEqual(previous.clock.timestamp);
   expect(state.character.level).toBeGreaterThanOrEqual(ADVANCEMENT.character.startingLevel);
   expect(state.character.level).toBeLessThanOrEqual(ADVANCEMENT.character.maxLevel);
   expect(state.character.xp).toBeGreaterThanOrEqual(0);

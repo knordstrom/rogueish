@@ -1,4 +1,5 @@
-export const SAVE_SCHEMA_VERSION = 11;
+export const SAVE_SCHEMA_VERSION = 12;
+export const I16_SAVE_SCHEMA_VERSION = 11;
 export const I13_SAVE_SCHEMA_VERSION = 10;
 export const I12_SAVE_SCHEMA_VERSION = 9;
 export const I11_SAVE_SCHEMA_VERSION = 8;
@@ -71,6 +72,9 @@ export function validateSaveEnvelope(
         value.generatorVersion === 10 &&
         value.contentVersion === 11) ||
       (value.schemaVersion === I13_SAVE_SCHEMA_VERSION &&
+        value.generatorVersion === 11 &&
+        value.contentVersion === 12) ||
+      (value.schemaVersion === I16_SAVE_SCHEMA_VERSION &&
         value.generatorVersion === 11 &&
         value.contentVersion === 12));
 
@@ -164,8 +168,8 @@ export function validateSaveEnvelope(
     record(clock) &&
     Number.isInteger(clock.day) &&
     (clock.day as number) >= 1 &&
-    Number.isInteger(clock.turnInDay) &&
-    (clock.turnInDay as number) >= 0 &&
+    typeof clock.timestamp === "number" &&
+    Number.isFinite(clock.timestamp) &&
     record(game.monsters) &&
     Object.values(game.monsters).every(
       (monsters) =>

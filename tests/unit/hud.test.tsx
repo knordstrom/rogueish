@@ -63,6 +63,33 @@ describe("character status", () => {
     render(<CharacterStatus game={maxed} onRest={vi.fn()} />);
     expect(screen.getByTestId("xp-label")).toHaveTextContent("16400 XP");
   });
+
+  it("shows the in-game clock, date, and day or night symbol beside hunger", () => {
+    const state = {
+      ...createGame(12345),
+      clock: { day: 7, timestamp: Date.UTC(2026, 2, 4, 14, 5) / 1000 },
+    };
+    const { rerender } = render(<CharacterStatus game={state} onRest={vi.fn()} />);
+    const hungerRow = screen.getByTestId("hunger-label").closest(".status-row");
+    const clockRow = screen.getByTestId("day-label").closest(".status-row");
+
+    expect(hungerRow?.nextElementSibling).toBe(clockRow);
+    expect(screen.getByTestId("day-label")).toHaveTextContent("Day 7");
+    expect(screen.getByTestId("clock-label")).toHaveTextContent("14:05");
+    expect(screen.getByTestId("date-label")).toHaveTextContent("Mar 4, 2026");
+    expect(screen.getByTestId("day-phase")).toHaveTextContent("☀");
+    expect(screen.getByTestId("day-phase")).toHaveAccessibleName("Daytime");
+
+    const night = {
+      ...state,
+      clock: { day: 7, timestamp: Date.UTC(2026, 2, 4, 22, 30) / 1000 },
+    };
+    rerender(<CharacterStatus game={night} onRest={vi.fn()} />);
+    expect(screen.getByTestId("clock-label")).toHaveTextContent("22:30");
+    expect(screen.getByTestId("date-label")).toHaveTextContent("Mar 4, 2026");
+    expect(screen.getByTestId("day-phase")).toHaveTextContent("☾");
+    expect(screen.getByTestId("day-phase")).toHaveAccessibleName("Nighttime");
+  });
 });
 
 describe("log and run summary", () => {

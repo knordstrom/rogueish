@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dispatch } from "../../src/engine/commands";
 import { craftRecipeGame } from "../../src/engine/game";
+import { satietyAfterSeconds } from "../../src/engine/hunger";
 import { runMonsterTurn } from "../../src/engine/combat";
 import { makeArena, makeMonster } from "./combatUtils";
 
@@ -62,7 +63,7 @@ describe("alchemy and potions", () => {
       }),
       { type: "use", index: 0 },
     );
-    expect(utility.satiety).toBe(99);
+    expect(utility.satiety).toBeCloseTo(satietyAfterSeconds(100, 10), 5);
   });
 
   it("reduces incoming damage while warded", () => {

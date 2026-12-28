@@ -35,7 +35,7 @@ const RECENT_ACTIONS = [
 ] satisfies PlayLogEntry[];
 
 export function actFourSnapshot(): SaveEnvelope {
-  const base = createGame(54321);
+  const base = createGame(54321, undefined, { startYear: 2026 });
   const spec = Object.values(base.cavePlan.levels).find((level) => level.site === "resonator")!;
   const map = generateCaveLevel(spec);
   const player = { x: 40, y: 36 };

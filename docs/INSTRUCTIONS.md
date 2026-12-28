@@ -98,7 +98,7 @@ recipes away from a station. See [Crafting](#crafting).
 | **Top bar** | Current area, turn, seed, and save status. Buttons for **Help**, **Admin**, **Display**, **Overmap**, **Games**, **Save now**, **New game**, and **Abandon**. |
 | **Map** | Your character, visible people, creatures, items, and terrain. Remembered terrain is dimmed. |
 | **Here** line | The tile you stand on, the area and any special site, and the items underfoot with counts and qualities. The line becomes the Look message while look mode is active. |
-| **Status panel** | HP, level, XP, insight, hunger stage and satiety, day, kills, coins, the **Rest** control and hint, and active effects. |
+| **Status panel** | HP, level, XP, insight, hunger stage and satiety, the in-game day, time, date, and day/night symbol, kills, coins, the **Rest** control and hint, and active effects. |
 | **Sidebar** | Five tabs: **Character**, **Pack**, **Journal**, **Log**, **Craft**. |
 | **Actions** | Bottom-right toggle listing what you can do now; the list stays live as you move and always includes **Look**. |
 | **Legend** | Toggle for the glyphs, colors, labels, and counts currently on screen. |
@@ -270,13 +270,25 @@ When you are not capturing a key, **Escape** or **Close** closes Admin.
 - Surface areas have a fixed field of view. In the Under, your equipped light sets how far you see:
   the starting storm lantern reaches 8 tiles, and a signal lantern reaches farther. Without a light
   in a cave you can see only the tile you stand on.
-- A day is 200 turns. Ore veins and herb patches can be harvested once per day, and the shop
-  restocks daily.
+- A day is 24 hours long. Ore veins and herb patches can be harvested once per day, and the shop
+  restocks daily when the day rolls over.
 
 The **Here** line and **Legend** update as you move, so use them to identify terrain, items, and
 figures on the map.
 
 ## Combat, health, and hunger
+
+### Time and movement
+
+- Each grid square is about 10 feet across. A character with average Speed (10) crosses one square
+  in 10 seconds; moving diagonally costs 1.4 times as long. At Speed 20 the crossing takes half as
+  long, and higher Speed keeps reducing the time.
+- A move action still crosses several squares when your Speed allowance allows it; each square
+  actually crossed adds its own time. Other actions take 10 seconds.
+- The clock shows the in-game day, date, time, and a day or night symbol. Daytime runs from 06:00 to
+  18:00, and night covers the rest of the day.
+- A new run starts at a random month, day, and time in the current real year; the run seed chooses
+  the starting date and time.
 
 ### Combat
 
@@ -290,47 +302,49 @@ figures on the map.
 - Monsters wander, chase, attack, and flee when badly hurt. Better gear and training improve your
   attacks and defense.
 
-Movement, attacks, and most item actions take a turn. The **Log** tab shows your actions in the
-**Play log** and world events in **Events**.
+Movement, attacks, and most item actions take a turn and advance the clock. The **Log** tab shows your
+actions in the **Play log** and world events in **Events**.
 
 ### Resting
 
 Press **r** (or use the status panel's **Rest** control) next to a bed or campfire.
 
-- Rest skips to the next day and restores HP to full unless the rest leaves you starving.
-- It costs 20 satiety, and is refused while a hostile is in sight.
+- Rest advances the clock by 24 hours and restores HP to full unless the rest leaves you starving.
+- The day of hunger passes while you rest, and rest is refused while a hostile is in sight.
 - You cannot rest again until you take a meaningful action such as fighting, crafting, or moving to
   a new area.
 - Resting never resets training practice.
 
 ### Hunger
 
-Satiety runs from 0 to 100 and starts full. Each turn costs 1 satiety, and a rest costs 20. The status
-panel shows both the stage name and the exact value.
+Satiety runs from 0 to 100 and starts full. A full, sated character becomes Hungry after 3 hours; 24
+hours after becoming Hungry they start getting weaker (Famished), and 72 hours after becoming Hungry
+they die of starvation. Meals restore satiety, so a larger meal delays hunger. The status panel shows
+the stage name and the rounded satiety value.
 
 | Stage | Satiety | Effect |
 |---|---|---|
 | **Sated** | 80-100 | You recover 1 HP every 10 turns. |
-| **Normal** | 50-79 | You recover 1 HP every 10 turns. |
-| **Hungry** | 25-49 | Natural healing stops. |
-| **Famished** | 1-24 | Natural healing stops and movement slows. |
-| **Starving** | 0 | Movement slows, you lose 1 HP every 5 turns, and resting cannot restore HP. |
+| **Normal** | 51-79 | You recover 1 HP every 10 turns. |
+| **Hungry** | 34-50 | Natural healing stops. |
+| **Famished** | 1-33 | Natural healing is stopped and movement slows; you start getting weaker. |
+| **Starving** | 0 | You die of starvation. |
 
 - Rations restore satiety. Cooked meals also heal and grant **Well Fed**: +1 to checks and combat
   rolls for 10 turns. Quality raises the healing and satiety of food.
 - Cave mushrooms are raw food. Eating one restores some satiety but can cost 2 health.
 - Warding tonics and effects grant **Warded**, which reduces each incoming hit by 1 while active.
-- Cooking and crafting can turn gathered ingredients into better meals and tonics. A starved
-  character can rest to pass the day, but the rest will not heal.
+- Cooking and crafting can turn gathered ingredients into better meals and tonics.
 
 ### Death
 
-When HP reaches 0, the run ends and the run-end summary opens. It starts with what happened — a
-neutral opening for a death — and a **Why it ended** reason giving the death cause. It also shows
-level, XP, insight, kills, turns, and day, then the last 10 entries from the saved Play log in
-chronological order with their turns (fewer if the run was shorter, or an empty state if there are
-none). The active slot and its save are cleared; your other slots are untouched. If the save service
-could not confirm the clear, the summary reports that error. Choose **New game** to start again.
+When HP reaches 0, including through starvation, the run ends and the run-end summary opens. It
+starts with what happened — a neutral opening for a death — and a **Why it ended** reason giving the
+death cause. It also shows level, XP, insight, kills, turns, and day, then the last 10 entries from
+the saved Play log in chronological order with their turns (fewer if the run was shorter, or an
+empty state if there are none). The active slot and its save are cleared; your other slots are
+untouched. If the save service could not confirm the clear, the summary reports that error. Choose
+**New game** to start again.
 
 ## Pack and equipment
 

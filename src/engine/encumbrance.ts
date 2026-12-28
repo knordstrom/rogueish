@@ -1,5 +1,5 @@
 import { ADVANCEMENT } from "../content/advancement";
-import { derivedStats } from "./abilities";
+import { abilityValue, derivedStats, effectiveAbility } from "./abilities";
 import type { GameState } from "./game";
 import { getItemDefinition } from "../content/items";
 import { hungerMovementPenalty, hungerStageFor } from "./hunger";
@@ -46,6 +46,20 @@ export function movementAllowanceFor(state: GameState, mode: MoveMode): number {
   allowance = Math.max(1, allowance - hungerMovementPenalty(hungerStageFor(state)));
 
   return Math.max(1, allowance);
+}
+
+export function effectiveSpeedFor(state: GameState): number {
+  return Math.max(1, effectiveAbility(abilityValue(state.character.abilities, "speed")));
+}
+
+export function moveSecondsFor(state: GameState, steps: number, diagonal: boolean): number {
+  const config = ADVANCEMENT.time;
+  const feetPerSecond =
+    (config.squareFeet / config.secondsToCrossSquare) *
+    (effectiveSpeedFor(state) / config.referenceSpeed);
+  const secondsPerSquare = config.squareFeet / feetPerSecond;
+
+  return Math.max(0, steps) * secondsPerSquare * (diagonal ? config.diagonalMultiplier : 1);
 }
 
 export function encumbranceChallenge(state: GameState): number {

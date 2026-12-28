@@ -1,4 +1,5 @@
 import { ADVANCEMENT, nextLevelThreshold } from "../content/advancement";
+import { clockDisplay } from "../engine/character";
 import { restBlockReason, restSpotNear } from "../engine/game";
 import { HUNGER_STAGE_LABELS, hungerStageFor } from "../engine/hunger";
 import type { GameState } from "../engine/game";
@@ -20,6 +21,7 @@ const REST_REASONS = {
 export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
   const { keymap } = useKeymap();
   const { character, clock } = game;
+  const calendar = clockDisplay(clock);
   const nextThreshold = nextLevelThreshold(character.level);
   const blocker = restBlockReason(game);
   const spot = restSpotNear(game);
@@ -66,13 +68,30 @@ export function CharacterStatus({ game, onRest }: CharacterStatusProps) {
           Hunger: {HUNGER_STAGE_LABELS[hunger]}
         </span>
         <span className="status-value" data-testid="satiety-label">
-          {game.satiety}/{ADVANCEMENT.hunger.maxSatiety}
+          {Math.round(game.satiety)}/{ADVANCEMENT.hunger.maxSatiety}
         </span>
       </div>
       <div className="status-row status-row--compact">
         <span className="status-value" data-testid="day-label">
-          Day {clock.day}
+          Day {calendar.day}
         </span>
+        <span className="status-value" data-testid="clock-label">
+          {calendar.timeLabel}
+        </span>
+        <span className="status-value" data-testid="date-label">
+          {calendar.dateLabel}
+        </span>
+        <span
+          className="status-value"
+          data-testid="day-phase"
+          role="img"
+          aria-label={calendar.phaseLabel}
+          title={calendar.phaseLabel}
+        >
+          {calendar.symbol}
+        </span>
+      </div>
+      <div className="status-row status-row--compact">
         <span className="status-value">Kills {character.kills}</span>
         <span className="status-value" data-testid="coins-label">
           Coins {game.coins}

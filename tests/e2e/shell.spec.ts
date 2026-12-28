@@ -925,9 +925,24 @@ test("a window.open clone cannot share the live play lease", async ({ page }) =>
 });
 
 test("resting at the campfire advances the day and blocks a repeat", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((values: Uint32Array) => {
+      if (values.length === 1) {
+        values[0] = 12345;
+        return values;
+      }
+
+      return original(values);
+    }) as typeof crypto.getRandomValues;
+  });
+
   await page.goto("/");
   await startNewRun(page);
   await expect(page.getByTestId("day-label")).toHaveText("Day 1");
+  await expect(page.getByTestId("clock-label")).toHaveText(/\d{2}:\d{2}/);
+  await expect(page.getByTestId("date-label")).toHaveText(/[A-Z][a-z]{2} \d{1,2}, \d{4}/);
+  await expect(page.getByTestId("day-phase")).toHaveAccessibleName(/^(Daytime|Nighttime)$/);
   await expect(page.getByRole("button", { name: "Rest (r)" })).toBeDisabled();
 
   for (let step = 0; step < 3; step += 1) {

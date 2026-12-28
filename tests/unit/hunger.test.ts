@@ -4,35 +4,65 @@ import { dispatch } from "../../src/engine/commands";
 import { playerAttackBonus } from "../../src/engine/combat";
 import { movementAllowanceFor } from "../../src/engine/encumbrance";
 import { moveGame, restGame } from "../../src/engine/game";
-import { hungerStage, hungerStageFor } from "../../src/engine/hunger";
+import {
+  applyHunger,
+  hungerStage,
+  hungerStageFor,
+  satietyAfterSeconds,
+} from "../../src/engine/hunger";
 import { makeArena } from "./combatUtils";
+
+const HOURS = 3600;
 
 describe("hunger and satiety", () => {
   it("maps satiety to the five documented stages", () => {
     expect(hungerStage(100)).toBe("sated");
     expect(hungerStage(80)).toBe("sated");
     expect(hungerStage(79)).toBe("normal");
-    expect(hungerStage(50)).toBe("normal");
-    expect(hungerStage(49)).toBe("hungry");
-    expect(hungerStage(25)).toBe("hungry");
-    expect(hungerStage(24)).toBe("famished");
+    expect(hungerStage(50)).toBe("hungry");
+    expect(hungerStage(34)).toBe("hungry");
+    expect(hungerStage(33)).toBe("famished");
     expect(hungerStage(1)).toBe("famished");
     expect(hungerStage(0)).toBe("starving");
   });
 
-  it("burns one satiety per turn and naturally heals only when fed", () => {
+  it("gets hungry three hours after being sated, weakens after 24 hours, and dies after 72", () => {
+    expect(hungerStage(satietyAfterSeconds(100, 3 * HOURS - 1))).toBe("normal");
+    expect(hungerStage(satietyAfterSeconds(100, 3 * HOURS))).toBe("hungry");
+    expect(hungerStage(satietyAfterSeconds(100, 27 * HOURS - 1))).toBe("hungry");
+    expect(hungerStage(satietyAfterSeconds(100, 27 * HOURS))).toBe("famished");
+    expect(hungerStage(satietyAfterSeconds(100, 75 * HOURS - 1))).toBe("famished");
+    expect(hungerStage(satietyAfterSeconds(100, 75 * HOURS))).toBe("starving");
+  });
+
+  it("dies of starvation after 72 hours of being hungry", () => {
+    const state = makeArena({
+      satiety: 100,
+      character: { ...makeArena().character, hp: 20 },
+    });
+
+    const alive = applyHunger(state, 74 * HOURS);
+    expect(alive.deathCause).toBeNull();
+    expect(alive.character.hp).toBe(20);
+
+    const dead = applyHunger(state, 75 * HOURS);
+    expect(dead.deathCause).toBe("Starved to death.");
+    expect(dead.character.hp).toBe(0);
+  });
+
+  it("spends satiety over elapsed game time and naturally heals only when fed", () => {
     const fed = makeArena({
       satiety: 100,
       turns: 9,
       character: { ...makeArena().character, hp: 10 },
     });
     const afterFed = moveGame(fed, 1, 0);
-    expect(afterFed.satiety).toBe(99);
+    expect(afterFed.satiety).toBeCloseTo(satietyAfterSeconds(100, 10), 6);
     expect(afterFed.turns).toBe(10);
     expect(afterFed.character.hp).toBe(11);
 
     const hungry = makeArena({
-      satiety: 30,
+      satiety: 40,
       turns: 9,
       character: { ...makeArena().character, hp: 10 },
     });
@@ -51,19 +81,6 @@ describe("hunger and satiety", () => {
     expect(hungerStageFor(famished)).toBe("famished");
   });
 
-  it("deals starving damage on the configured cadence", () => {
-    const state = makeArena({
-      satiety: 1,
-      turns: 4,
-      character: { ...makeArena().character, hp: 10 },
-    });
-    const next = moveGame(state, 1, 0);
-
-    expect(next.satiety).toBe(0);
-    expect(next.turns).toBe(5);
-    expect(next.character.hp).toBe(9);
-  });
-
   it("restores satiety and health from a cooked meal, with quality mattering", () => {
     const base = makeArena({
       satiety: 50,
@@ -75,7 +92,7 @@ describe("hunger and satiety", () => {
     };
     const next = dispatch(state, { type: "use", index: 0 });
 
-    expect(next.satiety).toBe(50 + 35 - 1);
+    expect(next.satiety).toBeCloseTo(satietyAfterSeconds(50 + 35, 10), 5);
     expect(next.character.hp).toBe(11);
     expect(next.wellFedTurns).toBe(9);
     expect(next.inventory.some((stack) => stack.id === "warm_ration")).toBe(false);
@@ -104,16 +121,16 @@ describe("hunger and satiety", () => {
     );
   });
 
-  it("burns satiety on rest and cannot heal while starving", () => {
+  it("advances hunger through rest and cannot heal when the rest would starve", () => {
     const fed = makeArena({
       tiles: [{ x: 5, y: 4, tile: "campfire" }],
       satiety: 100,
       character: { ...makeArena().character, hp: 10 },
     });
     const rested = restGame(fed);
-    expect(rested.satiety).toBe(100 - ADVANCEMENT.hunger.restBurn);
+    expect(rested.satiety).toBeCloseTo(satietyAfterSeconds(100, 86400), 5);
     expect(rested.character.hp).toBe(rested.character.maxHp);
-    expect(rested.clock.day).toBe(2);
+    expect(rested.clock.day).toBe(fed.clock.day + 1);
 
     const starving = makeArena({
       tiles: [{ x: 5, y: 4, tile: "campfire" }],
@@ -122,7 +139,8 @@ describe("hunger and satiety", () => {
     });
     const starvingRest = restGame(starving);
     expect(starvingRest.satiety).toBe(0);
-    expect(starvingRest.character.hp).toBe(10);
+    expect(starvingRest.character.hp).toBe(0);
+    expect(starvingRest.deathCause).toBe("Starved to death.");
     expect(starvingRest.log.some((entry) => entry.message.includes("hunger keeps you"))).toBe(true);
   });
 });

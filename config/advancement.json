@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "character": {
     "startingLevel": 1,
     "maxLevel": 20,
@@ -34,7 +34,13 @@
     "fleeThreshold": 0.25
   },
   "time": {
-    "turnsPerDay": 200
+    "baseActionSeconds": 10,
+    "squareFeet": 10,
+    "secondsToCrossSquare": 10,
+    "referenceSpeed": 10,
+    "diagonalMultiplier": 1.4,
+    "dayStartHour": 6,
+    "nightStartHour": 18
   },
   "abilities": {
     "baseline": {
@@ -372,14 +378,12 @@
   "hunger": {
     "maxSatiety": 100,
     "startingSatiety": 100,
-    "turnBurn": 1,
-    "restBurn": 20,
     "satedThreshold": 80,
     "normalThreshold": 50,
-    "hungryThreshold": 25,
-    "famishedThreshold": 1,
+    "hoursToHungry": 3,
+    "hoursToWeakened": 24,
+    "hoursToStarve": 72,
     "naturalHealEveryTurns": 10,
-    "starvingDamageEveryTurns": 5,
     "mealBuffTurns": 10,
     "mealBuffBonus": 1,
     "famishedMovementPenalty": 1,

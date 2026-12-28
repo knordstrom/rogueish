@@ -20,26 +20,35 @@ export const HUNGER_STAGE_MESSAGES: Record<HungerStage, string> = {
   starving: "You are starving. Your body is eating itself.",
 };
 
+const SECONDS_PER_HOUR = 3600;
+const HUNGER_CONFIG = ADVANCEMENT.hunger;
+const SECONDS_TO_HUNGRY = HUNGER_CONFIG.hoursToHungry * SECONDS_PER_HOUR;
+const SECONDS_TO_STARVE = HUNGER_CONFIG.hoursToStarve * SECONDS_PER_HOUR;
+const FAST_BURN_PER_SECOND =
+  (HUNGER_CONFIG.maxSatiety - HUNGER_CONFIG.normalThreshold) / SECONDS_TO_HUNGRY;
+const HUNGER_BURN_PER_SECOND = HUNGER_CONFIG.normalThreshold / SECONDS_TO_STARVE;
+const HUNGRY_THRESHOLD =
+  HUNGER_CONFIG.normalThreshold -
+  HUNGER_BURN_PER_SECOND * (HUNGER_CONFIG.hoursToWeakened * SECONDS_PER_HOUR);
+
 export function hungerStage(satiety: number): HungerStage {
-  const config = ADVANCEMENT.hunger;
-
-  if (satiety >= config.satedThreshold) {
-    return "sated";
+  if (satiety <= 0) {
+    return "starving";
   }
 
-  if (satiety >= config.normalThreshold) {
-    return "normal";
-  }
-
-  if (satiety >= config.hungryThreshold) {
-    return "hungry";
-  }
-
-  if (satiety >= config.famishedThreshold) {
+  if (satiety <= HUNGRY_THRESHOLD) {
     return "famished";
   }
 
-  return "starving";
+  if (satiety <= HUNGER_CONFIG.normalThreshold) {
+    return "hungry";
+  }
+
+  if (satiety < HUNGER_CONFIG.satedThreshold) {
+    return "normal";
+  }
+
+  return "sated";
 }
 
 export function hungerStageFor(state: GameState): HungerStage {
@@ -47,45 +56,56 @@ export function hungerStageFor(state: GameState): HungerStage {
 }
 
 export function wellFedBonus(state: GameState): number {
-  return state.wellFedTurns > 0 ? ADVANCEMENT.hunger.mealBuffBonus : 0;
+  return state.wellFedTurns > 0 ? HUNGER_CONFIG.mealBuffBonus : 0;
 }
 
 export function hungerMovementPenalty(stage: HungerStage): number {
   if (stage === "starving") {
-    return ADVANCEMENT.hunger.starvingMovementPenalty;
+    return HUNGER_CONFIG.starvingMovementPenalty;
   }
 
   if (stage === "famished") {
-    return ADVANCEMENT.hunger.famishedMovementPenalty;
+    return HUNGER_CONFIG.famishedMovementPenalty;
   }
 
   return 0;
 }
 
-export function satietyAfterRest(state: GameState): number {
-  return Math.max(0, state.satiety - ADVANCEMENT.hunger.restBurn);
+/**
+ * Advance satiety by elapsed game time. A full character becomes Hungry after the configured
+ * hours; from there the meter burns slowly so the weakened and starvation stages land at their
+ * configured hours.
+ */
+export function satietyAfterSeconds(satiety: number, seconds: number): number {
+  let remaining = Math.max(0, seconds);
+  let value = Math.max(0, Math.min(HUNGER_CONFIG.maxSatiety, satiety));
+  const secondsToHungry = Math.max(
+    0,
+    (value - HUNGER_CONFIG.normalThreshold) / FAST_BURN_PER_SECOND,
+  );
+  const fastSeconds = Math.min(remaining, secondsToHungry);
+
+  value -= fastSeconds * FAST_BURN_PER_SECOND;
+  remaining -= fastSeconds;
+
+  return Math.max(0, value - HUNGER_BURN_PER_SECOND * remaining);
 }
 
-export function restHealsAtSatiety(state: GameState): boolean {
-  return hungerStage(satietyAfterRest(state)) !== "starving";
-}
-
-export interface HungerTurnOptions {
-  rest?: boolean;
+export function restHealsAfter(state: GameState, seconds: number): boolean {
+  return hungerStage(satietyAfterSeconds(state.satiety, seconds)) !== "starving";
 }
 
 /**
- * Spend satiety for one turn and apply the stage's consequences. Called after
- * movement, combat, and item/action turns so hunger is part of the same clock.
+ * Apply hunger for the elapsed game time after a turn. Called after movement, combat, and
+ * item/action turns so hunger is part of the same clock.
  */
-export function applyHunger(state: GameState, options: HungerTurnOptions = {}): GameState {
+export function applyHunger(state: GameState, seconds: number): GameState {
   if (state.character.hp <= 0 || state.deathCause !== null) {
     return state;
   }
 
   const before = hungerStage(state.satiety);
-  const spent = options.rest ? ADVANCEMENT.hunger.restBurn : ADVANCEMENT.hunger.turnBurn;
-  const satiety = Math.max(0, state.satiety - spent);
+  const satiety = satietyAfterSeconds(state.satiety, seconds);
   const after = hungerStage(satiety);
   const wellFedTurns = Math.max(0, state.wellFedTurns - 1);
   const resistanceTurns = Math.max(0, state.resistanceTurns - 1);
@@ -126,36 +146,24 @@ export function applyHunger(state: GameState, options: HungerTurnOptions = {}): 
   }
 
   if (
-    !options.rest &&
     (after === "sated" || after === "normal") &&
-    next.turns % ADVANCEMENT.hunger.naturalHealEveryTurns === 0 &&
+    next.turns % HUNGER_CONFIG.naturalHealEveryTurns === 0 &&
     hp < state.character.maxHp
   ) {
     hp = Math.min(state.character.maxHp, hp + 1);
   }
 
-  if (after === "starving" && next.turns % ADVANCEMENT.hunger.starvingDamageEveryTurns === 0) {
-    hp = Math.max(0, hp - 1);
-    next = {
-      ...next,
-      log: appendLog(next.log, {
-        turn: next.turns,
-        message: "Hunger takes its payment. You lose 1 health.",
-        tone: "danger",
-      }),
-    };
-  }
-
-  if (hp !== state.character.hp) {
-    next = { ...next, character: { ...next.character, hp } };
-  }
-
-  if (hp <= 0) {
+  if (after === "starving") {
+    hp = 0;
     next = {
       ...next,
       deathCause: "Starved to death.",
       restLocked: false,
     };
+  }
+
+  if (hp !== state.character.hp) {
+    next = { ...next, character: { ...next.character, hp } };
   }
 
   return next;

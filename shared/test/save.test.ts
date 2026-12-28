@@ -10,6 +10,7 @@ import {
   I11_SAVE_SCHEMA_VERSION,
   I12_SAVE_SCHEMA_VERSION,
   I13_SAVE_SCHEMA_VERSION,
+  I16_SAVE_SCHEMA_VERSION,
   PREVIOUS_SAVE_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
   validateSaveEnvelope,
@@ -78,7 +79,7 @@ function validSave() {
           survival: { level: 1, practice: 0, picks: { regular: {}, insight: [] } },
         },
       },
-      clock: { day: 1, turnInDay: 0 },
+      clock: { day: 1, timestamp: Date.UTC(2026, 0, 1) / 1000 },
       monsters: {},
       restLocked: false,
       sneaking: false,
@@ -232,6 +233,15 @@ describe("save envelope validation", () => {
     };
     expect(validateSaveEnvelope(i13).ok).toBe(false);
     expect(validateSaveEnvelope(i13, { allowLegacy: true }).ok).toBe(true);
+
+    const i16 = {
+      ...current,
+      schemaVersion: I16_SAVE_SCHEMA_VERSION,
+      generatorVersion: 11,
+      contentVersion: 12,
+    };
+    expect(validateSaveEnvelope(i16).ok).toBe(false);
+    expect(validateSaveEnvelope(i16, { allowLegacy: true }).ok).toBe(true);
   });
 
   it("rejects malformed game state field by field", () => {
@@ -262,6 +272,7 @@ describe("save envelope validation", () => {
       { ...valid.game, character: null },
       { ...valid.game, character: { ...valid.game.character, hp: -1 } },
       { ...valid.game, clock: [] },
+      { ...valid.game, clock: { day: 1 } },
       { ...valid.game, monsters: [] },
       { ...valid.game, monsters: { town: "bad" } },
       { ...valid.game, restLocked: "yes" },

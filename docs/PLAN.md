@@ -366,14 +366,22 @@ critical item or recipe, so a poor run cannot be locked out of the story.
 
 ### 4.7 Food, rest, and time
 
-- A turn is a unit of time. A simple day clock advances with turns and valid rests; it is used for
-  vendor restock and rest, not for story fail timers.
-- Satiety has five stages: sated, normal, hungry, famished, and starving. Hungry stops natural healing;
-  famished imposes action penalties; starving deals damage over time. Meals restore satiety and grant
-  buffs; rations restore some; some raw cave food carries a risk. Hunger lands in I10.
-- Resting needs a bed or campfire and no hostile creature in sight. A valid rest restores HP and
-  advances to the next day; from I10 it also burns satiety and cannot restore HP while starving. It
-  never resets training progress. Resting, the day clock, and safe beds and campfires land in I6.
+- The world grid uses 10-foot squares. A base action takes 10 seconds of game time. Movement costs
+  10 seconds per square at Speed 10, 1.4 times that diagonally, and scales inversely with Speed
+  (Speed 20 crosses a square in 5 seconds). The calendar clock advances continuously and drives
+  hunger, rest, vendor restock, and daily node resets; it is not a story fail timer.
+- A new run's calendar year is the real current year, with a random month, day, and time chosen by
+  the run seed. The status panel shows the in-game day, time, date, and a day or night symbol; a day
+  is 24 hours long.
+- Satiety has five stages: sated, normal, hungry, famished, and starving. A full character becomes
+  Hungry after 3 hours, becomes Famished (weaker and slower) 24 hours after becoming Hungry, and
+  dies of starvation 72 hours after becoming Hungry. Hungry stops natural healing. Meals restore
+  satiety and grant buffs; rations restore some; some raw cave food carries a risk. Hunger lands in
+  I10.
+- Resting needs a bed or campfire and no hostile creature in sight. A valid rest advances the clock
+  by 24 hours, drains hunger for that day, and restores HP unless the rest would leave the character
+  starving. It never resets training progress. Resting, the day clock, and safe beds and campfires
+  land in I6.
 - A rest cannot be taken again until at least one meaningful action has happened since the last rest
   (a fight, a craft, a quest step, or a new area explored). A refused rest does not advance the day,
   restores nothing, and triggers no restock. The actual anti-farm bound is one valid rest per
@@ -471,8 +479,9 @@ tests/        client tests, fixtures/golden seeds, integration and e2e
 docs/         this plan and other project docs
 ```
 
-The engine is pure TypeScript: no DOM, no React, no `Math.random`, no wall-clock time. The UI reads
-state snapshots and dispatches commands; it never changes rules itself. The renderer's display-grid
+The engine is pure TypeScript: no DOM, no React, no `Math.random`. New-game creation reads the real
+year once to anchor the run's randomized in-game calendar; after that, simulation time comes only
+from stored state. The UI reads state snapshots and dispatches commands; it never changes rules itself. The renderer's display-grid
 and camera math are pure and tested; only the canvas blit is a thin adapter. The server has no game rules and
 never imports the engine or content: it authenticates, stores, versions, and leases saves, validating
 payloads with the shared schema.
